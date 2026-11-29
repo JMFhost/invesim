@@ -523,11 +523,10 @@ body.ph-shell-active #androidBottomNav { display: none !important; }
    so it can never sit on the swipe zone or cover the unlock hint. Same slim
    strip as the home slot (44px min-height), full lock width minus 16px side
    margins. It inherits the lock's hide-on-unlock for free (#ph-lock gets
-   display:none), so no JS sync is needed. EMPTY for now (BidVertiser snippet
-   outstanding — see the hook comment in ph-shell.html): the ph-banner-empty
-   rule hides the slot completely, so the lock renders exactly like the live
-   build until fill lands. Fill (BidVertiser now, AdSense unit on approval
-   day) is documented in banner-activation-2026-11-21.md (work dir, not
+   display:none), so no JS sync is needed. EMPTY until AdSense approval day
+   (see the hook comment in ph-shell.html): the ph-banner-empty rule hides
+   the slot completely, so the lock renders exactly like the pre-ad build.
+   Fill is documented in banner-activation-2026-11-21.md (work dir, not
    shipped in the build). */
 #ph-banner-lock { align-self: stretch; margin: 18px 16px 0; min-height: 44px; overflow: hidden; }
 #ph-banner-lock.ph-banner-empty { display: none; }
@@ -666,52 +665,31 @@ body.ph-shell-active #androidBottomNav { display: none !important; }
    covers the 4th row at the shortest heights. Its bottom edge sits above
    the 30px home indicator strip: 14px of #ph-home bottom padding + 16-18px
    banner bottom margin = 30-32px above the screen bottom, so an ad never
-   covers the bottom buttons and stays tappable. EMPTY for now (BidVertiser
-   snippet outstanding — see the hook comment in ph-shell.html): the
+   covers the bottom buttons and stays tappable. EMPTY until AdSense
+   approval day (see the hook comment in ph-shell.html): the
    ph-banner-empty rule hides the slot completely, so the home renders
-   exactly like the live build until fill lands. Fill (BidVertiser now,
-   AdSense unit on approval day) is documented in
+   exactly like the pre-ad build. Fill is documented in
    banner-activation-2026-11-21.md (work dir, not shipped in the build). */
 #ph-banner { margin: 0 16px 18px; min-height: 44px; overflow: hidden; }
 #ph-banner.ph-banner-empty { display: none; }
-/* ---- BidVertiser fit wrapper (Nov 23, fixed Nov 24) ----
-   .ph-bv-fit wraps the pasted snippet in BOTH slots (home + lock). The
-   468x60 creative is wider than the ~358px phone slots, so fitBanners()
-   (ph-shell.js) sizes this wrapper to exactly the scaled creative size
-   (width/height set inline) and centers it when the slot is wider than
-   the creative (never upscaled past 1). The scale() transform goes on the
-   CREATIVE element, not the wrapper — scaling the wrapper too squared the
-   scale and clipped the creative's right quarter (Nov 24 fix). The
-   transform-origin below (backed up inline by fitBanners) anchors the
-   creative's scale at its top-left corner so it paints into exactly the
-   wrapper's box. overflow:hidden on the wrapper AND the slots means
-   nothing the ad injects can spill out of the strip. display:block on the
-   iframe kills the inline-baseline gap under it, so the wrapper's height
-   is exactly the creative's height. */
-.ph-bv-fit { margin: 0 auto; overflow: hidden; transform-origin: top left; }
-.ph-bv-fit > * { transform-origin: top left; }
-.ph-bv-fit iframe { display: block; border: 0; }
 /* ---- Solid white ad slots (Nov 24, Jesse: "only ad slots staying white") ----
    Both ad slots render SOLID WHITE behind the creative so dark ad text
    reads on every theme. White ONLY while filled (:not(.ph-banner-empty)):
    an empty slot stays transparent (and display:none via ph-banner-empty),
-   so no blank white box ever shows. The .ph-bv-fit rule covers the same
-   painted box (the wrapper is exactly the creative's size when filled,
-   0-height when empty). Scope is the two slots + their wrappers ONLY —
+   so no blank white box ever shows. Scope is the two slots ONLY —
    every theme, wallpaper, and app/game screen is untouched. */
 #ph-banner:not(.ph-banner-empty),
 #ph-banner-lock:not(.ph-banner-empty) { background: #ffffff; }
-#ph-banner .ph-bv-fit, #ph-banner-lock .ph-bv-fit { background: #ffffff; }
 /* ---- tap-through while empty (Nov 24, lock-center fix) ----
-   Both slots are pointer-events:none by DEFAULT (from first paint, before
-   fitBanners() first runs): while a slot has no creative it must not
-   intercept taps — the empty lock strip sits over the lock screen's center
-   at short heights and its stopPropagation guard (bindLock, ph-shell.js)
-   ate the tap-to-unlock for the first ~4s until the empty fallback hid it.
-   fitBanners() flips the slot to pointer-events:auto once a creative
-   exists, so a filled ad stays tappable and the guard still blocks the
-   unlock tap on it. Inline style wins over this rule when filled. */
+   Both slots are pointer-events:none by DEFAULT (from first paint): while
+   a slot has no creative it must not intercept taps — the empty lock
+   strip sits over the lock screen's center at short heights and its
+   stopPropagation guard (bindLock, ph-shell.js) ate the tap-to-unlock
+   for the first ~4s until the empty fallback hid it. A filled slot flips
+   to pointer-events:auto via the rule below, so a filled ad stays
+   tappable and the guard still blocks the unlock tap on it. */
 #ph-banner, #ph-banner-lock { pointer-events: none; }
+#ph-banner:not(.ph-banner-empty), #ph-banner-lock:not(.ph-banner-empty) { pointer-events: auto; }
 /* ---- filled-only home compaction (Nov 23) ----
    When the home slot is filled, syncBannerOn() adds ph-banner-on to
    #ph-home — and ONLY under that class the home column tightens, so the
@@ -1362,7 +1340,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 </style>
 </head>
 <body class="light-theme min-h-screen flex flex-col selection:bg-[#00C805] selection:text-black ph-shell-active ph-locked">
-<!-- Bidvertiser2109153 -->
 <!-- ==================== INVESIM PHONE SHELL (Phase 1) ==================== -->
 <div id="phone-stage">
   <div id="phone-frame">
@@ -1392,21 +1369,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           <div id="ph-lock-brand">JMF Games Phone</div>
           <div id="ph-lock-gameday">Day 1 &bull; 08:30 AM in-game</div>
         </div>
-        <!-- Lock-screen banner widget (Nov 22; FILLED Nov 23): BidVertiser
-             banner unit for invesim.com (bid 2109177), pasted verbatim
-             inside .ph-bv-fit below. Top placement ONLY — never at the
-             bottom: the bottom is where the thumb swipes up, and a banner
-             there means accidental taps. It lives INSIDE #ph-lock, so hiding
+        <!-- Ad banner slot (lock screen, Nov 22; top placement ONLY — never
+             at the bottom: the bottom is where the thumb swipes up, and a
+             banner there means accidental taps). EMPTY until AdSense
+             approval day: paste the AdSense banner unit inside this div and
+             drop ph-banner-empty — see banner-activation-2026-11-21.md
+             (work dir, not shipped). It lives INSIDE #ph-lock, so hiding
              the lock on unlock hides this slot for free (swipe path, tap
-             path, and deep-link loads, which skip the lock entirely). The
-             468x60 creative is scaled to fit by fitBanners() in ph-shell.js;
-             if it renders empty, the shell re-adds ph-banner-empty at ~4s
-             so no blank box shows. On AdSense approval day this snippet
-             comes OUT and the AdSense banner unit goes in instead — see
-             banner-activation-2026-11-21.md (work dir, not shipped). -->
-        <div id="ph-banner-lock"><div class="ph-bv-fit"><!-- Begin BidVertiser code -->
-<SCRIPT data-cfasync="false" SRC="//bdv.bidvertiser.com/BidVertiser.dbm?pid=334874&bid=2109177" TYPE="text/javascript"></SCRIPT>
-<!-- End BidVertiser code --></div></div>
+             path, and deep-link loads, which skip the lock entirely).
+             While empty it is display:none, so the lock renders exactly
+             like the pre-ad build. -->
+        <div id="ph-banner-lock" class="ph-banner-empty"></div>
         <div class="ph-lock-spacer"></div>
         <div id="ph-lock-hint">
           <svg class="ph-chev" width="26" height="14" viewBox="0 0 26 14" fill="none"><path d="M2 12L13 2l11 10" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1454,20 +1427,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           <button type="button" class="ph-edit-btn" id="ph-edit-reset">Reset order</button>
         </div>
         <div id="ph-pages"><div id="ph-track"></div></div>
-        <!-- Home banner widget (Nov 21; FILLED Nov 23): BidVertiser banner
-             unit for invesim.com (bid 2109177), pasted verbatim inside
-             .ph-bv-fit below. It lives inside #ph-home (below the icon grid,
-             above the page dots), so it never appears inside an app or a
-             game. The 468x60 creative is scaled to fit by fitBanners() in
-             ph-shell.js; if it renders empty, the shell re-adds
-             ph-banner-empty at ~4s so no blank box shows. While empty the
-             slot hides completely, so the home renders exactly like the live
-             build. On AdSense approval day this snippet comes OUT and the
-             AdSense banner unit goes in instead — see
-             banner-activation-2026-11-21.md (work dir, not shipped). -->
-        <div id="ph-banner"><div class="ph-bv-fit"><!-- Begin BidVertiser code -->
-<SCRIPT data-cfasync="false" SRC="//bdv.bidvertiser.com/BidVertiser.dbm?pid=334874&bid=2109177" TYPE="text/javascript"></SCRIPT>
-<!-- End BidVertiser code --></div></div>
+        <!-- Ad banner slot (home screen, Nov 21): EMPTY until AdSense
+             approval day — paste the AdSense banner unit inside this div
+             and drop ph-banner-empty (see banner-activation-2026-11-21.md,
+             work dir, not shipped). It lives inside #ph-home (below the
+             icon grid, above the page dots), so it never appears inside an
+             app or a game. While empty it is display:none, so the home
+             renders exactly like the pre-ad build. -->
+        <div id="ph-banner" class="ph-banner-empty"></div>
         <div id="ph-dots" role="tablist" aria-label="Home screen pages"></div>
       </div>
 
@@ -36228,155 +36195,19 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function syncBanner() {
     var b = document.getElementById('ph-banner');
     if (b) b.style.display = currentApp ? 'none' : '';
-    /* BIDVERTISER FIT (Nov 23): the slot just changed visibility, so
-       measurements are valid again (they are 0 while display:none) — refit,
-       re-run the empty-fill fallback if its 4s are up, and re-sync the
-       filled-only home compaction class. */
-    fitBanners();
-    if (bvFallbackDue) bvFallbackCheck();
+    /* Re-sync the filled-only home compaction class (the slot only shows
+       once fill lands, so this is a no-op while empty). */
     syncBannerOn();
   }
-  /* ---------- BidVertiser banner fit (Nov 23, fixed Nov 24) ----------
-     Both slots carry the BidVertiser snippet for invesim.com (bid 2109177)
-     verbatim inside a .ph-bv-fit wrapper (ph-shell.html). The 468x60
-     creative is wider than the ~358px phone slots, so fitBanners() scales
-     it down: the wrapper's layout box is set to exactly the scaled size
-     and the scale() transform is applied to the CREATIVE element itself
-     (transform-origin top left), so the creative paints into exactly the
-     wrapper's box. Scaling the WRAPPER as well (the Nov 23 build) squared
-     the scale — visual = layout x scale — and the wrapper's overflow:hidden
-     clipped the creative's right quarter (proven by Worker B's
-     elementFromPoint sweep: only ~274 of 358px painted at 390w). The
-     wrapper itself now carries NO transform. Measurements use
-     offsetWidth/offsetHeight (layout px — immune to the shell's own
-     transform scale on desktop AND to the creative's own scale), never
-     getBoundingClientRect. Every write is guarded (only written when the
-     value changes) — a MutationObserver callback that writes unguarded
-     values re-fires itself forever in this Chromium build.
-     Wiring: load, window resize, MutationObserver on both slots (the ad
-     injects async), iframe load, and syncBanner() above. */
-  function bvSetStyle(el, prop, val) { if (el.style[prop] !== val) el.style[prop] = val; }
-  function bvSlotFilled(slot) { return !!(slot && !slot.classList.contains('ph-banner-empty')); }
-  /* Rendered ad content? An iframe (or any other element) with meaningful
-     size — a 1x1 tracking pixel does NOT count. The .ph-bv-fit wrapper only
-     has height once fitBanners() sized it around a real creative. Only
-     meaningful while the slot is laid out (offsetWidth 0 when hidden). */
-  function bvSlotHasContent(slot) {
-    if (!slot) return false;
-    var els = slot.querySelectorAll('iframe, .ph-bv-fit');
-    for (var i = 0; i < els.length; i++) {
-      if (els[i].offsetWidth >= 100 && els[i].offsetHeight >= 15) return true;
-    }
-    var kids = slot.children;
-    for (var j = 0; j < kids.length; j++) {
-      var k = kids[j];
-      if (k.tagName === 'SCRIPT') continue;
-      if (k.classList && k.classList.contains('ph-bv-fit')) continue;
-      if (k.offsetWidth >= 100 && k.offsetHeight >= 15) return true;
-    }
-    return false;
-  }
-  /* A late ad arrived in a slot the fallback hid: re-show it. Size cannot
-     be measured while the slot is display:none, so this tests node presence
-     instead — the BidVertiser snippet is the only writer into these slots,
-     so any non-script element inside the wrapper (or an iframe anywhere in
-     the slot) is the creative arriving. */
-  function bvMaybeReshow(slot) {
-    if (!slot || slot.getAttribute('data-bv-fallback-hidden') !== '1') return false;
-    var wrap = slot.querySelector('.ph-bv-fit'), hasNode = false;
-    if (wrap) {
-      var kids = wrap.children;
-      for (var k = 0; k < kids.length; k++) { if (kids[k].tagName !== 'SCRIPT') { hasNode = true; break; } }
-    }
-    if (!hasNode && slot.querySelector('iframe')) hasNode = true;
-    if (!hasNode) return false;
-    slot.classList.remove('ph-banner-empty');
-    slot.removeAttribute('data-bv-fallback-hidden');
-    return true;
-  }
-  function fitBanners() {
-    var ids = ['ph-banner', 'ph-banner-lock'];
-    for (var s = 0; s < ids.length; s++) {
-      var slot = document.getElementById(ids[s]);
-      if (!slot) continue;
-      bvMaybeReshow(slot);
-      if (slot.classList.contains('ph-banner-empty')) continue;
-      if (!slot.offsetWidth) continue; /* hidden (app open / lock hidden) — syncBanner() re-runs this after unhiding */
-      var wrap = slot.querySelector('.ph-bv-fit');
-      if (!wrap) continue;
-      var slotW = slot.clientWidth;
-      if (!slotW) continue;
-      var cw = 0, ch = 0, creative = null;
-      var iframes = wrap.getElementsByTagName('iframe');
-      if (iframes.length) {
-        creative = iframes[0];
-        if (creative.offsetWidth > 0) cw = creative.offsetWidth;
-        else { var aw = parseInt(creative.getAttribute('width') || '', 10); if (aw > 0) cw = aw; }
-        if (creative.offsetHeight > 0) ch = creative.offsetHeight;
-        else { var ah = parseInt(creative.getAttribute('height') || '', 10); if (ah > 0) ch = ah; }
-        /* A present iframe with no measurable size and no attributes is
-           "not yet loaded" — assume the unit size, 468x60. */
-        if (!cw) cw = 468;
-        if (!ch) ch = 60;
-        if (!creative.dataset.bvFitBound) {
-          creative.dataset.bvFitBound = '1';
-          creative.addEventListener('load', fitBanners);
-        }
-      } else {
-        var best = null, bestArea = 0, kids = wrap.children;
-        for (var k = 0; k < kids.length; k++) {
-          var el = kids[k];
-          if (el.tagName === 'SCRIPT') continue;
-          if (el.offsetWidth > 0 && el.offsetHeight > 0 && el.offsetWidth * el.offsetHeight > bestArea) { bestArea = el.offsetWidth * el.offsetHeight; best = el; }
-        }
-        if (best) { creative = best; cw = best.offsetWidth; ch = best.offsetHeight; }
-      }
-      if (!cw || !ch) {
-        /* No rendered creative at all (script still loading, blocked, or
-           the ad server empty): leave the wrapper UNSIZED (0 height) so
-           the slot falls back to its 44px min-height and the empty-fill
-           fallback can still detect "no content" and hide it. Sizing the
-           wrapper from the 468x60 defaults here would manufacture a
-           46px blank strip AND defeat that detection (the wrapper would
-           count as content). TAP-THROUGH (Nov 24): the empty slot must
-           not intercept taps — set pointer-events:none so a tap on the
-           strip reaches the lock/home beneath (the lock-center tap was
-           swallowed pre-fallback at short heights because the strip's
-           stopPropagation guard assumed empty ⇒ hidden). */
-        bvSetStyle(slot, 'pointerEvents', 'none');
-        bvSetStyle(wrap, 'width', '');
-        bvSetStyle(wrap, 'height', '');
-        bvSetStyle(wrap, 'transform', '');
-        /* Clear any stale scale on a leftover child (e.g. a creative that
-           shrank to 0) so it cannot paint scaled if it reappears. */
-        var stale = wrap.children;
-        for (var z = 0; z < stale.length; z++) {
-          if (stale[z].tagName !== 'SCRIPT') bvSetStyle(stale[z], 'transform', '');
-        }
-        continue;
-      }
-      var scale = Math.min(1, slotW / cw);
-      bvSetStyle(wrap, 'width', (Math.round(cw * scale * 10) / 10) + 'px');
-      bvSetStyle(wrap, 'height', (Math.round(ch * scale * 10) / 10) + 'px');
-      bvSetStyle(wrap, 'transform', '');
-      /* TAP-THROUGH (Nov 24): a creative exists, so the slot IS interactive
-         again — pointer-events:auto, so the ad is tappable and the
-         bindLock stopPropagation guard still blocks the unlock tap on a
-         filled lock banner. */
-      bvSetStyle(slot, 'pointerEvents', 'auto');
-      /* BVFIX (Nov 24): scale the CREATIVE, not the wrapper. The wrapper
-         keeps the scaled layout box (above); the creative keeps its natural
-         layout size and paints scaled from its top-left corner into exactly
-         that box — painted width == wrapper layout width at every size.
-         The wrapper's own transform is always cleared (it is what squared
-         the scale before). transform-origin rides inline on the creative
-         (CSS .ph-bv-fit > * backs it up). */
-      if (creative) {
-        bvSetStyle(creative, 'transformOrigin', 'top left');
-        bvSetStyle(creative, 'transform', scale < 1 ? 'scale(' + scale.toFixed(4) + ')' : '');
-      }
-    }
-  }
+  /* ---------- ad banner slots (Nov 29, 2026: third-party network removed) ----------
+     Both slots (#ph-banner home, #ph-banner-lock lock) are EMPTY and carry
+     ph-banner-empty (display:none) until AdSense approval day — paste the
+     AdSense banner unit into the slot divs in ph-shell.html and drop
+     ph-banner-empty. No ad code, no creative-fit code, and no empty-fill
+     fallback machinery lives in this file anymore. syncBannerOn() keeps the
+     filled-only home compaction flag working for that day: it turns on
+     exactly when the home slot is filled AND visible. */
+  function bannerSlotFilled(slot) { return !!(slot && !slot.classList.contains('ph-banner-empty')); }
   /* Filled-only home compaction flag: #ph-home gets ph-banner-on while the
      home slot is filled AND visible — the CSS tightens the home column only
      under that class, so the EMPTY home renders exactly like live. */
@@ -36384,65 +36215,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var home = document.getElementById('ph-home');
     var b = document.getElementById('ph-banner');
     if (!home || !b) return;
-    var on = bvSlotFilled(b) && getComputedStyle(b).display !== 'none';
+    var on = bannerSlotFilled(b) && getComputedStyle(b).display !== 'none';
     if (home.classList.contains('ph-banner-on') !== on) home.classList.toggle('ph-banner-on', on);
-  }
-  /* EMPTY-FILL FALLBACK (banner-activation-2026-11-21.md): if a slot has no
-     rendered content ~4s after load (ad blocked, or the ad server still in
-     its learning period), re-add ph-banner-empty for this session only
-     (runtime class, never persisted) so no blank box shows. No ad-blocker
-     circumvention anywhere — a blocked request is legitimate and the slot
-     just hides. Slots that are not laid out are skipped (deferred):
-     bvFallbackCheck() is re-run from syncBanner() after unhiding. A late
-     ad re-shows its slot via bvMaybeReshow() in the observer tick. */
-  var bvFallbackDue = false, bvFallbackTimer = null;
-  function bvFallbackCheck() {
-    var ids = ['ph-banner', 'ph-banner-lock'];
-    for (var i = 0; i < ids.length; i++) {
-      var slot = document.getElementById(ids[i]);
-      if (!slot || slot.classList.contains('ph-banner-empty')) continue;
-      if (!slot.offsetWidth) continue;
-      if (!bvSlotHasContent(slot)) {
-        slot.classList.add('ph-banner-empty');
-        slot.setAttribute('data-bv-fallback-hidden', '1');
-        /* TAP-THROUGH (Nov 24): explicit — the slot is display:none now so
-           pointer-events is moot, but keep the state honest for the late-ad
-           re-show path (bvMaybeReshow + fitBanners re-enable it). */
-        bvSetStyle(slot, 'pointerEvents', 'none');
-      }
-    }
-    syncBannerOn();
-  }
-  function bvArmFallback() {
-    if (bvFallbackTimer) return;
-    bvFallbackTimer = setTimeout(function () { bvFallbackDue = true; bvFallbackCheck(); }, 4000);
-  }
-  function bvObserverTick() {
-    var ids = ['ph-banner', 'ph-banner-lock'];
-    for (var i = 0; i < ids.length; i++) {
-      var slot = document.getElementById(ids[i]);
-      if (slot) bvMaybeReshow(slot);
-    }
-    fitBanners();
-    syncBannerOn();
-  }
-  function initBannerFit() {
-    try {
-      fitBanners();
-      syncBannerOn();
-      if (window.MutationObserver) {
-        var obs = new MutationObserver(function () { try { bvObserverTick(); } catch (e) {} });
-        var ids = ['ph-banner', 'ph-banner-lock'];
-        for (var i = 0; i < ids.length; i++) {
-          var s = document.getElementById(ids[i]);
-          if (s) obs.observe(s, { childList: true, subtree: true });
-        }
-      }
-      window.addEventListener('resize', fitBanners);
-      if (document.readyState === 'complete') bvArmFallback();
-      else window.addEventListener('load', bvArmFallback);
-      setTimeout(bvArmFallback, 10000); /* backstop if load never fires */
-    } catch (e) {}
   }
   function openApp(id, originEl, opts) {
     if (!unlocked) return;
@@ -36450,12 +36224,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     closeSwitcher();
     var app = APP_MAP[id]; if (!app) return;
     if (app.external) { window.location.href = app.external; return; } /* redirect, same tab: leaving the page stops the music */
-    /* HOME BANNER WIDGET (Nov 21): the #ph-banner slot in ph-shell.html holds
-       the BidVertiser ad-unit snippet for invesim.com (hook marked in the
-       HTML; snippet outstanding as of Nov 21 — see
-       banner-activation-2026-11-21.md, work dir, not shipped). On AdSense
-       approval day the BidVertiser snippet comes OUT and the AdSense banner
-       unit goes in instead. No ad code lives in this file. */
+    /* HOME BANNER WIDGET (Nov 21): the #ph-banner slot in ph-shell.html is
+       EMPTY until AdSense approval day (hook marked in the HTML — see
+       banner-activation-2026-11-21.md, work dir, not shipped). No ad code
+       lives in this file. */
     if (currentApp && currentApp !== id) { var prev = windows[currentApp]; prev.classList.remove('ph-open', 'ph-closing'); }
     currentApp = id;
     syncBanner();
@@ -36866,10 +36638,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* LOCK BANNER WIDGET (Nov 22): a tap on a filled lock-screen ad must not
        also unlock the phone — stop the click here so it never reaches the
        lock's unlock handler above. No-op while the slot is empty: the empty
-       strip is pointer-events:none (CSS default + fitBanners, Nov 24), so
-       the tap passes through to the lock and this handler never fires.
-       The swipe path needs no guard: a drag starting on the banner is an
-       intentional unlock gesture, same as anywhere on the lock. */
+       strip is pointer-events:none by CSS, so the tap passes through to the
+       lock and this handler never fires. The swipe path needs no guard: a
+       drag starting on the banner is an intentional unlock gesture, same
+       as anywhere on the lock. */
     var lb = $('ph-banner-lock');
     if (lb) lb.addEventListener('click', function (e) { e.stopPropagation(); });
   }
@@ -37488,7 +37260,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
   }, 2000);
   setInterval(bannerPump, 1200);
-  initBannerFit(); /* BidVertiser banner fit + empty-fill fallback (Nov 23) */
   /* late safety: if the game re-renders/moves nodes, keep every app host intact */
   setInterval(function () {
     if (!newsInit) return;
