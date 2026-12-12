@@ -10,7 +10,6 @@
 
   gtag('config', 'G-SW761CXR37');
 </script>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2453219839747877" crossorigin="anonymous"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
@@ -520,20 +519,6 @@ body.ph-shell-active #androidBottomNav { display: none !important; }
 #ph-lock-hint .ph-chev { display: block; margin: 0 auto 4px; animation: ph-bob 1.8s ease-in-out infinite; }
 @keyframes ph-bob { 0%,100% { transform: translateY(0); opacity:.7;} 50% { transform: translateY(-7px); opacity:1;} }
 
-/* ---- lock-screen banner widget (Nov 22) ---- */
-/* #ph-banner-lock lives INSIDE #ph-lock, directly under the clock/date block
-   (ph-lock-top), above the spacer that pushes the swipe hint to the bottom —
-   so it can never sit on the swipe zone or cover the unlock hint. Same slim
-   strip as the home slot (44px min-height), full lock width minus 16px side
-   margins. It inherits the lock's hide-on-unlock for free (#ph-lock gets
-   display:none), so no JS sync is needed. EMPTY until AdSense approval day
-   (see the hook comment in ph-shell.html): the ph-banner-empty rule hides
-   the slot completely, so the lock renders exactly like the pre-ad build.
-   Fill is documented in banner-activation-2026-11-21.md (work dir, not
-   shipped in the build). */
-#ph-banner-lock { align-self: stretch; margin: 18px 16px 0; min-height: 44px; overflow: hidden; }
-#ph-banner-lock.ph-banner-empty { display: none; }
-
 /* ---- home screen ---- */
 #ph-home {
   position: absolute; inset: 0; z-index: 10;
@@ -659,104 +644,6 @@ body.ph-shell-active #androidBottomNav { display: none !important; }
 #ph-dots button { width: 7px; height: 7px; border-radius: 50%; border: none; padding: 0; background: rgba(255,255,255,.35); cursor: pointer; }
 #ph-dots button.ph-active { background: #fff; }
 
-/* ---- home banner widget (Nov 21, 2026) ----
-   Ad slot on the HOME screen only: it lives inside #ph-home (below the icon
-   grid, above the page dots), so it never appears inside an app or a game
-   and never sits where a game tap could land. In-flow flex child,
-   flex-shrink:0 via the #ph-home > :not(#ph-pages) rule above, so a filled
-   slot takes its height from #ph-pages only — the grid's scroll fallback
-   covers the 4th row at the shortest heights. Its bottom edge sits above
-   the 30px home indicator strip: 14px of #ph-home bottom padding + 16-18px
-   banner bottom margin = 30-32px above the screen bottom, so an ad never
-   covers the bottom buttons and stays tappable. EMPTY until AdSense
-   approval day (see the hook comment in ph-shell.html): the
-   ph-banner-empty rule hides the slot completely, so the home renders
-   exactly like the pre-ad build. Fill is documented in
-   banner-activation-2026-11-21.md (work dir, not shipped in the build). */
-#ph-banner { margin: 0 16px 18px; min-height: 44px; overflow: hidden; }
-#ph-banner.ph-banner-empty { display: none; }
-/* ---- Solid white ad slots (Nov 24, Jesse: "only ad slots staying white") ----
-   Both ad slots render SOLID WHITE behind the creative so dark ad text
-   reads on every theme. White ONLY while filled (:not(.ph-banner-empty)):
-   an empty slot stays transparent (and display:none via ph-banner-empty),
-   so no blank white box ever shows. Scope is the two slots ONLY —
-   every theme, wallpaper, and app/game screen is untouched. */
-#ph-banner:not(.ph-banner-empty),
-#ph-banner-lock:not(.ph-banner-empty) { background: #ffffff; }
-/* ---- tap-through while empty (Nov 24, lock-center fix) ----
-   Both slots are pointer-events:none by DEFAULT (from first paint): while
-   a slot has no creative it must not intercept taps — the empty lock
-   strip sits over the lock screen's center at short heights and its
-   stopPropagation guard (bindLock, ph-shell.js) ate the tap-to-unlock
-   for the first ~4s until the empty fallback hid it. A filled slot flips
-   to pointer-events:auto via the rule below, so a filled ad stays
-   tappable and the guard still blocks the unlock tap on it. */
-#ph-banner, #ph-banner-lock { pointer-events: none; }
-#ph-banner:not(.ph-banner-empty), #ph-banner-lock:not(.ph-banner-empty) { pointer-events: auto; }
-/* ---- filled-only home compaction (Nov 23) ----
-   When the home slot is filled, syncBannerOn() adds ph-banner-on to
-   #ph-home — and ONLY under that class the home column tightens, so the
-   EMPTY home renders exactly like live. Why it is needed (measured, name
-   'Jesse' set, greeting shown, 468x60 creative): the filled strip costs
-   the banner height + 18px margin from #ph-pages, so row 4
-   (Portfolio/News/Settings/Trophies, bottom 794.4 at 390 wide) overruns
-   #ph-pages' bottom by 56.3px at 390x844, 70.4px at 540x844, and — the
-   deficit grows 1:1 as the viewport shortens — 113.4px at 540x801. Row 5
-   (Games, single icon) scrolls even in the EMPTY live build, so the bar
-   here is row 4 only; at short heights (<=800px) the scroll fallback
-   remains the accepted mechanism and these rules do not apply at all.
-   Three height bands, each sized from the measured worst width (540px,
-   60px banner) at the band's shortest height, with a few px of slack;
-   above 915px row 4 already fits, so no band applies there. Every lever
-   is margins/gaps/padding only — icon and font sizes never change — and
-   #ph-banner margin-bottom never goes below 16px, so the banner's bottom
-   edge stays >=30px above the screen bottom (16px margin + 14px home
-   padding), clear of the home-indicator strip. Reclaim ledger:
-   band A (801-840) ~124px: banner margin 2 + pages margin-top 12 +
-   row-gap 36 (16->4) + grid padding-top 6 + widgets margin 8 + widgets
-   gap 4 + widget padding 16 + controls margin 8 +
-   greeting margin 8 + ticker padding 4 + goal-line margin 4 + btn gap 8.
-   (Coaching home card removed Nov 26, 2026 — its margin no longer exists;
-   bands keep their slack.)
-   band B (841-880) ~80px: banner margin 2 + pages margin-top 10 +
-   row-gap 30 (16->6) + grid padding-top 4 + widgets margin 4 + widgets
-   gap 2 + widget padding 8 + controls margin 4 +
-   greeting margin 4 + ticker padding 4 + goal-line margin 4.
-   band C (881-915) ~42px: banner margin 2 + pages margin-top 10 +
-   row-gap 18 (16->10) + grid padding-top 4 + widgets margin 4 + widgets
-   gap 2 + controls margin 2. */
-@media (min-height: 801px) and (max-height: 840px) {
-  #ph-home.ph-banner-on #ph-pages { margin-top: 0; }
-  #ph-home.ph-banner-on { --ph-grid-row-gap: 4px; --ph-btn-gap: 4px; }
-  #ph-home.ph-banner-on .ph-grid { padding-top: 2px; }
-  #ph-home.ph-banner-on #ph-banner { margin-bottom: 16px; }
-  #ph-home.ph-banner-on #ph-widgets { margin-top: 2px; gap: 4px; }
-  #ph-home.ph-banner-on .ph-widget { padding: 6px 14px; }
-  #ph-home.ph-banner-on #ph-goal-line { margin-top: 3px; }
-  #ph-home.ph-banner-on #ph-controls { margin-top: 2px; }
-  #ph-home.ph-banner-on #ph-greeting { margin-top: 2px; }
-  #ph-home.ph-banner-on #ph-ticker { padding-top: 5px; padding-bottom: 5px; }
-}
-@media (min-height: 841px) and (max-height: 880px) {
-  #ph-home.ph-banner-on #ph-pages { margin-top: 2px; }
-  #ph-home.ph-banner-on { --ph-grid-row-gap: 6px; }
-  #ph-home.ph-banner-on .ph-grid { padding-top: 4px; }
-  #ph-home.ph-banner-on #ph-banner { margin-bottom: 16px; }
-  #ph-home.ph-banner-on #ph-widgets { margin-top: 6px; gap: 6px; }
-  #ph-home.ph-banner-on .ph-widget { padding: 8px 14px; }
-  #ph-home.ph-banner-on #ph-goal-line { margin-top: 3px; }
-  #ph-home.ph-banner-on #ph-controls { margin-top: 6px; }
-  #ph-home.ph-banner-on #ph-greeting { margin-top: 6px; }
-  #ph-home.ph-banner-on #ph-ticker { padding-top: 5px; padding-bottom: 5px; }
-}
-@media (min-height: 881px) and (max-height: 915px) {
-  #ph-home.ph-banner-on #ph-pages { margin-top: 2px; }
-  #ph-home.ph-banner-on { --ph-grid-row-gap: 10px; }
-  #ph-home.ph-banner-on .ph-grid { padding-top: 4px; }
-  #ph-home.ph-banner-on #ph-banner { margin-bottom: 16px; }
-  #ph-home.ph-banner-on #ph-widgets { margin-top: 6px; gap: 6px; }
-  #ph-home.ph-banner-on #ph-controls { margin-top: 8px; }
-}
 
 /* Compact tier (Nov 17 fit fix — breakpoint raised 700px -> 800px): the base
    tier's stack (ticker + greeting + widgets + goal text + 50px icons) needs
@@ -787,13 +674,6 @@ body.ph-shell-active #androidBottomNav { display: none !important; }
      Music pills are irrelevant while arranging, so hide them in edit mode and
      give the space back to the grid. */
   #ph-home.ph-editing #ph-controls { display: none; }
-  /* banner widget: shorter strip on short screens so the grid keeps its room.
-     margin-bottom stays >=16px: with #ph-home's 14px bottom padding that puts
-     the banner's bottom edge exactly at (or above) the top of the 30px home
-     indicator strip, so an ad stays tappable when the dots are hidden. */
-  #ph-banner { margin-bottom: 16px; min-height: 38px; }
-  /* lock banner widget: same shorter strip on short screens. */
-  #ph-banner-lock { min-height: 38px; }
 }
 
 /* Very short viewports (Nov 17 fit fix — breakpoint raised 620px -> 675px):
@@ -834,12 +714,6 @@ body.ph-shell-active #androidBottomNav { display: none !important; }
   #ph-pages { margin-top: 2px; }
   .ph-grid { padding-top: 2px; }
   #ph-dots { padding: 4px 0 6px; }
-  /* banner widget: shortest strip on the shortest screens (margin-bottom
-     stays 16px — see the 800px tier note — so the banner never dips into
-     the home indicator strip). */
-  #ph-banner { margin-bottom: 16px; min-height: 34px; }
-  /* lock banner widget: same shortest strip on the shortest screens. */
-  #ph-banner-lock { min-height: 34px; }
 }
 
 /* landscape phones: the framed 430/932 phone would shrink to ~156px wide and
@@ -986,21 +860,21 @@ body.ph-locked #ph-home-indicator { display: none; }
 .ph-notif-item .ph-n-day { font-size: 11px; color: #8a919e; margin-top: 5px; font-family: 'JetBrains Mono', ui-monospace, monospace; }
 .ph-nc-empty { text-align: center; color: #8a919e; font-size: 13px; padding-top: 40px; line-height: 1.6; }
 
-/* ---- notification banners ---- */
-#ph-banners { position: absolute; top: 52px; left: 10px; right: 10px; z-index: 90; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.ph-banner {
+/* ---- notification toasts ---- */
+#ph-toasts { position: absolute; top: 52px; left: 10px; right: 10px; z-index: 90; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.ph-toast {
   pointer-events: auto; cursor: pointer; text-align: left; width: 100%; font-family: inherit; color: #fff;
   background: rgba(13,17,22,.97); border: 1px solid rgba(255,255,255,.16); border-radius: 18px;
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   padding: 10px 13px; box-shadow: 0 12px 30px rgba(0,0,0,.5);
-  animation: ph-banner-in .3s cubic-bezier(.32,.72,.28,1);
+  animation: ph-toast-in .3s cubic-bezier(.32,.72,.28,1);
 }
-.ph-banner.ph-out { animation: ph-banner-out .25s ease forwards; }
-@keyframes ph-banner-in { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-@keyframes ph-banner-out { to { transform: translateY(-12px); opacity: 0; } }
-.ph-banner .ph-b-tag { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #7dff8a; display: flex; justify-content: space-between; gap: 8px; }
-.ph-banner .ph-b-tag span:last-child { color: #8a919e; font-weight: 500; text-transform: none; letter-spacing: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; }
-.ph-banner .ph-b-text { font-size: 13px; line-height: 1.4; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ph-toast.ph-out { animation: ph-toast-out .25s ease forwards; }
+@keyframes ph-toast-in { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes ph-toast-out { to { transform: translateY(-12px); opacity: 0; } }
+.ph-toast .ph-b-tag { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #7dff8a; display: flex; justify-content: space-between; gap: 8px; }
+.ph-toast .ph-b-tag span:last-child { color: #8a919e; font-weight: 500; text-transform: none; letter-spacing: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.ph-toast .ph-b-text { font-size: 13px; line-height: 1.4; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* scrollbars inside the phone */
 .ph-scroll::-webkit-scrollbar, #ph-notif-list::-webkit-scrollbar { width: 4px; }
@@ -1131,7 +1005,7 @@ body.light-theme .ph-index-chart { background: var(--bg-card); border-color: var
 body.light-theme .ph-index-chip { color: var(--text-muted); background: var(--bg-chip); border-color: var(--border-col); }
 body.light-theme .ph-index-chip-on { color: #fff; background: #007A03; border-color: #007A03; }
 
-/* ---- Phase 4: music controls, wallpaper picker, hero art, banners, switcher ---- */
+/* ---- Phase 4: music controls, wallpaper picker, hero art, toasts, switcher ---- */
 .ph-music-controls { gap: 8px; cursor: default; }
 .ph-music-nav { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; background: #1e2227; border: 1px solid #2c3137; color: #fff; font-size: 15px; cursor: pointer; font-family: inherit; }
 .ph-music-nav:active { background: #2a2f35; }
@@ -1155,8 +1029,8 @@ body.light-theme .ph-index-chip-on { color: #fff; background: #007A03; border-co
 .ph-hero > :not(.ph-hero-art) { position: relative; z-index: 1; }
 #ph-bank-hero { position: relative; overflow: hidden; }
 #ph-bank-hero > :not(.ph-hero-art) { position: relative; z-index: 1; }
-.ph-app-banner { height: 86px; border-radius: 18px; margin-bottom: 14px; background-size: cover; background-position: center; display: none; }
-.ph-app-banner.ph-has-art { display: block; }
+.ph-app-hero { height: 86px; border-radius: 18px; margin-bottom: 14px; background-size: cover; background-position: center; display: none; }
+.ph-app-hero.ph-has-art { display: block; }
 #ph-switcher { position: absolute; inset: 0; z-index: 65; display: none; }
 #ph-switcher.ph-open { display: block; }
 .ph-sw-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
@@ -1321,7 +1195,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
 /* ---------- first-run onboarding tour (Nov 23, 2026) ---------- */
 /* Tour sheet: bottom sheet above app windows (z 20) and the switcher (z 65),
-   below the notification banners (z 90). Lives in #phone-screen, never
+   below the notification toasts (z 90). Lives in #phone-screen, never
    inside a game-rebuilt container, so the 1s tick cannot disturb it.
    Bottom edge sits 34px above the screen bottom, clear of the 30px home
    indicator strip. */
@@ -1383,17 +1257,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           <div id="ph-lock-brand">JMF Games Phone</div>
           <div id="ph-lock-gameday">Day 1 &bull; 08:30 AM in-game</div>
         </div>
-        <!-- Ad banner slot (lock screen, Nov 22; top placement ONLY — never
-             at the bottom: the bottom is where the thumb swipes up, and a
-             banner there means accidental taps). EMPTY until AdSense
-             approval day: paste the AdSense banner unit inside this div and
-             drop ph-banner-empty — see banner-activation-2026-11-21.md
-             (work dir, not shipped). It lives INSIDE #ph-lock, so hiding
-             the lock on unlock hides this slot for free (swipe path, tap
-             path, and deep-link loads, which skip the lock entirely).
-             While empty it is display:none, so the lock renders exactly
-             like the pre-ad build. -->
-        <div id="ph-banner-lock" class="ph-banner-empty"></div>
         <div class="ph-lock-spacer"></div>
         <div id="ph-lock-hint">
           <svg class="ph-chev" width="26" height="14" viewBox="0 0 26 14" fill="none"><path d="M2 12L13 2l11 10" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1441,14 +1304,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           <button type="button" class="ph-edit-btn" id="ph-edit-reset">Reset order</button>
         </div>
         <div id="ph-pages"><div id="ph-track"></div></div>
-        <!-- Ad banner slot (home screen, Nov 21): EMPTY until AdSense
-             approval day — paste the AdSense banner unit inside this div
-             and drop ph-banner-empty (see banner-activation-2026-11-21.md,
-             work dir, not shipped). It lives inside #ph-home (below the
-             icon grid, above the page dots), so it never appears inside an
-             app or a game. While empty it is display:none, so the home
-             renders exactly like the pre-ad build. -->
-        <div id="ph-banner" class="ph-banner-empty"></div>
         <div id="ph-dots" role="tablist" aria-label="Home screen pages"></div>
       </div>
 
@@ -1482,8 +1337,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         <div id="ph-notif-list"></div>
       </div>
 
-      <!-- Sliding notification banners -->
-      <div id="ph-banners"></div>
+      <!-- Sliding notification toasts -->
+      <div id="ph-toasts"></div>
 
       <!-- App switcher: double-tap the home indicator -->
       <div id="ph-switcher" aria-hidden="true">
@@ -35796,7 +35651,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     suppressClickTimer = setTimeout(function () { suppressNextClick = false; }, 600);
   }
   var notifications = [], unread = 0, seenSigs = new Set(), newsInit = false;
-  var bannerQueue = [], bannerBusy = false, loansSig = '', moverCache = null, moverTick = 0;
+  var toastQueue = [], toastBusy = false, loansSig = '', moverCache = null, moverTick = 0;
   var windows = {}, screenEl = $('phone-screen');
   var extraNodes = { job: null, wire: null, monitor: null };
 
@@ -35883,10 +35738,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           '<div id="' + HOSTS[app.id] + '" class="ph-host"></div>' +
           (app.id === 'job' ? '<div id="ph-job-payroll"></div>' : '') + '</div>';
       } else if (app.id === 'news') {
-        body = '<div class="ph-scroll" id="ph-news-scroll"><div class="ph-app-banner" id="ph-banner-news" aria-hidden="true"></div><div id="news-wire-host" class="ph-host"></div><div id="news-monitor-host" class="ph-host"></div></div>';
+        body = '<div class="ph-scroll" id="ph-news-scroll"><div class="ph-app-hero" id="ph-hero-news" aria-hidden="true"></div><div id="news-wire-host" class="ph-host"></div><div id="news-monitor-host" class="ph-host"></div></div>';
       } else if (app.id === 'settings') {
         body = '<div class="ph-scroll"><div class="ph-settings">' +
-          '<div class="ph-app-banner" id="ph-banner-settings" aria-hidden="true"></div>' +
+          '<div class="ph-app-hero" id="ph-hero-settings" aria-hidden="true"></div>' +
           '<div class="ph-set-group">' +
             '<button type="button" class="ph-set-row" id="ph-set-name"><span class="ph-set-ic">👤</span><span class="ph-set-tx"><b>Player name</b><i id="ph-set-name-sub">Set your name</i></span><span class="ph-set-chev">›</span></button>' +
             '<div class="ph-name-edit" id="ph-name-edit" hidden><input type="text" id="ph-name-input" placeholder="Your name" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Player name"><div class="ph-name-btns"><button type="button" id="ph-name-save">Save</button><button type="button" id="ph-name-cancel">Cancel</button></div></div>' +
@@ -36199,52 +36054,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
 
   /* ---------- navigation ---------- */
-  /* HOME BANNER WIDGET (Nov 21): the ad slot is home-only. #ph-home stays
-     laid out underneath open app windows, so merely living inside #ph-home
-     is not enough — hide the slot whenever an app is open, show it on home.
-     openApp/closeCurrentApp are the single choke points (back/forward and
-     deep links funnel through them), so syncing here covers every path.
-     While the slot is empty (ph-banner-empty) it is display:none by CSS, so
-     this only matters once fill lands. */
-  function syncBanner() {
-    var b = document.getElementById('ph-banner');
-    if (b) b.style.display = currentApp ? 'none' : '';
-    /* Re-sync the filled-only home compaction class (the slot only shows
-       once fill lands, so this is a no-op while empty). */
-    syncBannerOn();
-  }
-  /* ---------- ad banner slots (Nov 29, 2026: third-party network removed) ----------
-     Both slots (#ph-banner home, #ph-banner-lock lock) are EMPTY and carry
-     ph-banner-empty (display:none) until AdSense approval day — paste the
-     AdSense banner unit into the slot divs in ph-shell.html and drop
-     ph-banner-empty. No ad code, no creative-fit code, and no empty-fill
-     fallback machinery lives in this file anymore. syncBannerOn() keeps the
-     filled-only home compaction flag working for that day: it turns on
-     exactly when the home slot is filled AND visible. */
-  function bannerSlotFilled(slot) { return !!(slot && !slot.classList.contains('ph-banner-empty')); }
-  /* Filled-only home compaction flag: #ph-home gets ph-banner-on while the
-     home slot is filled AND visible — the CSS tightens the home column only
-     under that class, so the EMPTY home renders exactly like live. */
-  function syncBannerOn() {
-    var home = document.getElementById('ph-home');
-    var b = document.getElementById('ph-banner');
-    if (!home || !b) return;
-    var on = bannerSlotFilled(b) && getComputedStyle(b).display !== 'none';
-    if (home.classList.contains('ph-banner-on') !== on) home.classList.toggle('ph-banner-on', on);
-  }
   function openApp(id, originEl, opts) {
     if (!unlocked) return;
     closeNotifCenter();
     closeSwitcher();
     var app = APP_MAP[id]; if (!app) return;
     if (app.external) { window.location.href = app.external; return; } /* redirect, same tab: leaving the page stops the music */
-    /* HOME BANNER WIDGET (Nov 21): the #ph-banner slot in ph-shell.html is
-       EMPTY until AdSense approval day (hook marked in the HTML — see
-       banner-activation-2026-11-21.md, work dir, not shipped). No ad code
-       lives in this file. */
     if (currentApp && currentApp !== id) { var prev = windows[currentApp]; prev.classList.remove('ph-open', 'ph-closing'); }
     currentApp = id;
-    syncBanner();
     noteRecentApp(id);
     playSfx('appOpen');
     syncAppUrl(id, opts);
@@ -36272,7 +36089,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function closeCurrentApp() {
     var win = windows[currentApp];
     currentApp = null;
-    syncBanner();
     if (win) { win.classList.remove('ph-open'); win.classList.add('ph-closing'); setTimeout(function () { win.classList.remove('ph-closing'); }, 200); playSfx('appClose'); }
     try { if (typeof window.switchMainTab === 'function') window.switchMainTab('home'); } catch (e) {}
   }
@@ -36649,15 +36465,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       startY = null;
     });
     lock.addEventListener('click', function () { if (!dragged) unlock(); });
-    /* LOCK BANNER WIDGET (Nov 22): a tap on a filled lock-screen ad must not
-       also unlock the phone — stop the click here so it never reaches the
-       lock's unlock handler above. No-op while the slot is empty: the empty
-       strip is pointer-events:none by CSS, so the tap passes through to the
-       lock and this handler never fires. The swipe path needs no guard: a
-       drag starting on the banner is an intentional unlock gesture, same
-       as anywhere on the lock. */
-    var lb = $('ph-banner-lock');
-    if (lb) lb.addEventListener('click', function (e) { e.stopPropagation(); });
   }
 
   /* ---------- HUD: status clock, ticker, widgets, hero ---------- */
@@ -36933,7 +36740,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     fresh.reverse().forEach(function (n) {
       notifications.unshift({ day: n.day, cat: n.cat, tag: n.tag, text: n.text, read: false });
       unread++;
-      if (unlocked) queueBanner(n);
+      if (unlocked) queueToast(n);
     });
     notifications = notifications.slice(0, 30);
     renderCenter(); updateBadge();
@@ -36968,14 +36775,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function openNotifCenter() { if (!unlocked) return; $('ph-notif-center').classList.add('ph-open'); $('ph-notif-center').setAttribute('aria-hidden', 'false'); }
   function closeNotifCenter() { $('ph-notif-center').classList.remove('ph-open'); $('ph-notif-center').setAttribute('aria-hidden', 'true'); }
-  function queueBanner(n) { if (bannerQueue.length < 3) bannerQueue.push(n); }
-  function bannerPump() {
-    if (bannerBusy || !bannerQueue.length || !unlocked) return;
-    var n = bannerQueue.shift();
-    bannerBusy = true;
-    var stack = $('ph-banners');
+  function queueToast(n) { if (toastQueue.length < 3) toastQueue.push(n); }
+  function toastPump() {
+    if (toastBusy || !toastQueue.length || !unlocked) return;
+    var n = toastQueue.shift();
+    toastBusy = true;
+    var stack = $('ph-toasts');
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'ph-banner';
+    b.type = 'button'; b.className = 'ph-toast';
     var tag = document.createElement('div'); tag.className = 'ph-b-tag';
     var t1 = document.createElement('span'); t1.textContent = n.tag || 'NEWS';
     var t2 = document.createElement('span'); t2.textContent = 'Day ' + (n.day || '?');
@@ -36988,7 +36795,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     function dismiss(clicked) {
       if (done) return; done = true;
       b.classList.add('ph-out');
-      setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); bannerBusy = false; }, clicked ? 120 : 260);
+      setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); toastBusy = false; }, clicked ? 120 : 260);
     }
     setTimeout(function () { dismiss(false); }, 4500);
   }
@@ -37273,7 +37080,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       if (visTab && visTab !== prefs.stocksTab) { prefs.stocksTab = visTab; savePrefs(); syncStocksSubtabs(); }
     }
   }, 2000);
-  setInterval(bannerPump, 1200);
+  setInterval(toastPump, 1200);
   /* late safety: if the game re-renders/moves nodes, keep every app host intact */
   setInterval(function () {
     if (!newsInit) return;
@@ -37505,8 +37312,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!appId) return;
     var uri = getHero(appId);
     if (appId === 'news' || appId === 'settings') {
-      var banner = $('ph-banner-' + appId);
-      if (banner && uri) { banner.style.backgroundImage = 'url("' + uri + '")'; banner.classList.add('ph-has-art'); }
+      var hero = $('ph-hero-' + appId);
+      if (hero && uri) { hero.style.backgroundImage = 'url("' + uri + '")'; hero.classList.add('ph-has-art'); }
       return;
     }
     var el = $('ph-hero-art-' + appId);
