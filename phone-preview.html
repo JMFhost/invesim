@@ -38080,7 +38080,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var val = co.listed ? (function () { var st = findStock(state, co.ticker); return st ? st.mktCap : valuation(state, co); })() : valuation(state, co);
     var daily = trailingAvgDailyProfit(co, 30);
     return '<button type="button" onclick="__coAction.open(\'' + co.id + '\')" class="rh-card p-4 flex flex-col gap-1 text-left w-full" style="min-height:44px">' +
-      '<div class="flex items-center justify-between gap-2"><span class="text-base font-extrabold text-white">' + cat.icon + ' ' + esc(co.name) + '</span><span class="text-sm font-extrabold text-[#00C805]">' + fmtCompact(val) + '</span></div>' +
+      '<div class="flex items-center justify-between gap-2"><span class="text-base font-extrabold text-white">' + cat.icon + ' ' + esc(co.name) + '</span><span class="text-sm font-extrabold text-[#00C805] co-price">' + fmtCompact(val) + '</span></div>' +
       '<div class="text-[11px] text-[#8A919E]">' + esc(cat.name) + ' · Day ' + (state.day - co.foundedDay) + ' · Treasury ' + fmtCompact(co.treasury) + (co.debt > 0 ? ' · Debt ' + fmtCompact(co.debt) : '') + '</div>' +
       '<div class="flex items-center justify-between gap-2"><span class="flex gap-1 flex-wrap">' + statusBadges(state, co) + '</span>' +
       '<span class="text-[11px] font-bold ' + (daily >= 0 ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + (daily >= 0 ? '+' : '') + fmtCompact(daily) + '/day</span></div></button>';
@@ -38118,7 +38118,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           '<span class="flex flex-col"><span class="text-sm font-extrabold text-white">' + cat.icon + ' ' + esc(cat.name) + '</span>' +
           '<span class="text-[11px] text-[#8A919E]">' + esc(cat.tiers[0]) + ' → ' + esc(cat.tiers[6]) + '</span>' +
           '<span class="text-[11px] text-[#8A919E]">' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk</span></span>' +
-          '<span class="text-sm font-extrabold ' + (afford ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + fmtCompact(total) + '</span></button>';
+          '<span class="text-sm font-extrabold co-price ' + (afford ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + fmtCompact(total) + '</span></button>';
       });
       h += '</div>';
     });
@@ -38135,7 +38135,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!cat) return listHtml(state);
     var total = Math.round(cat.entry * 1.15);
     var ladder = cat.tiers.map(function (t, k) {
-      return '<div class="flex justify-between text-[11px]"><span class="text-[#8A919E]">' + (k + 1) + '. ' + esc(t) + '</span><span style="color:#fff;font-weight:700">' + fmtCompact(tierCost(cat, k)) + '</span></div>';
+      return '<div class="flex justify-between text-[11px]"><span class="text-[#8A919E]">' + (k + 1) + '. ' + esc(t) + '</span><span class="co-price" style="color:#fff;font-weight:700">' + fmtCompact(tierCost(cat, k)) + '</span></div>';
     }).join('');
     return '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.picker()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Back</button>' +
       '<h2 class="text-lg font-extrabold text-white">' + cat.icon + ' Found a ' + esc(cat.name) + ' Company</h2></div>' +
@@ -38204,8 +38204,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* treasury actions */
     h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Treasury & Loans</div>' +
       '<div class="text-[11px] text-[#8A919E]">Your cash: <span data-co-live="cash">' + fmtMoney(state.human.cash, 0) + '</span> · loan limit ' + fmtCompact(loanLimit(state, co)) + ' at ' + loanApr(state, co).toFixed(1) + '% APR</div>' +
-      '<div class="flex gap-2"><input id="coAmount" type="number" min="0" step="100" value="10000" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" aria-label="Amount" />' +
-      [1000, 10000, 100000].map(function (a) { return '<button type="button" onclick="__coAction.setAmt(' + a + ')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-[11px]" style="min-height:44px">' + fmtCompact(a) + '</button>'; }).join('') + '</div>' +
+      '<div class="flex gap-2 co-amt-row"><input id="coAmount" type="number" min="0" step="100" value="10000" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" aria-label="Amount" />' +
+      [1000, 10000, 100000].map(function (a) { return '<button type="button" onclick="__coAction.setAmt(' + a + ')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-[11px] co-chip" style="min-height:44px">' + fmtCompact(a) + '</button>'; }).join('') + '</div>' +
       '<div class="grid grid-cols-2 gap-2">' +
       '<button type="button" onclick="__coAction.inject()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Inject Cash</button>' +
       (co.listed ? '' : '<button type="button" onclick="__coAction.draw()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Owner Draw</button>') +
@@ -38217,7 +38217,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var ready = ipoReadiness(state, co);
       h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">🔔 Go Public (IPO)</div>' +
         ready.checks.map(function (c) {
-          return '<div class="flex justify-between text-xs"><span class="' + (c.ok ? 'text-[#00C805]' : 'text-[#8A919E]') + '">' + (c.ok ? '✅' : '⬜') + ' ' + esc(c.label) + '</span><span style="color:#fff;font-weight:700">' + esc(c.now) + '</span></div>';
+          return '<div class="flex justify-between text-xs"><span class="' + (c.ok ? 'text-[#00C805]' : 'text-[#8A919E]') + '">' + (c.ok ? '✅' : '⬜') + ' ' + esc(c.label) + '</span><span class="co-price" style="color:#fff;font-weight:700">' + esc(c.now) + '</span></div>';
         }).join('');
       if (ready.ready) {
         var sugg = co.name.replace(/[^A-Za-z ]/g, '').split(' ').map(function (w) { return w[0]; }).join('').slice(0, 4).toUpperCase() || 'CO';
@@ -38306,6 +38306,24 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* Utility fallbacks so company UI colors never depend on the Tailwind
        CDN JIT having scanned injected markup yet. */
     st.textContent =
+      /* Fit guard (Dec 13, 2026 — Jesse's phone: dashboard "out of bounds").
+         Root cause: flex inputs keep min-width:auto, so #coAmount's intrinsic
+         width + the three amount chips forced the Treasury card row to ~441px
+         min-content at every phone width; .ph-scroll then scrolled sideways
+         and left text clipped. Scoped to #companyMount only: every flex/grid
+         child may shrink, cards/inputs cap at the container, long text wraps,
+         and the amount row wraps its chips instead of overflowing. Inline
+         min-width:44/64px tap targets are untouched (inline style wins). */
+      '#companyMount{width:100%;max-width:100%}' +
+      '#companyMount,#companyMount *{box-sizing:border-box;min-width:0}' +
+      '#companyMount .rh-card{width:100%;max-width:100%}' +
+      '#companyMount button,#companyMount input,#companyMount select,#companyMount canvas{max-width:100%}' +
+      '#companyMount input{min-width:0}' +
+      '#companyMount .co-amt-row{flex-wrap:wrap}' +
+      '#companyMount #coAmount{flex:1 1 110px;min-width:0;width:100%}' +
+      '#companyMount .co-chip{flex:0 1 auto}' +
+      '#companyMount .co-price{flex:0 0 auto;white-space:nowrap}' +
+      '#companyMount span,#companyMount p,#companyMount div,#companyMount label,#companyMount button{overflow-wrap:break-word}' +
       '#companyMount .text-white{color:#fff !important}#companyMount .text-black{color:#000 !important}' +
       '#companyMount .bg-\\[\\#00C805\\]{background-color:#00C805 !important}' +
       '#companyMount .bg-\\[\\#1C2024\\]{background-color:#1C2024 !important}' +
