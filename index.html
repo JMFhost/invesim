@@ -1463,6 +1463,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         <button type="button" data-tab="bonds" class="nav-tab text-[#8A919E] hover:text-white py-1.5 px-2 transition whitespace-nowrap">
           🏛️ Bonds <span class="inline text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-[#00C805]/15 text-[#00C805]">T-Bills</span>
         </button>
+        <button type="button" data-tab="company" class="nav-tab text-[#8A919E] hover:text-white py-1.5 px-2 transition whitespace-nowrap">
+          🏢 Company <span class="inline text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-[#00C805]/15 text-[#00C805]">IPO</span>
+        </button>
       </nav>
     </div>
   </header>
@@ -3825,7 +3828,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       <div class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-white">🏆 Trophies</h2>
-          <span id="trophiesCountPill" class="px-2.5 py-1 rounded-full bg-[#1C2024] text-white text-[11px] font-bold">0 / 10 unlocked</span>
+          <span id="trophiesCountPill" class="px-2.5 py-1 rounded-full bg-[#1C2024] text-white text-[11px] font-bold">0 / 13 unlocked</span>
         </div>
         <p class="text-xs text-[#8A919E]">Badges for your firsts and milestones — they unlock as you play, and they stay unlocked forever.</p>
         <div id="trophiesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -3881,6 +3884,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       </div>
     </section>
 
+    <!-- TAB: COMPANY (BUILD YOUR COMPANY -> IPO) — added Dec 12, 2026.     -->
+    <!-- All rendering lives in ph-company.js (renderCompanyTab); this is   -->
+    <!-- only the mount, so form inputs are never rebuilt by the tick.      -->
+    <section id="tab-company" class="tab-section hidden flex flex-col gap-4">
+      <div id="companyMount" class="flex flex-col gap-4"></div>
+    </section>
 
   </main>
 
@@ -7277,6 +7286,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           ],
           vcStartups,
           nextVcId: 29,
+          companies: [],
           forexPairs,
           forexNewsFeed: [
             { day: 1, pair: 'ALL', impact: 'NEUTRAL', text: `🌍 Global FX Desk Open: Trade EURUSD, GBPUSD, CADUSD, AUDUSD & JPYUSD with 1:10, 1:20, 1:30, 1:40, 1:50, or 1:100 leverage!` }
@@ -11623,6 +11633,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
       // ---------- DAILY AUTOMATION HOOKS ----------
       function processDailyAutomation() {
+        if (typeof window.__companyDaily === 'function') window.__companyDaily();
         processBondsDaily();
         processAutoBuys();
         processPendingOrders();
@@ -14391,6 +14402,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
         for (let i = 0; i < G.stocks.length; i++) {
           const st = G.stocks[i];
+          if (st.isPlayerCompany) continue; /* priced by the company tick (ph-company.js) */
           st.prevClose = st.price;
           const cEco = countryEconomyMap.get(st.country || 'US');
           const countryDrift = cEco ? (cEco.stockDrift || 0) : cycleDrift;
@@ -15452,7 +15464,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
         for (const [ticker, pos] of Object.entries(G.human.stocks)) {
           const st = stockMap.get(ticker);
-          if (!st) continue;
+          if (!st || st.isPlayerCompany) continue; /* player company pays quarterly dividends itself */
           if (pos.shares > 0 && st.divYield > 0) {
             const div = (pos.shares * st.price * (st.divYield / 100)) / 252;
             if (!applyDripReinvestment('STOCK', ticker, div, st.price)) G.human.cash += div;
@@ -16828,6 +16840,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         { id: 'first_business',      icon: '🏪', name: 'Business Owner',      target: 'Buy your first small business.' },
         { id: 'first_casino_win',    icon: '🎰', name: 'Lucky Streak',        target: 'Win at a casino game.' },
         { id: 'full_time_investor',  icon: '🌴', name: 'Full-Time Investor',  target: 'Retire from the casino job at $300,000 net worth.' },
+        { id: 'founder',             icon: '🏢', name: 'Founder',             target: 'Found your first company.' },
+        { id: 'ipo_day',             icon: '🔔', name: 'IPO Day',             target: 'Take one of your companies public.' },
+        { id: 'tycoon',              icon: '🏙️', name: 'Tycoon',              target: 'Grow a company to $10,000,000 valuation.' },
       ];
       function ensureAchievementsState(human) {
         if (!human || typeof human !== 'object') return null;
@@ -16868,6 +16883,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           case 'first_rent': return !!flags.rent;
           case 'first_business': return Array.isArray(human.smallBusinesses) && human.smallBusinesses.length > 0;
           case 'first_casino_win': return !!flags.casinoWin;
+          case 'founder': return !!flags.founder;
+          case 'ipo_day': return !!flags.ipoDay;
+          case 'tycoon': return !!flags.tycoon;
           case 'full_time_investor': return human.fullTimeInvestor === true;
           default: return false;
         }
@@ -17053,6 +17071,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             for (const b of p.bonds.tbills) bondsVal += bondCurrentValue(b);
             if (Array.isArray(p.bonds.notes)) for (const b of p.bonds.notes) bondsVal += bondCurrentValue(b);
           }
+          let companyVal = 0;
+          if (isHuman && typeof window.__companyEquityNW === 'function') {
+            try { companyVal = window.__companyEquityNW(state) || 0; } catch (e) { companyVal = 0; }
+          }
+          p.companyVal = Number(companyVal.toFixed(2));
           p.bondsVal = Number(bondsVal.toFixed(2));
           p.smallBizVal = Number(smallBizVal.toFixed(2));
           p.managedAccountsVal = Number(managedVal.toFixed(2));
@@ -17066,7 +17089,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           p.reVal       = reVal + privReVal + smallBizVal;
           const debt = isHuman ? (p.marginDebt || 0) : 0;
           const taxDue = isHuman ? (p.taxLedger?.accruedTax || 0) : 0;
-          p.netWorth    = Number(Math.max(10, p.cash + p.equitiesVal + optVal + commVal + forexVal + p.reVal + p.managedAccountsVal + bondsVal - debt - taxDue).toFixed(2));
+          p.netWorth    = Number(Math.max(10, p.cash + p.equitiesVal + optVal + commVal + forexVal + p.reVal + p.managedAccountsVal + bondsVal + companyVal - debt - taxDue).toFixed(2));
           p.dayReturnPct = p.prevDayWorth > 0 ? (((p.netWorth - p.prevDayWorth) / p.prevDayWorth) * 100) : 0;
           p.totalReturnPct = (((p.netWorth - state.startingCapital) / state.startingCapital) * 100);
 
@@ -32605,6 +32628,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           casinoActiveGame: window.casinoState ? window.casinoState.activeGame : 'BLACKJACK',
           casinoBetAmount: window.casinoState ? window.casinoState.betAmount : 100,
           human: state.human,
+          companies: state.companies || [],
           compactAi,
           commodities: state.commodities,
           compactEtfs,
@@ -32779,6 +32803,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           }
         }
 
+        if (Array.isArray(snap.companies)) base.companies = snap.companies;
+        if (!Array.isArray(base.companies)) base.companies = [];
+        if (window.__company && typeof window.__company.relistCompanies === 'function') {
+          try { window.__company.relistCompanies(base); } catch (e) {}
+        }
         ensureLotteryState(base);
         ensurePortfolioManagersState(base);
         recalculateAllNetWorths(base);
@@ -32906,6 +32935,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       // 16. EVENT LISTENERS & INITIALIZATION
       // =========================================================================
       window.renderAll = renderAll;
+      window.showToast = showToast;
       window.renderPortfolioTab = renderPortfolioTab;
       // =========================================================================
       // PORTFOLIO ANALYTICS (Nov 23, 2026) — VIEW-ONLY. No trading, no money
@@ -33597,6 +33627,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         renderFinanceTab();
         renderCompetitorsTab();
         renderBondsTab();
+        if (typeof window.renderCompanyTab === 'function') window.renderCompanyTab();
         checkAchievements();
         saveLiveAutoSession(false);
       }
@@ -34202,6 +34233,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         window.triggerSmallBusinessBankruptcy = triggerSmallBusinessBankruptcy;
         window.SeededRNG = SeededRNG;
         window.renderAll = renderAll;
+      window.showToast = showToast;
         bindEvents();
         if (restoredFromAutoSave) {
           if (currentTab && currentTab !== 'home') {
@@ -35516,6 +35548,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     { id: 'realestate', name: 'Real Estate', grad: 'linear-gradient(135deg,#b45309,#f59e0b)', glyph: GL('<path d="M3.5 10.5 12 4l8.5 6.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>'), desc: '21,500 properties, 20%-down mortgages and property managers.' },
     { id: 'ereits', name: 'eREITs', grad: 'linear-gradient(135deg,#1e3a5f,#3b6ea5)', glyph: GL('<path d="M4 20V6l6-2.5V20"/><path d="M14 20V9.5L20 7v13"/><path d="M2.5 20h19"/><path d="M7 8h1.5M7 11.5h1.5M7 15h1.5M16.5 12h1.5M16.5 15.5h1.5"/>'), desc: 'Private real estate equity funds, quarterly and compounding.' },
     { id: 'smallbiz', name: 'Small Biz', grad: 'linear-gradient(135deg,#c2410c,#fb923c)', glyph: GL('<path d="M4 9.5 5.2 4h13.6L20 9.5"/><path d="M4 9.5h16v10.5H4z"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9.5"/><path d="M10 20v-4.5h4V20"/>'), desc: '52,000 real-world small businesses, 8–18% cash flow.' },
+    { id: 'company', name: 'Company', grad: 'linear-gradient(135deg,#9a3412,#f97316)', glyph: GL('<path d="M5 20V7l7-3.5L19 7v13"/><path d="M3 20h18"/><path d="M9 20v-5h6v5"/><path d="M9 9.5h.01M12 9.5h.01M15 9.5h.01M9 12.5h.01M15 12.5h.01"/>'), desc: 'Found a company — 47 kinds, from one salon to a space empire — then take it public.' },
     { id: 'forex', name: 'Forex', grad: 'linear-gradient(135deg,#0e7490,#22d3ee)', glyph: GL('<path d="M4 8.5h12.5M14.5 5 18 8.5 14.5 12"/><path d="M20 15.5H7.5M9.5 12 6 15.5l3.5 3.5"/>'), desc: 'The interbank desk — 5 major pairs, 24 hours a day.' },
     { id: 'commodities', name: 'Commodities', grad: 'linear-gradient(135deg,#92400e,#d6a756)', glyph: GL('<path d="M7 3.5h10v17H7z"/><path d="M7 8h10M7 16h10"/><path d="M7 3.5c0 1.4 2.2 2.3 5 2.3s5-.9 5-2.3M7 20.5c0-1.4 2.2-2.3 5-2.3s5 .9 5 2.3"/>'), desc: 'Oil, gold, wheat and the world\'s raw materials.' },
     { id: 'vc', name: 'Venture Cap', grad: 'linear-gradient(135deg,#6d28d9,#a855f7)', glyph: GL('<path d="M12 2.8c3.4 2 5 5.4 4.6 9.4l-2.8.7L12 15l-1.8-2.1-2.8-.7C6.9 8.2 8.6 4.8 12 2.8z"/><circle cx="12" cy="8.6" r="1.7"/><path d="M8.6 13.6 7 18.4l3.4-1.6M15.4 13.6 17 18.4l-3.4-1.6"/><path d="M12 15.5v4.2"/>'), desc: 'Startup pipeline, multi-year horizon to IPO.' },
@@ -35526,7 +35559,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     { id: 'portfolio', name: 'Portfolio', grad: 'linear-gradient(135deg,#047857,#34d399)', glyph: GL('<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M14.5 2.6A8.5 8.5 0 0 1 21.4 9.5H14.5z"/>'), desc: 'Everything you own, grouped by asset class.' },
     { id: 'news', name: 'News', grad: 'linear-gradient(135deg,#0369a1,#38bdf8)', glyph: GL('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v15H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M19 15.5h1.5V6.5L19 5.5"/><path d="M7 8h7M7 11h7M7 14h4.5"/>'), desc: 'The wire: markets, rivals, shocks and the world economy.' },
     { id: 'settings', name: 'Settings', grad: 'linear-gradient(135deg,#3f3f46,#71717a)', glyph: GL('<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.1" fill="#0b0e11"/><circle cx="15" cy="12" r="2.1" fill="#0b0e11"/><circle cx="8" cy="17" r="2.1" fill="#0b0e11"/>'), desc: 'Save & load, new game, theme, music and About.' },
-    { id: 'trophies', name: 'Trophies', grad: 'linear-gradient(135deg,#854d0e,#eab308)', glyph: GL('<path d="M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4.5a2.8 2.8 0 0 0 2.9 3.5M17 5.5h2.5a2.8 2.8 0 0 1-2.9 3.5"/><path d="M12 13.5V17M8.5 20.5h7M9.8 17h4.4"/>'), desc: 'Your 10 achievement badges — firsts and milestones.' },
+    { id: 'trophies', name: 'Trophies', grad: 'linear-gradient(135deg,#854d0e,#eab308)', glyph: GL('<path d="M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4.5a2.8 2.8 0 0 0 2.9 3.5M17 5.5h2.5a2.8 2.8 0 0 1-2.9 3.5"/><path d="M12 13.5V17M8.5 20.5h7M9.8 17h4.4"/>'), desc: 'Your 13 achievement badges — firsts and milestones.' },
     { id: 'bonds', name: 'Bonds', grad: 'linear-gradient(135deg,#0f3d2e,#d4af37)', glyph: GL('<rect x="4" y="3.5" width="16" height="13" rx="2"/><path d="M8 8h8M8 11.5h5"/><circle cx="16.5" cy="16.5" r="2.5"/><path d="M15 18.5 14 21l2.5-1 2.5 1-1-2.5"/>'), desc: 'U.S. Treasury bills, notes & bonds — the safe place to park cash.' },
     { id: 'games', name: 'Games', grad: 'linear-gradient(135deg,#312e81,#7c3aed)', glyph: GL('<path d="M7 8.5h10a5 5 0 0 1 5 5v2.6a3 3 0 0 1-5.3 1.9L15 16H9l-1.7 2A3 3 0 0 1 2 16.1v-2.6a5 5 0 0 1 5-5z"/><path d="M7.5 11v3.4M5.8 12.7h3.4"/><circle cx="16" cy="11.8" r="1" fill="#fff" stroke="none"/><circle cx="18.2" cy="13.8" r="1" fill="#fff" stroke="none"/>'), desc: 'More free games from JMF Games — jmfgames.com.', external: 'https://jmfgames.com' }
   ];
@@ -35656,15 +35689,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   var extraNodes = { job: null, wire: null, monitor: null };
 
   /* ---------- Phase 2: per-app hosts, game tabs, re-parent map, hero labels ---------- */
-  var HOSTS = { stocks: 'stocks-host', realestate: 're-host', ereits: 'ereit-host', smallbiz: 'sb-host', forex: 'forex-host', commodities: 'cmd-host', vc: 'vc-host', casino: 'casino-host', job: 'job-host', rivals: 'rivals-host', managers: 'mgr-host', portfolio: 'portfolio-host', trophies: 'trophies-host', bonds: 'bonds-host' };
-  var APP_TAB = { bank: 'finance', realestate: 'realestate', ereits: 'privatere', smallbiz: 'smallbiz', forex: 'forex', commodities: 'commodities', vc: 'vc', casino: 'casino', rivals: 'competitors', managers: 'managers', portfolio: 'portfolio', news: 'finance', trophies: 'trophies', bonds: 'bonds' };
+  var HOSTS = { company: 'company-host', stocks: 'stocks-host', realestate: 're-host', ereits: 'ereit-host', smallbiz: 'sb-host', forex: 'forex-host', commodities: 'cmd-host', vc: 'vc-host', casino: 'casino-host', job: 'job-host', rivals: 'rivals-host', managers: 'mgr-host', portfolio: 'portfolio-host', trophies: 'trophies-host', bonds: 'bonds-host' };
+  var APP_TAB = { company: 'company', bank: 'finance', realestate: 'realestate', ereits: 'privatere', smallbiz: 'smallbiz', forex: 'forex', commodities: 'commodities', vc: 'vc', casino: 'casino', rivals: 'competitors', managers: 'managers', portfolio: 'portfolio', news: 'finance', trophies: 'trophies', bonds: 'bonds' };
   var REPARENTS = [
     ['tab-finance', 'bank-host'], ['tab-stocks', 'stocks-host'], ['tab-etfs', 'stocks-host'], ['tab-options', 'stocks-host'],
     ['tab-realestate', 're-host'], ['tab-privatere', 'ereit-host'], ['tab-smallbiz', 'sb-host'],
     ['tab-forex', 'forex-host'], ['tab-commodities', 'cmd-host'], ['tab-vc', 'vc-host'],
-    ['tab-casino', 'casino-host'], ['tab-competitors', 'rivals-host'], ['tab-managers', 'mgr-host'], ['tab-portfolio', 'portfolio-host'], ['tab-trophies', 'trophies-host'], ['tab-bonds', 'bonds-host']
+    ['tab-casino', 'casino-host'], ['tab-competitors', 'rivals-host'], ['tab-managers', 'mgr-host'], ['tab-portfolio', 'portfolio-host'], ['tab-trophies', 'trophies-host'], ['tab-bonds', 'bonds-host'], ['tab-company', 'company-host']
   ];
-  var HERO_LABELS = { stocks: 'Trading Terminal', realestate: 'Property Equity', ereits: 'Private Real Estate', smallbiz: 'Business Portfolio', forex: 'Forex Equity', commodities: 'Commodities Desk', vc: 'Venture Portfolio', casino: 'Casino Balance', job: 'Casino Career', rivals: 'Championship Race', managers: 'Managed Capital', portfolio: 'Total Net Worth', trophies: 'Trophies', bonds: 'Treasury Bonds' };
+  var HERO_LABELS = { stocks: 'Trading Terminal', realestate: 'Property Equity', ereits: 'Private Real Estate', smallbiz: 'Business Portfolio', forex: 'Forex Equity', commodities: 'Commodities Desk', vc: 'Venture Portfolio', casino: 'Casino Balance', job: 'Casino Career', rivals: 'Championship Race', managers: 'Managed Capital', portfolio: 'Total Net Worth', trophies: 'Trophies', bonds: 'Treasury Bonds', company: 'Company Equity' };
   function heroHtml(app) {
     return '<div class="ph-hero ph-hero-' + app.id + '" id="ph-hero-' + app.id + '"><div class="ph-hero-art" id="ph-hero-art-' + app.id + '" aria-hidden="true"></div><div class="ph-hero-label">' + esc(HERO_LABELS[app.id] || app.name) + '</div><div class="ph-hero-big" id="ph-hero-big-' + app.id + '">—</div><div class="ph-hero-row" id="ph-hero-row-' + app.id + '"></div></div>';
   }
@@ -36396,8 +36429,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
      and opens the owning app when the visible tab moves out of the current
      window. The check runs on a short delay so the whole click handler,
      including chained actions after the switch, settles first. */
-  var TAB_APP = { finance: 'bank', stocks: 'stocks', etfs: 'stocks', options: 'stocks', realestate: 'realestate', privatere: 'ereits', smallbiz: 'smallbiz', forex: 'forex', commodities: 'commodities', vc: 'vc', casino: 'casino', competitors: 'rivals', managers: 'managers', portfolio: 'portfolio', trophies: 'trophies', bonds: 'bonds' };
-  var APP_TABS = { bank: ['finance'], stocks: ['stocks', 'etfs', 'options'], realestate: ['realestate'], ereits: ['privatere'], smallbiz: ['smallbiz'], forex: ['forex'], commodities: ['commodities'], vc: ['vc'], casino: ['casino'], rivals: ['competitors'], managers: ['managers'], portfolio: ['portfolio'], news: ['finance'], job: [], settings: [], trophies: ['trophies'], bonds: ['bonds'] };
+  var TAB_APP = { company: 'company', finance: 'bank', stocks: 'stocks', etfs: 'stocks', options: 'stocks', realestate: 'realestate', privatere: 'ereits', smallbiz: 'smallbiz', forex: 'forex', commodities: 'commodities', vc: 'vc', casino: 'casino', competitors: 'rivals', managers: 'managers', portfolio: 'portfolio', trophies: 'trophies', bonds: 'bonds' };
+  var APP_TABS = { company: ['company'], bank: ['finance'], stocks: ['stocks', 'etfs', 'options'], realestate: ['realestate'], ereits: ['privatere'], smallbiz: ['smallbiz'], forex: ['forex'], commodities: ['commodities'], vc: ['vc'], casino: ['casino'], rivals: ['competitors'], managers: ['managers'], portfolio: ['portfolio'], news: ['finance'], job: [], settings: [], trophies: ['trophies'], bonds: ['bonds'] };
   var routeTimer = null;
   function scheduleRouteCheck() {
     if (routeTimer) return;
@@ -36575,8 +36608,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     else if (id === 'rivals') { r = heroStat('Day Change', dayChg) + heroStat('Cash', cash) + heroStat('Fear & Greed', fearGreedText()); }
     else if (id === 'managers') { var sp = elText('starPyramidSummaryBar'); r = heroStat('Day Change', dayChg) + heroStat('Cash', cash) + heroStat('Pyramid', sp.length > 26 ? sp.slice(0, 26) + '…' : sp); }
     else if (id === 'portfolio') { r = heroStat('Day Change', dayChg) + heroStat('Cash', cash) + heroStat('Market', elText('portfolioMarketHoursBadge')); }
-    else if (id === 'trophies') { var _tn = 0; try { var _ac = window.__achievements; if (_ac && G && G.human) { var _aa = _ac.ensure(G.human); _tn = _ac.defs.filter(function (d) { return _aa.unlocked[d.id]; }).length; } } catch (e) {} b = _tn + ' / 10 trophies'; r = heroStat('Day Change', dayChg) + heroStat('Cash', cash) + heroStat('Net Worth', fmtMoney(nw)); }
+    else if (id === 'trophies') { var _tn = 0; try { var _ac = window.__achievements; if (_ac && G && G.human) { var _aa = _ac.ensure(G.human); _tn = _ac.defs.filter(function (d) { return _aa.unlocked[d.id]; }).length; } } catch (e) {} b = _tn + ' / ' + ((_ac && _ac.defs) ? _ac.defs.length : 13) + ' trophies'; r = heroStat('Day Change', dayChg) + heroStat('Cash', cash) + heroStat('Net Worth', fmtMoney(nw)); }
     else if (id === 'bonds') { var bv = (window.__bonds && typeof window.__bonds.valueAll === 'function') ? window.__bonds.valueAll() : { value: 0, count: 0 }; b = fmtMoney(bv.value); r = heroStat('Holdings', String(bv.count)) + heroStat('Cash', cash) + heroStat('Fed Rate', (window.G && window.G.macro) ? (Number(window.G.macro.fedRate) || 0).toFixed(2) + '%' : '—'); }
+    else if (id === 'company') { var _co = window.__company; var _eq = 0, _n = 0, _pub = 0; try { if (_co && G) { _eq = _co.totalCompanyEquity(G); var _list = (G.companies || []).filter(function (c) { return !c.bankrupt; }); _n = _list.length; _pub = _list.filter(function (c) { return c.listed; }).length; } } catch (e) {} b = fmtMoney(_eq); r = heroStat('Companies', String(_n)) + heroStat('Public', String(_pub)) + heroStat('Cash', cash); }
     else return;
     big.textContent = b;
     row.innerHTML = r;
@@ -37116,6 +37150,1376 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     get deepLinks() { return APPS.map(function (a) { return '#' + a.id; }); },
     get audioRunning() { try { var m = musicMod(); return !!(m && m.getState && m.getState().running); } catch (e) { return false; } }
   };
+})();
+
+</script>
+<script>
+/* =========================================================================
+   BUILD YOUR COMPANY -> IPO (Dec 12, 2026)
+   Jesse's feature: found a company in one of 47 categories, grow it from
+   one car / one store / one salon into a chain, then take it public.
+   Engine + UI live here (injected by build.py after ph-shell.js); pristine
+   carries only small guarded hooks (daily tick, net worth, stock-loop and
+   dividend-loop guards, save/restore, achievements, nav/tab skeleton).
+   State: G.companies = [ company, ... ] (saved in the snapshot; old saves
+   load with an empty array). Listed companies also append a real stock to
+   G.stocks (isPlayerCompany) so they trade in the Stocks app; the listing
+   is rebuilt from the company record on restore.
+   Money actions are gated by checkNotWorkingAtCasinoForInvesting (casino
+   night-shift rule); the daily tick is sim-automatic.
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  /* ---------- small helpers (own copies; game IIFE internals stay private) ---------- */
+  function num(v, fb) { var n = Number(v); return isFinite(n) ? n : (fb || 0); }
+  function r2(v) { return Number(num(v).toFixed(2)); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function fmtMoney(v, dec) {
+    var n = num(v); var d = (dec === undefined ? 2 : dec);
+    var sign = n < 0 ? '-' : '';
+    return sign + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function fmtCompact(v) {
+    var n = num(v); var a = Math.abs(n); var s = n < 0 ? '-' : '';
+    if (a >= 1e12) return s + '$' + (a / 1e12).toFixed(2) + 'T';
+    if (a >= 1e9) return s + '$' + (a / 1e9).toFixed(2) + 'B';
+    if (a >= 1e6) return s + '$' + (a / 1e6).toFixed(2) + 'M';
+    if (a >= 1e3) return s + '$' + (a / 1e3).toFixed(1) + 'K';
+    return s + '$' + a.toFixed(0);
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function makeRng(seed) {
+    var a = (seed >>> 0) || 123456789;
+    function next() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    return {
+      next: next,
+      range: function (lo, hi) { return lo + next() * (hi - lo); },
+      int: function (lo, hi) { return Math.floor(lo + next() * (hi - lo + 1)); },
+      pick: function (arr) { return arr[Math.floor(next() * arr.length)]; },
+      normal: function (mu, sigma) {
+        var u = 0, v = 0;
+        while (u === 0) u = next();
+        while (v === 0) v = next();
+        return mu + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      }
+    };
+  }
+  var browserRng = makeRng((Date.now() % 2147483647) ^ 0x9E3779B9);
+
+  /* =========================================================================
+     THE 47 CATEGORIES (Jesse's roster, Dec 12, 2026)
+     entry  = founding cost ($) — buys tier 0 + 15% working-capital treasury
+     margin = base net margin at tier 0 (scale economy adds +1.2%/tier)
+     vol    = daily revenue volatility (sigma)
+     mult   = valuation multiple on normalized annualized profit (full size)
+     roi    = base annual return on assets at scale (small-scale boost on top)
+     emp    = employees per $10K of tier cost (tier 0; bigger tiers leaner)
+     tiers  = 7 ladder names; tier k costs entry * 2^k, repeatable, and
+              unlocks once you own at least one of tier k-1.
+     season = optional seasonal revenue swing {amp, peakDay} (day of year)
+     rate   = interest-rate sensitivity (revenue drag when Fed Rate > 5%)
+     ========================================================================= */
+  var GROUPS = ['Everyday Businesses', 'Food & Drink', 'Services & Property', 'Professional & Money', 'Tech & Media', 'Big Industry', 'Dream Tier'];
+  var CATS = [
+    /* ---- Everyday Businesses ---- */
+    { id: 'salon', name: 'Salon & Beauty', icon: '💇', group: 0, entry: 6000, margin: 0.28, vol: 0.08, mult: 6, roi: 0.225, emp: 3.2, sector: 'Consumer Services',
+      tiers: ['Nail & Hair Salon', 'Second Salon', 'City Salon Chain', 'Regional Chain', 'Beauty Spas', 'Salon Franchise HQ', 'Beauty Empire + Product Line'],
+      good: 'A local influencer raved about your salon — bookings are packed for weeks!', bad: 'Two stylists quit and took their clients with them.' },
+    { id: 'courier', name: 'Courier & Logistics', icon: '🚚', group: 0, entry: 7000, margin: 0.16, vol: 0.10, mult: 6, roi: 0.209, emp: 1.4, sector: 'Transportation',
+      tiers: ['1 Delivery Car', 'Small Van Fleet', 'Box Trucks', 'City Depot', 'Regional Warehouses', 'National Network', 'Global Logistics Giant'],
+      good: 'You landed a big e-commerce delivery contract!', bad: 'Fuel prices spiked and a van broke down on route.' },
+    { id: 'cleaning', name: 'Cleaning Services', icon: '🧹', group: 0, entry: 5000, margin: 0.24, vol: 0.07, mult: 5, roi: 0.217, emp: 4.5, sector: 'Consumer Services',
+      tiers: ['1 Cleaning Crew', 'Residential Routes', 'Commercial Contracts', 'City Crews', 'Regional Offices', 'Cleaning Franchise', 'National Cleaning Empire'],
+      good: 'A property manager signed you for 40 buildings!', bad: 'A client blamed your crew for damage and withheld payment.' },
+    { id: 'landscaping', name: 'Landscaping', icon: '🌳', group: 0, entry: 8000, margin: 0.20, vol: 0.12, mult: 5, roi: 0.201, emp: 2.6, sector: 'Consumer Services', season: { amp: 0.35, peakDay: 150 },
+      tiers: ['1 Truck & Mower', 'Lawn Crews', 'Landscape Design Team', 'Commercial Grounds', 'Regional Crews', 'Grounds Franchise', 'National Grounds Empire'],
+      good: 'A golf course hired you for full grounds care!', bad: 'A drought killed new plantings — free replacements hurt.' },
+    { id: 'autorepair', name: 'Auto Repair', icon: '🔧', group: 0, entry: 18000, margin: 0.22, vol: 0.09, mult: 6, roi: 0.201, emp: 1.8, sector: 'Consumer Services',
+      tiers: ['1 Repair Shop', 'Second Shop', 'City Service Chain', 'Regional Centers', 'Fleet Contracts', 'Service Franchise', 'National Auto Care Empire'],
+      good: 'A delivery fleet signed an exclusive service deal!', bad: 'A botched repair turned into an expensive lawsuit.' },
+    { id: 'retail', name: 'Retail Store', icon: '🛍️', group: 0, entry: 25000, margin: 0.12, vol: 0.10, mult: 7, roi: 0.193, emp: 1.6, sector: 'Retail', season: { amp: 0.30, peakDay: 350 },
+      tiers: ['1 Store', 'Second Store', 'City Chain', 'Regional Chain', 'National Chain', 'Mega-Stores', 'Retail Empire'],
+      good: 'Your store went viral — lines out the door!', bad: 'A shoplifting ring hit three locations.' },
+    { id: 'grocery', name: 'Grocery', icon: '🛒', group: 0, entry: 40000, margin: 0.06, vol: 0.04, mult: 5, roi: 0.161, emp: 2.2, sector: 'Consumer Staples', season: { amp: 0.12, peakDay: 350 },
+      tiers: ['Corner Store', 'Neighborhood Market', 'Supermarket', 'City Chain', 'Regional Chain', 'Supercenters', 'Grocery Empire'],
+      good: 'A competitor closed — their shoppers are yours now.', bad: 'A refrigeration failure spoiled a week of inventory.' },
+    { id: 'pharmacy', name: 'Pharmacy', icon: '💊', group: 0, entry: 60000, margin: 0.10, vol: 0.05, mult: 7, roi: 0.177, emp: 1.2, sector: 'Healthcare',
+      tiers: ['1 Drugstore', 'Second Drugstore', 'City Pharmacies', 'Regional Chain', 'Mail-Order Pharmacy', 'National Chain', 'Pharmacy Empire'],
+      good: 'You won the county prescription contract!', bad: 'A billing audit clawed back a chunk of revenue.' },
+    { id: 'fitness', name: 'Fitness / Gym', icon: '🏋️', group: 0, entry: 20000, margin: 0.24, vol: 0.09, mult: 7, roi: 0.209, emp: 1.5, sector: 'Consumer Services', season: { amp: 0.25, peakDay: 20 },
+      tiers: ['1 Gym', 'Second Gym', 'City Gym Chain', 'Regional Chain', 'Luxury Clubs', 'Fitness Franchise', 'Wellness Empire'],
+      good: 'New Year resolutions flooded your gyms with members!', bad: 'Equipment recalls forced a costly refit.' },
+    { id: 'daycare', name: 'Daycare & Education', icon: '🧸', group: 0, entry: 30000, margin: 0.18, vol: 0.06, mult: 6, roi: 0.185, emp: 3.0, sector: 'Education',
+      tiers: ['1 Daycare', 'Second Daycare', 'Preschool Chain', 'Private Schools', 'Regional Campuses', 'Education Franchise', 'Education Group'],
+      good: 'Your waitlist doubled after a glowing parent review!', bad: 'A licensing inspection forced expensive upgrades.' },
+    { id: 'tutoring', name: 'Tutoring', icon: '📚', group: 0, entry: 4000, margin: 0.32, vol: 0.10, mult: 7, roi: 0.233, emp: 2.8, sector: 'Education', season: { amp: 0.20, peakDay: 260 },
+      tiers: ['Online Lessons', 'Tutor Team', 'Tutoring Center', 'City Centers', 'Test-Prep Chain', 'Online Platform', 'Education Empire'],
+      good: 'Your students aced the state exams — parents noticed!', bad: 'A free app started undercutting your prices.' },
+    { id: 'petcare', name: 'Pet Care & Vet', icon: '🐾', group: 0, entry: 35000, margin: 0.22, vol: 0.07, mult: 8, roi: 0.201, emp: 1.7, sector: 'Healthcare',
+      tiers: ['1 Vet Clinic', 'Grooming & Boarding', 'City Clinics', 'Pet Hospitals', 'Regional Chain', 'Pet Franchise', 'Pet Care Empire'],
+      good: 'A viral rescue story brought in waves of new pets!', bad: 'A malpractice claim cost you dearly.' },
+    /* ---- Food & Drink ---- */
+    { id: 'restaurant', name: 'Restaurant', icon: '🍽️', group: 1, entry: 18000, margin: 0.14, vol: 0.13, mult: 6, roi: 0.201, emp: 3.4, sector: 'Restaurants',
+      tiers: ['Food Truck', '1 Restaurant', 'Second Location', 'City Chain', 'Regional Chain', 'Franchise HQ', 'Restaurant Empire'],
+      good: 'A food critic gave you a rave review!', bad: 'A bad health inspection made the local news.' },
+    { id: 'coffee', name: 'Coffee Shop', icon: '☕', group: 1, entry: 12000, margin: 0.20, vol: 0.09, mult: 7, roi: 0.209, emp: 2.4, sector: 'Restaurants',
+      tiers: ['1 Café', 'Second Café', 'City Coffee Chain', 'Roastery', 'Regional Chain', 'Coffee Franchise', 'Coffee Empire'],
+      good: 'Your signature drink became a local obsession!', bad: 'Bean prices jumped and margins got squeezed.' },
+    { id: 'bakery', name: 'Bakery', icon: '🥐', group: 1, entry: 15000, margin: 0.18, vol: 0.09, mult: 6, roi: 0.201, emp: 2.6, sector: 'Consumer Staples',
+      tiers: ['1 Bakery', 'Second Bakery', 'Wholesale Kitchen', 'City Chain', 'Packaged Brand', 'Regional Plants', 'Bakery Empire'],
+      good: 'A supermarket chain wants your bread on every shelf!', bad: 'An oven fire shut your kitchen for days.' },
+    { id: 'brewery', name: 'Bar & Brewery', icon: '🍺', group: 1, entry: 45000, margin: 0.20, vol: 0.12, mult: 7, roi: 0.201, emp: 1.9, sector: 'Beverages',
+      tiers: ['1 Bar', 'Brewpub', 'Craft Brewery', 'Taproom Chain', 'Regional Distribution', 'National Brand', 'Beverage Empire'],
+      good: 'Your IPA won a national craft beer award!', bad: 'A contaminated batch had to be dumped.' },
+    { id: 'farming', name: 'Farming', icon: '🚜', group: 1, entry: 50000, margin: 0.16, vol: 0.18, mult: 5, roi: 0.177, emp: 0.7, sector: 'Agriculture', season: { amp: 0.40, peakDay: 280 },
+      tiers: ['Small Farm', 'More Acres', 'Equipment Fleet', 'Irrigated Fields', 'Regional Farms', 'Food Processing', 'Agribusiness Empire'],
+      good: 'A bumper harvest at peak prices!', bad: 'Drought cut your yield in half.' },
+    { id: 'fishing', name: 'Fishing & Seafood', icon: '🎣', group: 1, entry: 40000, margin: 0.18, vol: 0.20, mult: 5, roi: 0.185, emp: 1.1, sector: 'Agriculture',
+      tiers: ['1 Fishing Boat', 'Small Fleet', 'Cold Storage', 'Processing Plant', 'Regional Fleet', 'Seafood Brand', 'Seafood Empire'],
+      good: 'Your crew hauled in a record catch!', bad: 'Storms kept the fleet in port for a week.' },
+    /* ---- Services & Property ---- */
+    { id: 'construction', name: 'Construction', icon: '🏗️', group: 2, entry: 30000, margin: 0.14, vol: 0.14, mult: 5, roi: 0.193, emp: 2.0, sector: 'Industrials', rate: 1,
+      tiers: ['1 Crew', 'Equipment Fleet', 'General Contractor', 'Commercial Projects', 'Regional Builder', 'Property Developer', 'Construction Empire'],
+      good: 'You won the bid for a big commercial project!', bad: 'A project ran over budget and ate the profit.' },
+    { id: 'realestate', name: 'Real Estate Agency', icon: '🏡', group: 2, entry: 20000, margin: 0.26, vol: 0.16, mult: 6, roi: 0.201, emp: 1.3, sector: 'Real Estate', rate: 1,
+      tiers: ['1 Office', 'Agent Team', 'City Offices', 'Regional Brokerage', 'Luxury Division', 'National Brokerage', 'Real Estate Empire'],
+      good: 'Your agents closed a record month of sales!', bad: 'The housing market froze — listings sat unsold.' },
+    { id: 'propmgmt', name: 'Property Management', icon: '🔑', group: 2, entry: 25000, margin: 0.24, vol: 0.07, mult: 7, roi: 0.193, emp: 1.0, sector: 'Real Estate',
+      tiers: ['A Few Rentals', 'Management Office', 'City Portfolio', 'Regional Portfolio', 'HOA Contracts', 'National Firm', 'Property Empire'],
+      good: 'A landlord handed you 200 units to manage!', bad: 'A wave of vacancies cut your fees.' },
+    { id: 'hotel', name: 'Hotel', icon: '🏨', group: 2, entry: 250000, margin: 0.22, vol: 0.13, mult: 8, roi: 0.185, emp: 0.9, sector: 'Hospitality', season: { amp: 0.30, peakDay: 200 },
+      tiers: ['Roadside Motel', '1 Hotel', 'Second Hotel', 'City Hotels', 'Resort', 'Hotel Chain', 'Resort Empire'],
+      good: 'A convention booked out your rooms for a month!', bad: 'A plumbing disaster flooded two floors.' },
+    { id: 'dealership', name: 'Car Dealership', icon: '🚗', group: 2, entry: 150000, margin: 0.10, vol: 0.12, mult: 5, roi: 0.185, emp: 0.8, sector: 'Automotive', rate: 0.7,
+      tiers: ['Used Car Lot', 'New Car Dealership', 'Second Dealership', 'City Auto Group', 'Regional Group', 'Luxury Brands', 'Auto Empire'],
+      good: 'A hot new model sold out on your lot!', bad: 'Inventory piled up as buyers stayed home.' },
+    { id: 'carrental', name: 'Car Rental', icon: '🔑', group: 2, entry: 80000, margin: 0.18, vol: 0.11, mult: 6, roi: 0.193, emp: 0.6, sector: 'Transportation', season: { amp: 0.25, peakDay: 200 },
+      tiers: ['A Few Cars', 'Rental Counter', 'Airport Location', 'City Fleet', 'Regional Fleet', 'National Brand', 'Rental Empire'],
+      good: 'Tourism boomed — every car is rented!', bad: 'A hailstorm damaged half your fleet.' },
+    { id: 'taxi', name: 'Taxi Fleet', icon: '🚕', group: 2, entry: 60000, margin: 0.15, vol: 0.10, mult: 5, roi: 0.193, emp: 2.2, sector: 'Transportation',
+      tiers: ['A Few Taxis', 'City Fleet', 'Dispatch Center', 'Airport Contracts', 'Regional Fleet', 'Ride Network', 'Transport Empire'],
+      good: 'You won the airport taxi contract!', bad: 'A rideshare price war cut your fares.' },
+    { id: 'trucking', name: 'Trucking & Freight', icon: '🚛', group: 2, entry: 90000, margin: 0.12, vol: 0.13, mult: 5, roi: 0.185, emp: 0.9, sector: 'Transportation',
+      tiers: ['1 Semi Truck', 'Small Fleet', 'Freight Terminal', 'Regional Routes', 'Distribution Centers', 'National Carrier', 'Freight Empire'],
+      good: 'A retailer signed a year-long freight deal!', bad: 'Diesel prices spiked on your longest routes.' },
+    /* ---- Professional & Money ---- */
+    { id: 'lawfirm', name: 'Law Firm', icon: '⚖️', group: 3, entry: 25000, margin: 0.34, vol: 0.12, mult: 7, roi: 0.209, emp: 1.1, sector: 'Professional Services',
+      tiers: ['Solo Practice', 'Small Firm', 'City Offices', 'Regional Firm', 'Corporate Division', 'National Firm', 'Legal Empire'],
+      good: 'Your firm won a landmark case — clients poured in!', bad: 'A big client refused to pay their bill.' },
+    { id: 'accounting', name: 'Accounting Firm', icon: '🧾', group: 3, entry: 20000, margin: 0.30, vol: 0.08, mult: 7, roi: 0.201, emp: 1.2, sector: 'Professional Services', season: { amp: 0.35, peakDay: 90 },
+      tiers: ['Solo Accountant', 'Small Firm', 'Tax Season Team', 'City Offices', 'Advisory Group', 'National Firm', 'Accounting Empire'],
+      good: 'Tax season broke every record!', bad: 'Software automation ate your simplest clients.' },
+    { id: 'insurance', name: 'Insurance Agency', icon: '🛡️', group: 3, entry: 30000, margin: 0.26, vol: 0.08, mult: 8, roi: 0.193, emp: 1.0, sector: 'Insurance',
+      tiers: ['1 Agency Office', 'Agent Team', 'City Agencies', 'Regional Network', 'Commercial Lines', 'National Agency', 'Insurance Empire'],
+      good: 'A big employer moved their benefits to you!', bad: 'A storm season meant angry clients and chargebacks.' },
+    { id: 'bank', name: 'Bank & Lending', icon: '🏦', group: 3, entry: 500000, margin: 0.30, vol: 0.10, mult: 9, roi: 0.185, emp: 0.5, sector: 'Banking', rate: 0.6,
+      tiers: ['Lending Office', 'Community Bank', 'Branch Network', 'Regional Bank', 'Mortgage Division', 'National Bank', 'Banking Empire'],
+      good: 'Deposits surged after a rival bank stumbled!', bad: 'Loan defaults spiked in a weak quarter.' },
+    { id: 'clinics', name: 'Dental & Medical Clinics', icon: '🩺', group: 3, entry: 120000, margin: 0.26, vol: 0.06, mult: 9, roi: 0.193, emp: 1.0, sector: 'Healthcare',
+      tiers: ['1 Clinic', 'Second Clinic', 'City Clinics', 'Specialty Centers', 'Regional Chain', 'National Chain', 'Healthcare Empire'],
+      good: 'An insurer added your clinics to its network!', bad: 'A staffing shortage forced shorter hours.' },
+    /* ---- Tech & Media ---- */
+    { id: 'tech', name: 'Tech / App', icon: '📱', group: 4, entry: 10000, margin: 0.36, vol: 0.34, mult: 17, roi: 0.241, emp: 0.8, sector: 'Technology',
+      tiers: ['Solo App', 'Small Team', 'Growing Platform', 'Pro Features', 'Enterprise Sales', 'Global Platform', 'Tech Unicorn'],
+      good: 'Your app got featured on the app store front page!', bad: 'A server outage drove users to a rival app.' },
+    { id: 'gamestudio', name: 'Video Game Studio', icon: '🎮', group: 4, entry: 15000, margin: 0.30, vol: 0.38, mult: 12, roi: 0.233, emp: 1.0, sector: 'Entertainment',
+      tiers: ['Indie Game', 'Small Studio', 'Hit Sequel', 'Multi-Game Studio', 'Live Service Game', 'Game Publisher', 'Gaming Empire'],
+      good: 'Your game topped the charts this week!', bad: 'A buggy launch got review-bombed.' },
+    { id: 'media', name: 'Media & Streaming', icon: '📺', group: 4, entry: 20000, margin: 0.28, vol: 0.30, mult: 12, roi: 0.225, emp: 0.9, sector: 'Media',
+      tiers: ['1 Channel', 'Content Team', 'Studio Shows', 'Streaming Service', 'Original Series', 'Media Network', 'Media Empire'],
+      good: 'Your show became the thing everyone talks about!', bad: 'Advertisers pulled back after a controversy.' },
+    { id: 'movie', name: 'Movie Studio', icon: '🎬', group: 4, entry: 100000, margin: 0.24, vol: 0.45, mult: 10, roi: 0.217, emp: 0.7, sector: 'Entertainment',
+      tiers: ['Indie Film', 'Small Studio', 'Theatrical Releases', 'Franchise Films', 'Streaming Deals', 'Major Studio', 'Film Empire'],
+      good: 'Your film is a surprise box-office smash!', bad: 'Your big release flopped opening weekend.' },
+    { id: 'music', name: 'Music Label', icon: '🎵', group: 4, entry: 15000, margin: 0.28, vol: 0.32, mult: 11, roi: 0.225, emp: 0.8, sector: 'Entertainment',
+      tiers: ['One Artist', 'Indie Label', 'Roster of Artists', 'Hit Factory', 'Publishing Catalog', 'Major Label', 'Music Empire'],
+      good: 'Your artist just hit number one!', bad: 'Your star artist left for a rival label.' },
+    { id: 'fashion', name: 'Fashion Brand', icon: '👗', group: 4, entry: 20000, margin: 0.24, vol: 0.22, mult: 10, roi: 0.217, emp: 1.2, sector: 'Retail', season: { amp: 0.25, peakDay: 350 },
+      tiers: ['Online Shop', 'First Collection', 'Boutique Stores', 'City Chain', 'Global Stores', 'Luxury Line', 'Fashion Empire'],
+      good: 'A celebrity wore your design — it sold out!', bad: 'This season\'s line missed the trend completely.' },
+    { id: 'jewelry', name: 'Jewelry', icon: '💎', group: 4, entry: 50000, margin: 0.26, vol: 0.14, mult: 9, roi: 0.201, emp: 0.7, sector: 'Retail', season: { amp: 0.35, peakDay: 350 },
+      tiers: ['1 Jewelry Shop', 'Second Shop', 'City Boutiques', 'Regional Chain', 'Luxury Flagships', 'Global Brand', 'Jewelry Empire'],
+      good: 'Engagement season broke your sales record!', bad: 'Gold prices spiked and squeezed margins.' },
+    /* ---- Big Industry ---- */
+    { id: 'manufacturing', name: 'Manufacturing', icon: '🏭', group: 5, entry: 150000, margin: 0.15, vol: 0.12, mult: 7, roi: 0.185, emp: 0.8, sector: 'Industrials',
+      tiers: ['Workshop', 'Small Factory', 'Production Lines', 'Big Plant', 'Regional Plants', 'Automated Mega-Plant', 'Industrial Empire'],
+      good: 'A giant retailer placed a massive order!', bad: 'A machine breakdown halted the line for days.' },
+    { id: 'mining', name: 'Mining', icon: '⛏️', group: 5, entry: 300000, margin: 0.24, vol: 0.24, mult: 6, roi: 0.193, emp: 0.5, sector: 'Materials',
+      tiers: ['Small Claim', 'Open Pit Mine', 'Processing Plant', 'Regional Mines', 'Deep Shaft Mines', 'Global Operations', 'Mining Empire'],
+      good: 'Your geologists struck a rich new vein!', bad: 'A cave-in shut the mine for repairs.' },
+    { id: 'oilgas', name: 'Oil & Gas', icon: '🛢️', group: 5, entry: 400000, margin: 0.26, vol: 0.26, mult: 6, roi: 0.193, emp: 0.4, sector: 'Energy',
+      tiers: ['1 Oil Well', 'Well Field', 'Pipelines', 'Refinery Stake', 'Regional Fields', 'Global Energy', 'Energy Empire'],
+      good: 'Oil prices surged — your wells print money!', bad: 'A spill cleanup ate a quarter of profit.' },
+    { id: 'solar', name: 'Solar & Renewables', icon: '☀️', group: 5, entry: 100000, margin: 0.20, vol: 0.16, mult: 11, roi: 0.201, emp: 0.8, sector: 'Energy',
+      tiers: ['Solar Installer', 'Install Crews', 'Solar Farm', 'Regional Farms', 'Battery Storage', 'Power Utility', 'Renewable Empire'],
+      good: 'A city signed a 20-year solar contract!', bad: 'Panel prices jumped on supply shortages.' },
+    { id: 'airlines', name: 'Airlines', icon: '✈️', group: 5, entry: 3000000, margin: 0.12, vol: 0.20, mult: 7, roi: 0.177, emp: 0.3, sector: 'Transportation', season: { amp: 0.25, peakDay: 200 },
+      tiers: ['1 Plane', 'Regional Routes', 'Hub Airport', 'National Routes', 'International Routes', 'Global Alliance', 'Airline Empire'],
+      good: 'Your new route sold out its first month!', bad: 'Fuel costs and delays wrecked the quarter.' },
+    { id: 'shipping', name: 'Shipping', icon: '🚢', group: 5, entry: 1000000, margin: 0.16, vol: 0.22, mult: 6, roi: 0.185, emp: 0.3, sector: 'Transportation',
+      tiers: ['1 Cargo Ship', 'Small Fleet', 'Port Terminals', 'Regional Routes', 'Container Fleet', 'Global Network', 'Shipping Empire'],
+      good: 'Freight rates doubled on your routes!', bad: 'A ship sat idle waiting on port repairs.' },
+    /* ---- Dream Tier ---- */
+    { id: 'sports', name: 'Sports Team', icon: '🏆', group: 6, entry: 500000, margin: 0.20, vol: 0.28, mult: 12, roi: 0.193, emp: 0.4, sector: 'Entertainment', season: { amp: 0.35, peakDay: 280 },
+      tiers: ['Minor League Team', 'Pro Franchise', 'Star Players', 'New Arena', 'Championship Team', 'Stadium District', 'Sports Empire'],
+      good: 'Your team won the championship — merch exploded!', bad: 'Your star player got injured for the season.' },
+    { id: 'casino', name: 'Casino & Entertainment', icon: '🎰', group: 6, entry: 750000, margin: 0.28, vol: 0.16, mult: 9, roi: 0.201, emp: 0.6, sector: 'Entertainment',
+      tiers: ['Arcade Hall', 'Small Casino', 'Casino Floor', 'Casino Hotel', 'Resort Casino', 'Casino Chain', 'Gaming Empire'],
+      good: 'A high-roller weekend broke records!', bad: 'A lucky whale beat the house big.' },
+    { id: 'space', name: 'Space Company', icon: '🚀', group: 6, entry: 2000000, margin: 0.22, vol: 0.42, mult: 16, roi: 0.209, emp: 0.3, sector: 'Aerospace',
+      tiers: ['Small Rockets', 'Launch Pad', 'Satellite Contracts', 'Crew Capsules', 'Space Station Modules', 'Moon Missions', 'Space Empire'],
+      good: 'A flawless launch — contracts are pouring in!', bad: 'A rocket exploded on the pad. Expensive fireworks.' }
+  ];
+  var CAT_MAP = {};
+  CATS.forEach(function (c) { CAT_MAP[c.id] = c; });
+
+  var GENERIC_GOOD = [
+    'Word of mouth is working — new customers keep finding you.',
+    'A big client signed a long-term deal.',
+    'Your team found a cheaper supplier. Margins improved.',
+    'Local press ran a glowing story about your business.',
+    'A competitor stumbled and their customers came to you.',
+    'Your best month yet — everything clicked.'
+  ];
+  var GENERIC_BAD = [
+    'A key employee quit at the worst possible time.',
+    'Unexpected repairs ate into profits.',
+    'A supplier raised prices with no warning.',
+    'Slow foot traffic hurt this period.',
+    'A customer dispute turned into a costly refund.',
+    'New regulations added compliance costs.'
+  ];
+  var MANAGER_TIERS = [
+    { id: 'supervisor', name: 'Supervisor', cover: 25, salary: 35 },
+    { id: 'manager', name: 'Manager', cover: 100, salary: 140 },
+    { id: 'executive', name: 'Executive', cover: 400, salary: 500 }
+  ];
+
+  /* =========================================================================
+     CORE ENGINE
+     Company record:
+     { id, catId, name, foundedDay, tiers:[counts x7], treasury, debt,
+       managers:{supervisor,manager,executive}, profitHist:[daily profit <=120],
+       revHist:[], valHist:[{day,val} <=365], events:[{day,text,good} <=30],
+       totalInvested, totalDrawn, peakValuation, negDays, bankrupt:false,
+       listed:false, ticker, sharesOut, ipoDay, divPayoutPct, lastEarningsDay,
+       qProfitAccum, qDays, control:true, priceHist:[<=180] }
+     ========================================================================= */
+  var TIER_GROWTH = 2.0;
+  function tierCost(cat, k) { return Math.round(cat.entry * Math.pow(TIER_GROWTH, k)); }
+  function tierMargin(cat, k) { return Math.min(0.45, cat.margin + k * 0.012); }
+  function tierEmployees(cat, k) {
+    /* employees per unit: emp per $10K at tier 0, leaner at bigger tiers */
+    return Math.max(1, Math.round((tierCost(cat, k) / 10000) * cat.emp * Math.pow(0.72, k)));
+  }
+  function ensureCompanies(state) {
+    if (!state) return [];
+    if (!Array.isArray(state.companies)) state.companies = [];
+    return state.companies;
+  }
+  function findCompany(state, id) {
+    var list = ensureCompanies(state);
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function assetValue(co) {
+    var cat = CAT_MAP[co.catId]; if (!cat) return 0;
+    var v = 0;
+    for (var k = 0; k < 7; k++) v += (co.tiers[k] || 0) * tierCost(cat, k);
+    return v;
+  }
+  function employeeCount(co) {
+    var cat = CAT_MAP[co.catId]; if (!cat) return 0;
+    var n = 0;
+    for (var k = 0; k < 7; k++) n += (co.tiers[k] || 0) * tierEmployees(cat, k);
+    return n;
+  }
+  function managerCoverage(co) {
+    var cov = 0;
+    MANAGER_TIERS.forEach(function (m) { cov += (co.managers[m.id] || 0) * m.cover; });
+    return cov;
+  }
+  function managerSalaries(co) {
+    var s = 0;
+    MANAGER_TIERS.forEach(function (m) { s += (co.managers[m.id] || 0) * m.salary; });
+    return s;
+  }
+  function efficiency(co) {
+    var emp = employeeCount(co);
+    if (emp <= 25) return 1;
+    var cov = managerCoverage(co);
+    var strain = clamp((emp - cov) / emp, 0, 1);
+    var execBonus = Math.min(0.06, (co.managers.executive || 0) * 0.02);
+    return clamp(1 - 0.35 * strain + execBonus, 0.55, 1.06);
+  }
+  function catRoi(cat) { return cat.roi * clamp(1.35 - Math.log10(Math.max(cat.entry, 1000) / 10000) * 0.22, 0.75, 1.35); }
+  function smallScaleBoost(assets) { return 1 + 2.2 * Math.exp(-assets / 40000); }
+  function economyFactor(state, cat) {
+    var macro = (state && state.macro) || {};
+    var fg = num(macro.fearGreed, 55);
+    var f = 0.92 + (fg / 100) * 0.16;
+    if (cat && cat.rate) f -= Math.max(0, num(macro.fedRate, 4.5) - 5) * 0.012 * cat.rate;
+    return clamp(f, 0.78, 1.12);
+  }
+  function seasonalFactor(state, cat) {
+    if (!cat || !cat.season) return 1;
+    var doy = ((state.day - 1) % 365) + 1;
+    var phase = ((doy - cat.season.peakDay) / 365) * Math.PI * 2;
+    return 1 + cat.season.amp * 0.5 * Math.cos(phase);
+  }
+  /* Expected daily revenue/expense at current scale (before noise). */
+  function dailyEconomics(state, co) {
+    var cat = CAT_MAP[co.catId];
+    var assets = assetValue(co);
+    var boost = smallScaleBoost(assets);
+    var eff = efficiency(co);
+    var econ = economyFactor(state, cat) * seasonalFactor(state, cat);
+    var rev = 0, exp = 0;
+    for (var k = 0; k < 7; k++) {
+      var count = co.tiers[k] || 0;
+      if (!count) continue;
+      var cost = tierCost(cat, k);
+      var margin = tierMargin(cat, k);
+      /* profit/day target = cost * roi/365 * boost; rev = profit / margin */
+      var unitRev = cost * (catRoi(cat) * (1 + k * 0.06) / 365) * boost / margin;
+      rev += count * unitRev;
+      exp += count * unitRev * (1 - margin);
+    }
+    rev *= eff * econ;
+    /* expenses only partly follow efficiency/economy (fixed costs) */
+    exp *= (0.75 + 0.25 * eff) * (0.9 + 0.1 * econ);
+    exp += managerSalaries(co);
+    var interest = co.debt * loanApr(state, co) / 100 / 365;
+    return { rev: rev, exp: exp, interest: interest, profit: rev - exp - interest, assets: assets, eff: eff, boost: boost };
+  }
+  function trailingAvgDailyProfit(co, days) {
+    var h = co.profitHist || [];
+    if (!h.length) return 0;
+    var n = Math.min(days || 30, h.length);
+    var s = 0;
+    for (var i = h.length - n; i < h.length; i++) s += h[i];
+    return s / n;
+  }
+  /* Equity valuation. Earnings value uses profit normalized for the
+     small-scale boost and a size-scaled multiple, ramped over 90 days of
+     history, so founding never prints instant net worth. */
+  function valuation(state, co) {
+    var cat = CAT_MAP[co.catId]; if (!cat) return 0;
+    var assets = assetValue(co);
+    var boost = smallScaleBoost(assets);
+    var avgDaily = trailingAvgDailyProfit(co, 30);
+    var ramp = clamp((co.profitHist || []).length / 90, 0, 1);
+    var annNorm = (avgDaily / boost) * 365 * ramp;
+    var sizeFactor = clamp(0.5 + Math.log10(Math.max(assets, 1000) / 10000) * 0.3, 0.5, 1);
+    var earningsVal = Math.max(0, annNorm - assets * 0.03) * cat.mult * sizeFactor;
+    var equity = Math.min(Math.max(earningsVal, assets), assets * 1.65) + co.treasury - co.debt;
+    return Math.max(0, r2(equity));
+  }
+  function loanApr(state, co) {
+    var cat = CAT_MAP[co.catId];
+    var fed = num(state && state.macro && state.macro.fedRate, 4.5);
+    return clamp(fed + 2.5 + (cat ? cat.vol * 12 : 3), 5, 18);
+  }
+  function loanLimit(state, co) {
+    var assets = assetValue(co);
+    var annProfit = Math.max(0, trailingAvgDailyProfit(co, 30)) * 365;
+    return Math.max(0, Math.round(Math.max(assets * 0.6 + Math.max(0, co.treasury) * 0.5, annProfit * 1.5)));
+  }
+  function pushEvent(state, co, text, good, loud) {
+    co.events.unshift({ day: state.day, text: text, good: !!good });
+    if (co.events.length > 30) co.events.length = 30;
+    if (loud && state.newsFeed) {
+      state.newsFeed.unshift({ day: state.day, cat: 'COMPANY', tag: (good ? '🏢 ' : '⚠️ ') + co.name.toUpperCase(), text: text });
+      if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+    }
+  }
+  function logHuman(state, msg) {
+    if (state.human && Array.isArray(state.human.logs)) {
+      state.human.logs.unshift('Day ' + state.day + ': ' + msg);
+      if (state.human.logs.length > 200) state.human.logs.length = 200;
+    }
+  }
+  function achFlag(state, name) {
+    if (!state.human) return;
+    if (!state.human.achievements || typeof state.human.achievements !== 'object') state.human.achievements = { unlocked: {}, flags: {} };
+    if (!state.human.achievements.flags) state.human.achievements.flags = {};
+    state.human.achievements.flags[name] = true;
+  }
+
+  var nextCompanySeq = 1;
+  function foundCompany(state, catId, name) {
+    var cat = CAT_MAP[catId];
+    if (!cat) return { ok: false, error: 'Unknown category.' };
+    var clean = String(name || '').trim().replace(/\s+/g, ' ');
+    if (clean.length < 2) return { ok: false, error: 'Give your company a name (at least 2 characters).' };
+    if (clean.length > 40) clean = clean.slice(0, 40);
+    var total = Math.round(cat.entry * 1.15);
+    if (num(state.human.cash) < total) return { ok: false, error: 'You need ' + fmtMoney(total, 0) + ' cash to found a ' + cat.name + ' company (' + fmtMoney(cat.entry, 0) + ' setup + working capital).' };
+    state.human.cash = r2(state.human.cash - total);
+    var co = {
+      id: 'co' + (nextCompanySeq++) + '_' + state.day + '_' + Math.floor(Math.random() * 1e6),
+      catId: catId, name: clean, foundedDay: state.day,
+      tiers: [1, 0, 0, 0, 0, 0, 0],
+      treasury: Math.round(cat.entry * 0.15), debt: 0,
+      managers: { supervisor: 0, manager: 0, executive: 0 },
+      profitHist: [], revHist: [], valHist: [], events: [],
+      totalInvested: total, totalDrawn: 0, peakValuation: 0, negDays: 0,
+      bankrupt: false, listed: false, ticker: null, sharesOut: 0, ipoDay: 0,
+      divPayoutPct: 25, lastEarningsDay: 0, qProfitAccum: 0, qDays: 0,
+      control: true, priceHist: [], lastDividendDay: 0
+    };
+    ensureCompanies(state).push(co);
+    achFlag(state, 'founder');
+    pushEvent(state, co, 'You founded ' + clean + ' (' + cat.name + ') with a ' + cat.tiers[0] + '.', true, true);
+    logHuman(state, '🏢 Founded ' + clean + ' (' + cat.name + ') for ' + fmtMoney(total, 0) + '.');
+    return { ok: true, company: co };
+  }
+  function tierUnlocked(co, k) { return k === 0 || (co.tiers[k - 1] || 0) >= 1; }
+  function expandCompany(state, co, k) {
+    var cat = CAT_MAP[co.catId];
+    if (co.bankrupt) return { ok: false, error: 'This company is bankrupt.' };
+    if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company — the board runs it now.' };
+    if (!tierUnlocked(co, k)) return { ok: false, error: 'Unlock ' + cat.tiers[k - 1] + ' first.' };
+    var cost = tierCost(cat, k);
+    if (co.treasury < cost) return { ok: false, error: 'Treasury needs ' + fmtMoney(cost, 0) + ' (has ' + fmtMoney(co.treasury, 0) + '). Inject cash or take a loan.' };
+    co.treasury = r2(co.treasury - cost);
+    co.tiers[k] = (co.tiers[k] || 0) + 1;
+    pushEvent(state, co, 'Expanded: added ' + cat.tiers[k] + ' for ' + fmtMoney(cost, 0) + '.', true, false);
+    logHuman(state, '🏢 ' + co.name + ' expanded: ' + cat.tiers[k] + ' (-' + fmtMoney(cost, 0) + ' treasury).');
+    return { ok: true, cost: cost };
+  }
+  function injectCash(state, co, amount) {
+    amount = Math.floor(num(amount));
+    if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
+    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash (you have ' + fmtMoney(state.human.cash, 0) + ').' };
+    state.human.cash = r2(state.human.cash - amount);
+    co.treasury = r2(co.treasury + amount);
+    co.totalInvested += amount;
+    if (co.treasury >= 0) co.negDays = 0;
+    logHuman(state, '🏢 Injected ' + fmtMoney(amount, 0) + ' into ' + co.name + '.');
+    return { ok: true };
+  }
+  function ownerDraw(state, co, amount) {
+    amount = Math.floor(num(amount));
+    if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    if (co.listed) return { ok: false, error: 'Public companies pay dividends, not owner draws.' };
+    if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtMoney(co.treasury, 0) + '.' };
+    co.treasury = r2(co.treasury - amount);
+    state.human.cash = r2(state.human.cash + amount);
+    co.totalDrawn += amount;
+    if (state.human.taxLedger) state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + amount;
+    logHuman(state, '🏢 Drew ' + fmtMoney(amount, 0) + ' from ' + co.name + ' (taxed as income).');
+    return { ok: true };
+  }
+  function takeLoan(state, co, amount) {
+    amount = Math.floor(num(amount));
+    if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
+    var limit = loanLimit(state, co);
+    if (co.debt + amount > limit) return { ok: false, error: 'Loan limit is ' + fmtMoney(limit, 0) + ' (current debt ' + fmtMoney(co.debt, 0) + ').' };
+    co.debt = r2(co.debt + amount);
+    co.treasury = r2(co.treasury + amount);
+    if (co.treasury >= 0) co.negDays = 0;
+    logHuman(state, '🏢 ' + co.name + ' borrowed ' + fmtMoney(amount, 0) + ' at ' + loanApr(state, co).toFixed(1) + '% APR.');
+    return { ok: true };
+  }
+  function repayLoan(state, co, amount) {
+    amount = Math.min(Math.floor(num(amount)), Math.floor(co.debt), Math.floor(Math.max(0, co.treasury)));
+    if (amount <= 0) return { ok: false, error: 'Nothing to repay from treasury.' };
+    co.debt = r2(co.debt - amount);
+    co.treasury = r2(co.treasury - amount);
+    logHuman(state, '🏢 ' + co.name + ' repaid ' + fmtMoney(amount, 0) + ' of debt.');
+    return { ok: true, amount: amount };
+  }
+  function hireManager(state, co, tierId, delta) {
+    var mt = null;
+    MANAGER_TIERS.forEach(function (m) { if (m.id === tierId) mt = m; });
+    if (!mt) return { ok: false, error: 'Unknown manager tier.' };
+    if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
+    var cur = co.managers[tierId] || 0;
+    var next = Math.max(0, cur + delta);
+    co.managers[tierId] = next;
+    return { ok: true, count: next };
+  }
+
+  /* ---------- listed-stock plumbing ---------- */
+  function findStock(state, ticker) {
+    if (!state.stocks || !ticker) return null;
+    for (var i = 0; i < state.stocks.length; i++) if (state.stocks[i].ticker === ticker) return state.stocks[i];
+    return null;
+  }
+  function playerShares(state, co) {
+    if (!co.listed || !co.ticker) return 0;
+    var pos = state.human.stocks && state.human.stocks[co.ticker];
+    return pos ? num(pos.shares) : 0;
+  }
+  function controlPct(state, co) {
+    if (!co.listed || !co.sharesOut) return 100;
+    return (playerShares(state, co) / co.sharesOut) * 100;
+  }
+  function buildListedStock(state, co, price) {
+    var cat = CAT_MAP[co.catId];
+    var mktCap = price * co.sharesOut;
+    var tier = mktCap >= 2e11 ? 'MEGA' : mktCap >= 1e10 ? 'LARGE' : mktCap >= 2e9 ? 'MID' : mktCap >= 3e8 ? 'SMALL' : 'MINI';
+    var annProfit = Math.max(0, trailingAvgDailyProfit(co, 30)) * 365;
+    var eps = co.sharesOut ? annProfit / co.sharesOut : 0;
+    var st = {
+      id: 900000 + ensureCompanies(state).indexOf(co),
+      country: 'US', countryName: 'United States', countryFlag: '🇺🇸', exchange: 'NASDAQ',
+      ticker: co.ticker, name: co.name, tier: tier,
+      sector: cat.sector, subIndustry: cat.name, hqCity: 'Your City',
+      ceoName: co.control ? 'You (Founder)' : 'Board-Appointed CEO',
+      employees: employeeCount(co), foundedYear: 2026, yearsInBusiness: Math.max(0, Math.floor((state.day - co.foundedDay) / 365)),
+      yearlyHistory: [], price: r2(price), prevClose: r2(price), changePct: 0,
+      high52: r2(price), low52: r2(price), shares: co.sharesOut, mktCap: mktCap,
+      pe: eps > 0.01 ? Number((price / eps).toFixed(1)) : 0, pb: 2.5,
+      eps: Number(eps.toFixed(2)), bookValPerShare: r2(price / 2.5),
+      annualDivPerShare: 0, divYield: 0, payoutRatio: 0, divGrowthYears: 0,
+      isDividendTrap: false, quarterlyReports: [],
+      revGrowth: 15, grossMargin: Math.min(0.85, cat.margin + 0.25), netMargin: cat.margin,
+      roe: 15, debtToEquity: co.treasury > 0 ? Number((co.debt / Math.max(1, co.treasury)).toFixed(2)) : 1,
+      beta: clamp(0.7 + cat.vol * 1.6, 0.5, 2.2), annualVol: clamp(0.18 + cat.vol * 1.1, 0.15, 0.85),
+      shortInterest: 4, rsi: 55, buyPct: 62, rating: 'Buy',
+      targetPrice: r2(price * 1.08), intrinsicValue: r2(price),
+      sentimentBias: 0, sentimentBiasDays: 0,
+      earningsDays: 90, isRecentIpo: true, ipoDay: co.ipoDay || state.day,
+      history: (co.priceHist && co.priceHist.length ? co.priceHist.slice() : [{ day: state.day, open: r2(price), high: r2(price), low: r2(price), close: r2(price), vol: Math.round(co.sharesOut * 0.01) }]),
+      isPlayerCompany: true, companyId: co.id
+    };
+    return st;
+  }
+  function relistCompanies(state) {
+    /* after restore: re-append listed player stocks (snapshot stockPrices is
+       index-based over the regenerated 15,025, so player listings are
+       rebuilt from company records) */
+    ensureCompanies(state).forEach(function (co) {
+      if (co.listed && co.ticker && !co.bankrupt && !findStock(state, co.ticker)) {
+        var lastPrice = co.priceHist && co.priceHist.length ? co.priceHist[co.priceHist.length - 1].close : 25;
+        state.stocks.push(buildListedStock(state, co, lastPrice));
+      }
+    });
+  }
+  function delistCompany(state, co, reason) {
+    var st = co.ticker ? findStock(state, co.ticker) : null;
+    if (st) {
+      var idx = state.stocks.indexOf(st);
+      if (idx >= 0) state.stocks.splice(idx, 1);
+      if (state.human.stocks) delete state.human.stocks[co.ticker];
+      (state.aiPlayers || []).forEach(function (ai) { if (ai.stocks) delete ai.stocks[co.ticker]; });
+      (state.etfs || []).forEach(function (etf) {
+        if (etf.holdings) etf.holdings = etf.holdings.filter(function (h) { return h.ticker !== co.ticker; });
+      });
+      if (state.activeTicker === co.ticker && state.stocks[0]) state.activeTicker = state.stocks[0].ticker;
+    }
+    pushEvent(state, co, co.name + ' (' + (co.ticker || '') + ') was delisted: ' + reason, false, true);
+  }
+  function bankruptCompany(state, co) {
+    var wasListed = co.listed;
+    var equityLost = Math.max(0, valuation(state, co));
+    co.bankrupt = true;
+    if (wasListed) delistCompany(state, co, 'the company went bankrupt and shares are worthless.');
+    if (state.human.taxLedger && equityLost > 0) {
+      state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) - Math.min(equityLost, co.totalInvested || equityLost);
+    }
+    pushEvent(state, co, co.name + ' went BANKRUPT. The treasury ran dry and creditors seized the assets.', false, true);
+    logHuman(state, '💀 ' + co.name + ' went bankrupt. Equity wiped out.');
+    co.treasury = 0; co.debt = 0; co.tiers = [0, 0, 0, 0, 0, 0, 0];
+    co.listed = false;
+  }
+
+  /* ---------- IPO / buyback / secondary ---------- */
+  function ipoReadiness(state, co) {
+    var val = valuation(state, co);
+    var age = state.day - co.foundedDay;
+    var trail30 = trailingAvgDailyProfit(co, 30) * 30;
+    return {
+      valuation: val, ageDays: age, trail30Profit: trail30,
+      checks: [
+        { label: 'Valuation at least $1,000,000', ok: val >= 1000000, now: fmtCompact(val) },
+        { label: 'Company at least 90 days old', ok: age >= 90, now: age + ' days' },
+        { label: 'Profitable over the last 30 days', ok: trail30 > 0 && (co.profitHist || []).length >= 30, now: fmtCompact(trail30) }
+      ],
+      ready: val >= 1000000 && age >= 90 && trail30 > 0 && (co.profitHist || []).length >= 30 && !co.listed && !co.bankrupt
+    };
+  }
+  function tickerTaken(state, ticker, selfCo) {
+    if (findStock(state, ticker)) return true;
+    var list = ensureCompanies(state);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] !== selfCo && list[i].ticker === ticker && !list[i].bankrupt) return true;
+    }
+    return false;
+  }
+  function doIpo(state, co, opts) {
+    opts = opts || {};
+    var ready = ipoReadiness(state, co);
+    if (co.listed) return { ok: false, error: 'Already public.' };
+    if (!ready.ready) {
+      var unmet = ready.checks.filter(function (c) { return !c.ok; }).map(function (c) { return c.label; }).join('; ');
+      return { ok: false, error: 'Not IPO-ready: ' + unmet + '.' };
+    }
+    var ticker = String(opts.ticker || '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (ticker.length < 1 || ticker.length > 5) return { ok: false, error: 'Ticker must be 1–5 letters.' };
+    if (tickerTaken(state, ticker, co)) return { ok: false, error: 'Ticker ' + ticker + ' is already taken. Pick another.' };
+    var floatPct = clamp(num(opts.floatPct, 30), 10, 70);
+    var primaryFrac = clamp(num(opts.primaryFrac, 50), 0, 100) / 100;
+    var val = ready.valuation;
+    var price = 25;
+    var s0 = Math.max(10000, Math.round(val / price));
+    price = r2(val / s0);
+    var f = floatPct / 100;
+    var floatShares = Math.round((f * s0) / (1 - f * primaryFrac));
+    var primaryShares = Math.round(floatShares * primaryFrac);
+    var secondaryShares = floatShares - primaryShares;
+    if (secondaryShares >= s0) return { ok: false, error: 'Float too large — you would sell more shares than you own.' };
+    var feeRate = 0.05;
+    var primaryProceeds = primaryShares * price * (1 - feeRate);
+    var secondaryProceeds = secondaryShares * price * (1 - feeRate);
+    co.ticker = ticker;
+    co.listed = true;
+    co.ipoDay = state.day;
+    co.sharesOut = s0 + primaryShares;
+    co.lastEarningsDay = state.day;
+    co.qProfitAccum = 0; co.qDays = 0;
+    co.treasury = r2(co.treasury + primaryProceeds);
+    state.human.cash = r2(state.human.cash + secondaryProceeds);
+    var playerKeep = s0 - secondaryShares;
+    if (!state.human.stocks) state.human.stocks = {};
+    state.human.stocks[ticker] = { shares: playerKeep, avgPrice: price };
+    /* capital-gain tax on the secondary sale (basis = invested share) */
+    if (secondaryProceeds > 0 && state.human.taxLedger) {
+      var basis = (co.totalInvested || 0) * (secondaryShares / s0);
+      var gain = secondaryProceeds - basis;
+      if (state.day - co.foundedDay >= 365) state.human.taxLedger.longTermGains = num(state.human.taxLedger.longTermGains) + gain;
+      else state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + gain;
+    }
+    co.control = (playerKeep / co.sharesOut) > 0.5;
+    co.priceHist = [{ day: state.day, open: price, high: price, low: price, close: price, vol: Math.round(floatShares * 0.4) }];
+    var st = buildListedStock(state, co, price);
+    state.stocks.push(st);
+    achFlag(state, 'ipoDay');
+    pushEvent(state, co, co.name + ' IPO! Listed as ' + ticker + ' at ' + fmtMoney(price) + '/share. ' + floatPct + '% floated; you keep ' + ((playerKeep / co.sharesOut) * 100).toFixed(1) + '%.', true, true);
+    logHuman(state, '🔔 IPO: ' + co.name + ' listed as ' + ticker + ' at ' + fmtMoney(price) + '. Treasury +' + fmtCompact(primaryProceeds) + ', you +' + fmtCompact(secondaryProceeds) + ' (after 5% underwriting).');
+    return { ok: true, ticker: ticker, price: price, sharesOut: co.sharesOut, playerShares: playerKeep, primaryProceeds: primaryProceeds, secondaryProceeds: secondaryProceeds };
+  }
+  function buyback(state, co, amount) {
+    amount = Math.floor(num(amount));
+    if (!co.listed) return { ok: false, error: 'Only public companies can buy back shares.' };
+    if (!co.control) return { ok: false, error: 'You no longer control this company.' };
+    var st = findStock(state, co.ticker);
+    if (!st) return { ok: false, error: 'Listing not found.' };
+    if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtMoney(co.treasury, 0) + '.' };
+    var floatShares = co.sharesOut - playerShares(state, co);
+    var shares = Math.min(floatShares, Math.floor(amount / st.price));
+    if (shares <= 0) return { ok: false, error: 'No public float available to buy back.' };
+    var cost = r2(shares * st.price);
+    co.treasury = r2(co.treasury - cost);
+    co.sharesOut -= shares;
+    st.shares = co.sharesOut;
+    st.mktCap = st.price * co.sharesOut;
+    pushEvent(state, co, co.name + ' bought back ' + shares.toLocaleString() + ' shares for ' + fmtCompact(cost) + '.', true, true);
+    logHuman(state, '🏢 ' + co.name + ' buyback: ' + shares.toLocaleString() + ' shares retired for ' + fmtCompact(cost) + '. You now own ' + controlPct(state, co).toFixed(1) + '%.');
+    return { ok: true, shares: shares, cost: cost };
+  }
+  function secondaryOffering(state, co, pctOfShares) {
+    pctOfShares = clamp(num(pctOfShares), 1, 50);
+    if (!co.listed) return { ok: false, error: 'Only public companies can do a secondary offering.' };
+    if (!co.control) return { ok: false, error: 'You no longer control this company.' };
+    var st = findStock(state, co.ticker);
+    if (!st) return { ok: false, error: 'Listing not found.' };
+    var newShares = Math.max(1, Math.round(co.sharesOut * pctOfShares / 100));
+    var offerPrice = r2(st.price * 0.97);
+    var proceeds = r2(newShares * offerPrice * 0.95);
+    co.sharesOut += newShares;
+    co.treasury = r2(co.treasury + proceeds);
+    st.shares = co.sharesOut;
+    st.mktCap = st.price * co.sharesOut;
+    pushEvent(state, co, co.name + ' issued ' + newShares.toLocaleString() + ' new shares, raising ' + fmtCompact(proceeds) + '.', true, true);
+    logHuman(state, '🏢 ' + co.name + ' secondary offering: +' + fmtCompact(proceeds) + ' to treasury. You now own ' + controlPct(state, co).toFixed(1) + '%.');
+    return { ok: true, newShares: newShares, proceeds: proceeds };
+  }
+  function setDividendPolicy(state, co, pct) {
+    pct = clamp(Math.round(num(pct)), 0, 80);
+    if (!co.listed) return { ok: false, error: 'Dividend policy applies after the IPO.' };
+    if (!co.control) return { ok: false, error: 'You no longer control this company.' };
+    co.divPayoutPct = pct;
+    return { ok: true, pct: pct };
+  }
+
+  /* ---------- daily tick ---------- */
+  function aiManageCompany(state, co, rng) {
+    /* board-run company: keep managers covered, expand when flush */
+    var emp = employeeCount(co);
+    var cov = managerCoverage(co);
+    if (cov < emp) {
+      if (emp > 400 && co.treasury > 200000) co.managers.executive = (co.managers.executive || 0) + 1;
+      else if (emp > 100) co.managers.manager = (co.managers.manager || 0) + 1;
+      else co.managers.supervisor = (co.managers.supervisor || 0) + 1;
+    }
+    var cat = CAT_MAP[co.catId];
+    for (var k = 6; k >= 0; k--) {
+      if (tierUnlocked(co, k) && co.treasury > tierCost(cat, k) * 1.6 && rng.next() < 0.3) {
+        co.treasury = r2(co.treasury - tierCost(cat, k));
+        co.tiers[k] = (co.tiers[k] || 0) + 1;
+        break;
+      }
+    }
+  }
+  function tickCompany(state, co, rng) {
+    if (co.bankrupt) return;
+    var cat = CAT_MAP[co.catId];
+    if (!cat) return;
+    if (co.listed && !co.control) aiManageCompany(state, co, rng);
+    var eco = dailyEconomics(state, co);
+    var noise = clamp(rng.normal(0, cat.vol), -0.85, 1.6);
+    var rev = eco.rev * (1 + noise);
+    var exp = eco.exp * (0.85 + 0.15 * (1 + noise));
+    var profit = rev - exp - eco.interest;
+    /* random events */
+    var pEvent = 0.010 + cat.vol * 0.03;
+    var roll = rng.next();
+    if (roll < pEvent) {
+      var gain = Math.max(50, eco.rev * rng.range(2, 6));
+      profit += gain;
+      pushEvent(state, co, (rng.next() < 0.6 ? cat.good : rng.pick(GENERIC_GOOD)) + ' (+' + fmtCompact(gain) + ')', true, gain > 50000);
+    } else if (roll < pEvent * 2) {
+      var loss = Math.min(Math.max(50, eco.rev * rng.range(2, 6)), Math.max(100, co.treasury * 0.5 + eco.rev * 3));
+      profit -= loss;
+      pushEvent(state, co, (rng.next() < 0.6 ? cat.bad : rng.pick(GENERIC_BAD)) + ' (-' + fmtCompact(loss) + ')', false, loss > 50000);
+    }
+    co.treasury = r2(co.treasury + profit);
+    co.profitHist.push(r2(profit));
+    if (co.profitHist.length > 120) co.profitHist.shift();
+    co.revHist.push(r2(rev));
+    if (co.revHist.length > 120) co.revHist.shift();
+    co.qProfitAccum += profit;
+    co.qDays += 1;
+    /* bankruptcy grace */
+    if (co.treasury < 0) {
+      co.negDays += 1;
+      if (co.negDays === 1 || co.negDays === 15 || co.negDays === 25) {
+        pushEvent(state, co, '⚠️ ' + co.name + ' treasury is negative (' + fmtCompact(co.treasury) + '). Inject cash within ' + (30 - co.negDays) + ' days or it goes bankrupt!', false, true);
+      }
+      if (co.negDays >= 30) { bankruptCompany(state, co); return; }
+    } else {
+      co.negDays = 0;
+    }
+    var val = valuation(state, co);
+    if (val > co.peakValuation) co.peakValuation = val;
+    if (val >= 10000000) achFlag(state, 'tycoon');
+    co.valHist.push({ day: state.day, val: val });
+    if (co.valHist.length > 365) co.valHist.shift();
+    if (co.listed) tickListed(state, co, rng, val);
+  }
+  function tickListed(state, co, rng, equityVal) {
+    var st = findStock(state, co.ticker);
+    if (!st) return;
+    var cat = CAT_MAP[co.catId];
+    /* control check (player may buy/sell in the Stocks app) */
+    var pct = controlPct(state, co);
+    if (co.control && pct <= 50) {
+      co.control = false;
+      st.ceoName = 'Board-Appointed CEO';
+      pushEvent(state, co, 'You sold below 50% of ' + co.name + ' (' + pct.toFixed(1) + '%) — control passes to the board. You are now a shareholder.', false, true);
+      logHuman(state, '🏢 Lost control of ' + co.name + ' at ' + pct.toFixed(1) + '%. The board runs it now.');
+    } else if (!co.control && pct > 50) {
+      co.control = true;
+      st.ceoName = 'You (Founder)';
+      pushEvent(state, co, 'You bought back above 50% of ' + co.name + ' (' + pct.toFixed(1) + '%) — control is yours again!', true, true);
+      logHuman(state, '🏢 Regained control of ' + co.name + ' at ' + pct.toFixed(1) + '%.');
+    }
+    /* quarterly earnings + dividend every 90 days */
+    var jump = 0;
+    if (state.day - co.lastEarningsDay >= 90) {
+      var qProfit = co.qProfitAccum;
+      var expected = Math.max(1, trailingAvgDailyProfit(co, 30) * 90);
+      var surprise = clamp(((qProfit - expected) / expected) * 100, -80, 120);
+      jump = clamp(surprise * 0.004, -0.25, 0.30);
+      var epsQ = co.sharesOut ? qProfit / co.sharesOut : 0;
+      st.eps = Number((epsQ * 4).toFixed(2));
+      st.quarterlyReports.unshift({
+        quarterLabel: 'Day ' + state.day, epsEst: Number((expected / co.sharesOut).toFixed(2)),
+        epsActual: Number(epsQ.toFixed(2)), surprisePct: Number(surprise.toFixed(1)),
+        revMillions: Number((trailingAvgDailyProfit(co, 30) * 90 / Math.max(0.05, cat.margin) / 1e6).toFixed(1)),
+        guidance: surprise >= 5 ? 'Raised Guidance' : (surprise <= -5 ? 'Lowered Guidance' : 'Reaffirmed Guidance'),
+        divAction: co.divPayoutPct > 0 ? 'Dividend ' + co.divPayoutPct + '% payout' : 'No Dividend',
+        stockMovePct: Number((jump * 100).toFixed(2))
+      });
+      if (st.quarterlyReports.length > 8) st.quarterlyReports.length = 8;
+      pushEvent(state, co, co.name + ' (' + co.ticker + ') quarterly earnings: profit ' + fmtCompact(qProfit) + ' (' + (surprise >= 0 ? '+' : '') + surprise.toFixed(1) + '% vs expected).', surprise >= 0, true);
+      /* dividend from quarterly profit */
+      var payoutPct = co.control ? co.divPayoutPct : Math.max(co.divPayoutPct, 30);
+      if (qProfit > 0 && payoutPct > 0) {
+        var totalDiv = Math.min(co.treasury * 0.9, qProfit * payoutPct / 100);
+        if (totalDiv > 0) {
+          var perShare = totalDiv / co.sharesOut;
+          co.treasury = r2(co.treasury - totalDiv);
+          var humanShares = playerShares(state, co);
+          var humanDiv = perShare * Math.max(0, humanShares);
+          if (humanDiv > 0) {
+            state.human.cash = r2(state.human.cash + humanDiv);
+            if (state.human.taxLedger) state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + humanDiv;
+            achFlag(state, 'dividend');
+            logHuman(state, '💵 ' + co.name + ' dividend: +' + fmtMoney(humanDiv) + ' (' + fmtMoney(perShare, 3) + '/share).');
+          }
+          (state.aiPlayers || []).forEach(function (ai) {
+            var pos = ai.stocks && ai.stocks[co.ticker];
+            if (pos && pos.shares > 0) ai.cash = r2(num(ai.cash) + perShare * pos.shares);
+          });
+          st.annualDivPerShare = Number((perShare * 4).toFixed(3));
+          co.lastDividendDay = state.day;
+          pushEvent(state, co, co.name + ' paid a dividend of ' + fmtMoney(perShare, 3) + '/share (' + fmtCompact(totalDiv) + ' total).', true, false);
+        }
+      } else {
+        st.annualDivPerShare = 0;
+      }
+      co.lastEarningsDay = state.day;
+      co.qProfitAccum = 0;
+      co.qDays = 0;
+    }
+    /* price: mean-revert to fundamental + market drift + noise + earnings jump */
+    var fundamental = Math.max(0.10, equityVal / Math.max(1, co.sharesOut));
+    var macro = state.macro || {};
+    var marketDrift = ((num(macro.fearGreed, 55) - 55) / 100) * 0.0012;
+    var reversion = clamp((fundamental / st.price - 1) * 0.035, -0.06, 0.06);
+    var noiseMove = rng.normal(0, cat.vol * 0.16);
+    var move = clamp(reversion + marketDrift + noiseMove + jump, -0.18, 0.22);
+    st.prevClose = st.price;
+    st.price = Math.max(0.10, r2(st.price * (1 + move)));
+    st.changePct = Number((((st.price - st.prevClose) / Math.max(0.01, st.prevClose)) * 100).toFixed(2));
+    st.shares = co.sharesOut;
+    st.mktCap = st.price * co.sharesOut;
+    if (st.price > st.high52) st.high52 = st.price;
+    if (st.price < st.low52) st.low52 = st.price;
+    st.employees = employeeCount(co);
+    st.divYield = st.annualDivPerShare > 0 ? Number(((st.annualDivPerShare / st.price) * 100).toFixed(2)) : 0;
+    st.pe = st.eps > 0.01 ? Number((st.price / st.eps).toFixed(1)) : 0;
+    st.intrinsicValue = r2(fundamental);
+    st.targetPrice = r2(fundamental * 1.08);
+    st.rsi = clamp(50 + st.changePct * 4, 5, 95);
+    var bar = { day: state.day, open: st.prevClose, high: r2(Math.max(st.prevClose, st.price) * 1.004), low: r2(Math.min(st.prevClose, st.price) * 0.996), close: st.price, vol: Math.round(co.sharesOut * (0.004 + Math.abs(move) * 0.12)) };
+    st.history.push(bar);
+    if (st.history.length > 300) st.history.shift();
+    co.priceHist.push(bar);
+    if (co.priceHist.length > 180) co.priceHist.shift();
+  }
+  function processCompaniesDaily(state, rng) {
+    if (!state) return;
+    rng = rng || browserRng;
+    relistCompanies(state);
+    ensureCompanies(state).slice().forEach(function (co) { tickCompany(state, co, rng); });
+  }
+  /* net-worth contribution: private equity only (listed holdings already
+     count via human.stocks in recalculateAllNetWorths) */
+  function companyEquityForNetWorth(state) {
+    if (!state || !Array.isArray(state.companies)) return 0;
+    var v = 0;
+    state.companies.forEach(function (co) {
+      if (!co.bankrupt && !co.listed) v += valuation(state, co);
+    });
+    return r2(v);
+  }
+  function totalCompanyEquity(state) {
+    if (!state || !Array.isArray(state.companies)) return 0;
+    var v = companyEquityForNetWorth(state);
+    state.companies.forEach(function (co) {
+      if (co.listed && !co.bankrupt) {
+        var st = findStock(state, co.ticker);
+        if (st) v += Math.max(0, playerShares(state, co)) * st.price;
+      }
+    });
+    return r2(v);
+  }
+
+  /* =========================================================================
+     UI — tab-company mount. Structural rebuild only when the view signature
+     changes; per-tick updates write live text spans, so inputs the player
+     is typing in are never destroyed (select-kill lesson, Nov 17).
+     ========================================================================= */
+  var ui = { mode: 'list', catId: null, coId: null, sig: '' };
+  function G() { return (typeof window !== 'undefined' && window.G) || null; }
+  function toast(title, msg, good) {
+    if (typeof window !== 'undefined' && typeof window.showToast === 'function') window.showToast(title, msg, good !== false);
+  }
+  function shiftGate() {
+    if (typeof window !== 'undefined' && typeof window.checkNotWorkingAtCasinoForInvesting === 'function') {
+      return window.checkNotWorkingAtCasinoForInvesting();
+    }
+    return true;
+  }
+  function afterAction() {
+    var state = G();
+    if (state && typeof window.recalculateAllNetWorths === 'function') window.recalculateAllNetWorths(state);
+    ui.sig = ''; /* force structural refresh */
+    if (typeof window.renderAll === 'function') window.renderAll();
+  }
+  function riskLabel(cat) { return cat.vol >= 0.28 ? 'Very High' : cat.vol >= 0.17 ? 'High' : cat.vol >= 0.10 ? 'Medium' : 'Low'; }
+  function marginLabel(cat) { return Math.round(cat.margin * 100) + '% margin'; }
+  function statusBadges(state, co) {
+    var b = '';
+    if (co.bankrupt) b += '<span class="px-2 py-0.5 rounded-full bg-[#3a0d0d] text-[#ff6b6b] text-[10px] font-bold">BANKRUPT</span>';
+    else if (co.listed) b += '<span class="px-2 py-0.5 rounded-full bg-[#0d2a3a] text-[#38bdf8] text-[10px] font-bold">PUBLIC ' + esc(co.ticker) + '</span>' + (co.control ? '<span class="px-2 py-0.5 rounded-full bg-[#0d3a1a] text-[#00C805] text-[10px] font-bold">YOU CONTROL</span>' : '<span class="px-2 py-0.5 rounded-full bg-[#3a2a0d] text-[#fbbf24] text-[10px] font-bold">BOARD RUNS IT</span>');
+    else b += '<span class="px-2 py-0.5 rounded-full bg-[#1C2024] text-[#8A919E] text-[10px] font-bold">PRIVATE</span>';
+    if (!co.bankrupt && co.treasury < 0) b += '<span class="px-2 py-0.5 rounded-full bg-[#3a0d0d] text-[#ff6b6b] text-[10px] font-bold">⚠️ ' + (30 - co.negDays) + ' DAYS TO BANKRUPTCY</span>';
+    return b;
+  }
+  function companyCardHtml(state, co) {
+    var cat = CAT_MAP[co.catId];
+    var val = co.listed ? (function () { var st = findStock(state, co.ticker); return st ? st.mktCap : valuation(state, co); })() : valuation(state, co);
+    var daily = trailingAvgDailyProfit(co, 30);
+    return '<button type="button" onclick="__coAction.open(\'' + co.id + '\')" class="rh-card p-4 flex flex-col gap-1 text-left w-full" style="min-height:44px">' +
+      '<div class="flex items-center justify-between gap-2"><span class="text-base font-extrabold text-white">' + cat.icon + ' ' + esc(co.name) + '</span><span class="text-sm font-extrabold text-[#00C805]">' + fmtCompact(val) + '</span></div>' +
+      '<div class="text-[11px] text-[#8A919E]">' + esc(cat.name) + ' · Day ' + (state.day - co.foundedDay) + ' · Treasury ' + fmtCompact(co.treasury) + (co.debt > 0 ? ' · Debt ' + fmtCompact(co.debt) : '') + '</div>' +
+      '<div class="flex items-center justify-between gap-2"><span class="flex gap-1 flex-wrap">' + statusBadges(state, co) + '</span>' +
+      '<span class="text-[11px] font-bold ' + (daily >= 0 ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + (daily >= 0 ? '+' : '') + fmtCompact(daily) + '/day</span></div></button>';
+  }
+  function listHtml(state) {
+    var list = ensureCompanies(state).filter(function (c) { return !c.bankrupt; });
+    var dead = ensureCompanies(state).filter(function (c) { return c.bankrupt; });
+    var totalEq = totalCompanyEquity(state);
+    var h = '<div class="rh-card p-5 flex flex-col gap-2">' +
+      '<h2 class="text-lg font-extrabold text-white">🏢 Build Your Company</h2>' +
+      '<p class="text-xs text-[#8A919E]">Start with one car, one store, one salon — grow it into a chain, then take it public on the stock market. 47 kinds of companies. Several at once if you can handle them.</p>' +
+      '<div class="flex items-center justify-between"><span class="text-[11px] text-[#8A919E] font-bold">YOUR COMPANY EQUITY</span><span class="text-base font-extrabold text-[#00C805]" data-co-live="totalEq">' + fmtMoney(totalEq, 0) + '</span></div>' +
+      '<button type="button" onclick="__coAction.picker()" class="px-4 py-3 rounded-lg bg-[#00C805] hover:bg-[#00E006] text-black font-extrabold text-sm" style="min-height:44px">+ Found a Company</button></div>';
+    if (!list.length) {
+      h += '<div class="rh-card p-5 text-center text-sm text-[#8A919E]">No companies yet. A salon, cleaning crew or tutoring business costs under $10,000 to start.</div>';
+    } else {
+      h += '<div class="flex flex-col gap-2">' + list.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
+    }
+    if (dead.length) {
+      h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">GRAVEYARD</div><div class="flex flex-col gap-2" style="opacity:.55">' +
+        dead.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
+    }
+    return h;
+  }
+  function pickerHtml(state) {
+    var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Back</button>' +
+      '<h2 class="text-lg font-extrabold text-white">Pick a Company Type</h2></div>' +
+      '<p class="text-xs text-[#8A919E]">47 categories. Cheap ones are steady; tech, media and space are wild rides. Every one can IPO at $1M valuation.</p>';
+    GROUPS.forEach(function (gname, gi) {
+      h += '<div class="text-[11px] text-[#8A919E] font-bold mt-2">' + esc(gname.toUpperCase()) + '</div><div class="grid grid-cols-1 gap-2">';
+      CATS.filter(function (c) { return c.group === gi; }).forEach(function (cat) {
+        var total = Math.round(cat.entry * 1.15);
+        var afford = num(state.human.cash) >= total;
+        h += '<button type="button" onclick="__coAction.foundForm(\'' + cat.id + '\')" class="rh-card p-3 flex items-center justify-between gap-2 text-left w-full" style="min-height:44px;' + (afford ? '' : 'opacity:.55') + '">' +
+          '<span class="flex flex-col"><span class="text-sm font-extrabold text-white">' + cat.icon + ' ' + esc(cat.name) + '</span>' +
+          '<span class="text-[11px] text-[#8A919E]">' + esc(cat.tiers[0]) + ' → ' + esc(cat.tiers[6]) + '</span>' +
+          '<span class="text-[11px] text-[#8A919E]">' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk</span></span>' +
+          '<span class="text-sm font-extrabold ' + (afford ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + fmtCompact(total) + '</span></button>';
+      });
+      h += '</div>';
+    });
+    return h;
+  }
+  var NAME_IDEAS = ['Golden', 'Prime', 'Apex', 'Summit', 'Royal', 'Blue', 'Star', 'Grand', 'First', 'United', 'Metro', 'Pacific', 'Liberty', 'Crown', 'Swift'];
+  function suggestName(cat) {
+    var rng = browserRng;
+    var core = cat.name.replace(/[^A-Za-z ]/g, '').split(' ')[0];
+    return rng.pick(NAME_IDEAS) + ' ' + core + ' ' + rng.pick(['Group', 'Co', 'Holdings', 'Partners', 'Enterprises', '']);
+  }
+  function foundHtml(state) {
+    var cat = CAT_MAP[ui.catId];
+    if (!cat) return listHtml(state);
+    var total = Math.round(cat.entry * 1.15);
+    var ladder = cat.tiers.map(function (t, k) {
+      return '<div class="flex justify-between text-[11px]"><span class="text-[#8A919E]">' + (k + 1) + '. ' + esc(t) + '</span><span style="color:#fff;font-weight:700">' + fmtCompact(tierCost(cat, k)) + '</span></div>';
+    }).join('');
+    return '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.picker()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Back</button>' +
+      '<h2 class="text-lg font-extrabold text-white">' + cat.icon + ' Found a ' + esc(cat.name) + ' Company</h2></div>' +
+      '<div class="rh-card p-5 flex flex-col gap-3">' +
+      '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">COMPANY NAME' +
+      '<span class="flex gap-2"><input id="coFoundName" type="text" maxlength="40" value="' + esc(suggestName(cat).trim()) + '" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" />' +
+      '<button type="button" onclick="__coAction.randomName()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">🎲</button></span></label>' +
+      '<div class="text-xs text-[#8A919E]">You start with a <b class="text-white">' + esc(cat.tiers[0]) + '</b>. Founding cost <b class="text-white">' + fmtMoney(total, 0) + '</b> (' + fmtMoney(cat.entry, 0) + ' setup + ' + fmtMoney(total - cat.entry, 0) + ' working capital in the treasury). ' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk · your cash: <span data-co-live="cash">' + fmtMoney(state.human.cash, 0) + '</span></div>' +
+      '<div class="flex flex-col gap-1"><div class="text-[11px] text-[#8A919E] font-bold">GROWTH LADDER</div>' + ladder + '</div>' +
+      '<button type="button" onclick="__coAction.found()" class="px-4 py-3 rounded-lg bg-[#00C805] hover:bg-[#00E006] text-black font-extrabold text-sm" style="min-height:44px">Found Company — ' + fmtMoney(total, 0) + '</button></div>';
+  }
+  function statBox(label, value, liveKey, cls) {
+    return '<div class="flex flex-col bg-[#14181D] rounded-lg px-3 py-2"><span class="text-[10px] text-[#8A919E] font-bold">' + label + '</span>' +
+      '<span class="text-sm font-extrabold ' + (cls || 'text-white') + '"' + (liveKey ? ' data-co-live="' + liveKey + '"' : '') + '>' + value + '</span></div>';
+  }
+  function dashboardHtml(state, co) {
+    var cat = CAT_MAP[co.catId];
+    var eco = dailyEconomics(state, co);
+    var val = valuation(state, co);
+    var daily = trailingAvgDailyProfit(co, 30);
+    var emp = employeeCount(co);
+    var eff = Math.round(efficiency(co) * 100);
+    var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
+      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white">' + cat.icon + ' ' + esc(co.name) + '</span>' +
+      '<span class="text-[11px] text-[#8A919E]">' + esc(cat.name) + ' · founded Day ' + co.foundedDay + ' (' + (state.day - co.foundedDay) + ' days old)</span></div></div>' +
+      '<div class="flex gap-1 flex-wrap">' + statusBadges(state, co) + '</div>';
+    if (co.bankrupt) {
+      return h + '<div class="rh-card p-5 text-sm text-[#8A919E]">💀 This company went bankrupt. The assets were seized and the equity wiped out. Found a new one and run it tighter — watch the treasury and go easy on loans.</div>';
+    }
+    h += '<div class="rh-card p-4 flex flex-col gap-3">' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox(co.listed ? 'MARKET CAP' : 'VALUATION', fmtCompact(co.listed && findStock(state, co.ticker) ? findStock(state, co.ticker).mktCap : val), 'val', 'text-[#00C805]') +
+      statBox('TREASURY', fmtCompact(co.treasury), 'treasury', co.treasury < 0 ? 'text-[#ff6b6b]' : 'text-white') +
+      statBox('PROFIT / DAY (30D AVG)', (daily >= 0 ? '+' : '') + fmtCompact(daily), 'daily', daily >= 0 ? 'text-[#00C805]' : 'text-[#ff6b6b]') +
+      statBox('REVENUE / DAY', fmtCompact(eco.rev), 'rev') +
+      statBox('EMPLOYEES', emp.toLocaleString(), 'emp') +
+      statBox('EFFICIENCY', eff + '%', 'eff', eff >= 95 ? 'text-[#00C805]' : eff >= 80 ? 'text-[#fbbf24]' : 'text-[#ff6b6b]') +
+      statBox('DEBT', fmtCompact(co.debt) + (co.debt > 0 ? ' @ ' + loanApr(state, co).toFixed(1) + '%' : ''), 'debt') +
+      statBox('ASSETS', fmtCompact(assetValue(co)), 'assets') +
+      '</div>' +
+      '<canvas id="coValChart" width="640" height="160" style="width:100%;height:80px"></canvas>' +
+      '<div class="text-[10px] text-[#8A919E]">Valuation history · peak ' + fmtCompact(co.peakValuation) + ' · invested ' + fmtCompact(co.totalInvested) + (co.totalDrawn ? ' · drawn ' + fmtCompact(co.totalDrawn) : '') + '</div></div>';
+    /* ladder */
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Expand</div>';
+    cat.tiers.forEach(function (t, k) {
+      var cost = tierCost(cat, k);
+      var unlocked = tierUnlocked(co, k);
+      var afford = co.treasury >= cost;
+      var canBuy = unlocked && afford && (!co.listed || co.control);
+      h += '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
+        '<span class="flex flex-col"><span class="text-xs font-bold text-white">' + esc(t) + (co.tiers[k] ? ' <span class="text-[#00C805]">×' + co.tiers[k] + '</span>' : '') + '</span>' +
+        '<span class="text-[10px] text-[#8A919E]">' + (unlocked ? fmtCompact(cost) + ' · +' + tierEmployees(cat, k) + ' employees' : '🔒 Own ' + esc(cat.tiers[k - 1]) + ' first') + '</span></span>' +
+        '<button type="button" ' + (canBuy ? 'onclick="__coAction.buy(' + k + ')"' : 'disabled') + ' class="px-3 py-2 rounded-lg font-extrabold text-xs ' + (canBuy ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-[#5A616B]') + '" style="min-height:44px;min-width:64px">Buy</button></div>';
+    });
+    h += '</div>';
+    /* managers */
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Managers</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Big teams lose efficiency without managers. Coverage: ' + managerCoverage(co).toLocaleString() + ' / ' + emp.toLocaleString() + ' employees · salaries ' + fmtCompact(managerSalaries(co)) + '/day.</p>';
+    MANAGER_TIERS.forEach(function (m) {
+      h += '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
+        '<span class="text-xs font-bold text-white">' + m.name + ' <span class="text-[#00C805]">×' + (co.managers[m.id] || 0) + '</span><span class="block text-[10px] text-[#8A919E] font-normal">covers ' + m.cover + ' · ' + fmtMoney(m.salary, 0) + '/day</span></span>' +
+        '<span class="flex gap-1"><button type="button" onclick="__coAction.mgr(\'' + m.id + '\',-1)" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-sm" style="min-height:44px;min-width:44px">−</button>' +
+        '<button type="button" onclick="__coAction.mgr(\'' + m.id + '\',1)" class="px-3 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-sm" style="min-height:44px;min-width:44px">+</button></span></div>';
+    });
+    h += '</div>';
+    /* treasury actions */
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Treasury & Loans</div>' +
+      '<div class="text-[11px] text-[#8A919E]">Your cash: <span data-co-live="cash">' + fmtMoney(state.human.cash, 0) + '</span> · loan limit ' + fmtCompact(loanLimit(state, co)) + ' at ' + loanApr(state, co).toFixed(1) + '% APR</div>' +
+      '<div class="flex gap-2"><input id="coAmount" type="number" min="0" step="100" value="10000" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" aria-label="Amount" />' +
+      [1000, 10000, 100000].map(function (a) { return '<button type="button" onclick="__coAction.setAmt(' + a + ')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-[11px]" style="min-height:44px">' + fmtCompact(a) + '</button>'; }).join('') + '</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      '<button type="button" onclick="__coAction.inject()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Inject Cash</button>' +
+      (co.listed ? '' : '<button type="button" onclick="__coAction.draw()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Owner Draw</button>') +
+      '<button type="button" onclick="__coAction.borrow()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Take Loan</button>' +
+      '<button type="button" onclick="__coAction.repay()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Repay Loan</button>' +
+      '</div></div>';
+    /* IPO / public panel */
+    if (!co.listed) {
+      var ready = ipoReadiness(state, co);
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">🔔 Go Public (IPO)</div>' +
+        ready.checks.map(function (c) {
+          return '<div class="flex justify-between text-xs"><span class="' + (c.ok ? 'text-[#00C805]' : 'text-[#8A919E]') + '">' + (c.ok ? '✅' : '⬜') + ' ' + esc(c.label) + '</span><span style="color:#fff;font-weight:700">' + esc(c.now) + '</span></div>';
+        }).join('');
+      if (ready.ready) {
+        var sugg = co.name.replace(/[^A-Za-z ]/g, '').split(' ').map(function (w) { return w[0]; }).join('').slice(0, 4).toUpperCase() || 'CO';
+        h += '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">TICKER (1–5 LETTERS)<input id="coTicker" type="text" maxlength="5" value="' + esc(sugg) + '" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] uppercase" style="min-height:44px" /></label>' +
+          '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">FLOAT — % SOLD TO PUBLIC (10–70; keep over 50% ownership to stay in control)<input id="coFloat" type="number" min="10" max="70" step="5" value="30" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
+          '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">OF THE FLOAT, % NEW SHARES (money to treasury; rest is you selling)<input id="coPrimary" type="number" min="0" max="100" step="10" value="50" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
+          '<div class="text-[11px] text-[#8A919E]">Valuation ' + fmtCompact(ready.valuation) + ' · 5% underwriting fee · lists in the Stocks app; robot traders will trade it.</div>' +
+          '<button type="button" onclick="__coAction.ipo()" class="px-4 py-3 rounded-lg bg-[#38bdf8] text-black font-extrabold text-sm" style="min-height:44px">🔔 Launch IPO</button>';
+      } else {
+        h += '<p class="text-[11px] text-[#8A919E]">Grow the valuation past $1M, stay profitable, and the IPO unlocks. You choose the float and ticker; keep over 50% to stay in control.</p>';
+      }
+      h += '</div>';
+    } else {
+      var st = findStock(state, co.ticker);
+      var pct = controlPct(state, co);
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">📈 Public Company — ' + esc(co.ticker) + '</div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        statBox('SHARE PRICE', st ? fmtMoney(st.price) : '—', 'price') +
+        statBox('YOUR STAKE', pct.toFixed(1) + '%', 'pct', pct > 50 ? 'text-[#00C805]' : 'text-[#fbbf24]') +
+        statBox('YOUR SHARES', Math.max(0, playerShares(state, co)).toLocaleString(), 'shares') +
+        statBox('SHARES OUT', co.sharesOut.toLocaleString(), null) +
+        '</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Trade ' + esc(co.ticker) + ' any time in the Stocks app. Earnings + dividends every 90 days. ' + (co.control ? 'You control the company.' : 'The board runs it — buy back over 50% to retake control.') + '</p>';
+      if (co.control) {
+        h += '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">DIVIDEND PAYOUT (% OF QUARTERLY PROFIT)<span class="flex gap-2"><input id="coDivPct" type="number" min="0" max="80" step="5" value="' + co.divPayoutPct + '" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" />' +
+          '<button type="button" onclick="__coAction.divPolicy()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Set</button></span></label>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+          '<button type="button" onclick="__coAction.buyback()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Buyback (amount above)</button>' +
+          '<button type="button" onclick="__coAction.secondary()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Issue +10% Shares</button></div>';
+      }
+      h += '</div>';
+    }
+    /* events */
+    if (co.events.length) {
+      h += '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-sm font-extrabold text-white">Recent Events</div>' +
+        co.events.slice(0, 8).map(function (e) {
+          return '<div class="text-[11px] ' + (e.good ? 'text-[#9fd8a8]' : 'text-[#e8a0a0]') + '">Day ' + e.day + ' · ' + esc(e.text) + '</div>';
+        }).join('') + '</div>';
+    }
+    return h;
+  }
+  function drawChart(co) {
+    var cv = document.getElementById('coValChart');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    var hist = co.valHist || [];
+    if (hist.length < 2) {
+      ctx.fillStyle = '#5A616B'; ctx.font = '22px sans-serif';
+      ctx.fillText('Valuation chart builds as days pass…', 12, H / 2);
+      return;
+    }
+    var max = 0, min = Infinity;
+    hist.forEach(function (p) { if (p.val > max) max = p.val; if (p.val < min) min = p.val; });
+    if (max === min) max = min + 1;
+    ctx.strokeStyle = '#00C805'; ctx.lineWidth = 3; ctx.beginPath();
+    hist.forEach(function (p, i) {
+      var x = (i / (hist.length - 1)) * (W - 16) + 8;
+      var y = H - 12 - ((p.val - min) / (max - min)) * (H - 24);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.fillStyle = '#8A919E'; ctx.font = '20px sans-serif';
+    ctx.fillText(fmtCompact(max), 10, 24);
+    ctx.fillText(fmtCompact(hist[hist.length - 1].val), W - 110, 24);
+  }
+  function structuralSig(state) {
+    var base = ui.mode + '|' + (ui.catId || '') + '|' + (ui.coId || '');
+    if (ui.mode === 'list') {
+      return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : ''); }).join(',');
+    }
+    if (ui.mode === 'dash') {
+      var co = findCompany(state, ui.coId);
+      if (!co) return base + '|gone';
+      return base + '|' + co.tiers.join('.') + '|' + co.managers.supervisor + ',' + co.managers.manager + ',' + co.managers.executive +
+        '|' + (co.listed ? 'L' : 'P') + (co.control ? 'C' : 'B') + (co.bankrupt ? 'X' : '') + '|' + ipoReadiness(state, co).ready;
+    }
+    return base;
+  }
+  var coStyleDone = false;
+  function ensureCompanyStyle() {
+    if (coStyleDone || typeof document === 'undefined') return;
+    coStyleDone = true;
+    var st = document.createElement('style');
+    /* Utility fallbacks so company UI colors never depend on the Tailwind
+       CDN JIT having scanned injected markup yet. */
+    st.textContent =
+      '#companyMount .text-white{color:#fff !important}#companyMount .text-black{color:#000 !important}' +
+      '#companyMount .bg-\\[\\#00C805\\]{background-color:#00C805 !important}' +
+      '#companyMount .bg-\\[\\#1C2024\\]{background-color:#1C2024 !important}' +
+      '#companyMount .bg-\\[\\#14181D\\]{background-color:#14181D !important}' +
+      '#companyMount .bg-\\[\\#38bdf8\\]{background-color:#38bdf8 !important}' +
+      '#companyMount .bg-\\[\\#0d3a1a\\]{background-color:#0d3a1a !important}' +
+      '#companyMount .bg-\\[\\#0d2a3a\\]{background-color:#0d2a3a !important}' +
+      '#companyMount .bg-\\[\\#3a2a0d\\]{background-color:#3a2a0d !important}' +
+      '#companyMount .bg-\\[\\#3a0d0d\\]{background-color:#3a0d0d !important}' +
+      '#companyMount .text-\\[\\#00C805\\]{color:#00C805 !important}' +
+      '#companyMount .text-\\[\\#38bdf8\\]{color:#38bdf8 !important}' +
+      '#companyMount .text-\\[\\#8A919E\\]{color:#8A919E !important}' +
+      '#companyMount .text-\\[\\#5A616B\\]{color:#5A616B !important}' +
+      '#companyMount .text-\\[\\#ff6b6b\\]{color:#ff6b6b !important}' +
+      '#companyMount .text-\\[\\#fbbf24\\]{color:#fbbf24 !important}' +
+      '#companyMount .text-\\[\\#9fd8a8\\]{color:#9fd8a8 !important}' +
+      '#companyMount .text-\\[\\#e8a0a0\\]{color:#e8a0a0 !important}' +
+      '#companyMount .border-\\[\\#24282D\\]{border-color:#24282D !important}';
+    document.head.appendChild(st);
+  }
+  function renderCompanyTab() {
+    ensureCompanyStyle();
+    var mount = document.getElementById('companyMount');
+    var state = G();
+    if (!mount || !state || !state.human) return;
+    ensureCompanies(state);
+    var sig = structuralSig(state);
+    var ae = document.activeElement;
+    var typing = ae && mount.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT' || ae.tagName === 'TEXTAREA');
+    if (sig !== ui.sig && !typing) {
+      ui.sig = sig;
+      var html;
+      if (ui.mode === 'picker') html = pickerHtml(state);
+      else if (ui.mode === 'found') html = foundHtml(state);
+      else if (ui.mode === 'dash') {
+        var co = findCompany(state, ui.coId);
+        html = co ? dashboardHtml(state, co) : listHtml(state);
+        if (!co) ui.mode = 'list';
+      } else html = listHtml(state);
+      mount.innerHTML = html;
+    }
+    /* live text updates (never touch inputs) */
+    var live = mount.querySelectorAll('[data-co-live]');
+    if (live.length) {
+      var co2 = ui.mode === 'dash' ? findCompany(state, ui.coId) : null;
+      var vals = { cash: fmtMoney(state.human.cash, 0), totalEq: fmtMoney(totalCompanyEquity(state), 0) };
+      if (co2 && !co2.bankrupt) {
+        var eco = dailyEconomics(state, co2);
+        var st = co2.listed ? findStock(state, co2.ticker) : null;
+        vals.val = fmtCompact(st ? st.mktCap : valuation(state, co2));
+        vals.treasury = fmtCompact(co2.treasury);
+        var daily = trailingAvgDailyProfit(co2, 30);
+        vals.daily = (daily >= 0 ? '+' : '') + fmtCompact(daily);
+        vals.rev = fmtCompact(eco.rev);
+        vals.emp = employeeCount(co2).toLocaleString();
+        vals.eff = Math.round(efficiency(co2) * 100) + '%';
+        vals.debt = fmtCompact(co2.debt) + (co2.debt > 0 ? ' @ ' + loanApr(state, co2).toFixed(1) + '%' : '');
+        vals.assets = fmtCompact(assetValue(co2));
+        if (st) { vals.price = fmtMoney(st.price); vals.pct = controlPct(state, co2).toFixed(1) + '%'; vals.shares = Math.max(0, playerShares(state, co2)).toLocaleString(); }
+        drawChart(co2);
+      }
+      live.forEach(function (el) {
+        var k = el.getAttribute('data-co-live');
+        if (vals[k] !== undefined && el.textContent !== vals[k]) el.textContent = vals[k];
+      });
+    }
+  }
+
+  /* ---------- UI actions ---------- */
+  function amtFromInput() {
+    var el = document.getElementById('coAmount');
+    return el ? num(el.value) : 0;
+  }
+  function act(fn, successTitle) {
+    var state = G();
+    if (!state) return;
+    if (!shiftGate()) return;
+    var res = fn(state);
+    if (res && res.ok === false) { toast('🏢 Company', res.error, false); return; }
+    if (successTitle) toast('🏢 Company', successTitle, true);
+    afterAction();
+  }
+  var coAction = {
+    list: function () { ui.mode = 'list'; ui.coId = null; ui.sig = ''; renderCompanyTab(); },
+    picker: function () { ui.mode = 'picker'; ui.sig = ''; renderCompanyTab(); },
+    foundForm: function (catId) { ui.mode = 'found'; ui.catId = catId; ui.sig = ''; renderCompanyTab(); },
+    open: function (id) { ui.mode = 'dash'; ui.coId = id; ui.sig = ''; renderCompanyTab(); },
+    randomName: function () {
+      var el = document.getElementById('coFoundName');
+      var cat = CAT_MAP[ui.catId];
+      if (el && cat) el.value = suggestName(cat).trim();
+    },
+    found: function () {
+      var nameEl = document.getElementById('coFoundName');
+      var name = nameEl ? nameEl.value : '';
+      var catId = ui.catId;
+      act(function (state) {
+        var res = foundCompany(state, catId, name);
+        if (res.ok) { ui.mode = 'dash'; ui.coId = res.company.id; }
+        return res;
+      }, 'Company founded! Grow it, then take it public.');
+    },
+    buy: function (k) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? expandCompany(state, co, k) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    mgr: function (tierId, delta) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? hireManager(state, co, tierId, delta) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    setAmt: function (a) {
+      var el = document.getElementById('coAmount');
+      if (el) el.value = a;
+    },
+    inject: function () {
+      var amount = amtFromInput();
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? injectCash(state, co, amount) : { ok: false, error: 'Company not found.' };
+      }, 'Cash injected.');
+    },
+    draw: function () {
+      var amount = amtFromInput();
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? ownerDraw(state, co, amount) : { ok: false, error: 'Company not found.' };
+      }, 'Draw complete (taxed as income).');
+    },
+    borrow: function () {
+      var amount = amtFromInput();
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? takeLoan(state, co, amount) : { ok: false, error: 'Company not found.' };
+      }, 'Loan deposited to treasury.');
+    },
+    repay: function () {
+      var amount = amtFromInput();
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? repayLoan(state, co, amount) : { ok: false, error: 'Company not found.' };
+      }, 'Debt repaid.');
+    },
+    ipo: function () {
+      var ticker = (document.getElementById('coTicker') || {}).value || '';
+      var floatPct = num((document.getElementById('coFloat') || {}).value, 30);
+      var primaryFrac = num((document.getElementById('coPrimary') || {}).value, 50);
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var res = doIpo(state, co, { ticker: ticker, floatPct: floatPct, primaryFrac: primaryFrac });
+        if (res.ok) toast('🔔 IPO!', co.name + ' is public as ' + res.ticker + ' at ' + fmtMoney(res.price) + '/share!', true);
+        return res;
+      });
+    },
+    buyback: function () {
+      var amount = amtFromInput();
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? buyback(state, co, amount) : { ok: false, error: 'Company not found.' };
+      }, 'Buyback complete.');
+    },
+    secondary: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? secondaryOffering(state, co, 10) : { ok: false, error: 'Company not found.' };
+      }, 'New shares issued.');
+    },
+    divPolicy: function () {
+      var pct = num((document.getElementById('coDivPct') || {}).value, 25);
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setDividendPolicy(state, co, pct) : { ok: false, error: 'Company not found.' };
+      }, 'Dividend policy set.');
+    }
+  };
+
+  /* ---------- exposures (pristine hooks + shell hero + harness) ---------- */
+  var api = {
+    CATS: CATS, GROUPS: GROUPS, CAT_MAP: CAT_MAP, MANAGER_TIERS: MANAGER_TIERS,
+    ensureCompanies: ensureCompanies, findCompany: findCompany,
+    tierCost: tierCost, tierEmployees: tierEmployees, assetValue: assetValue,
+    employeeCount: employeeCount, efficiency: efficiency,
+    dailyEconomics: dailyEconomics, valuation: valuation,
+    loanApr: loanApr, loanLimit: loanLimit,
+    foundCompany: foundCompany, expandCompany: expandCompany,
+    injectCash: injectCash, ownerDraw: ownerDraw,
+    takeLoan: takeLoan, repayLoan: repayLoan, hireManager: hireManager,
+    ipoReadiness: ipoReadiness, doIpo: doIpo, buyback: buyback,
+    secondaryOffering: secondaryOffering, setDividendPolicy: setDividendPolicy,
+    processCompaniesDaily: processCompaniesDaily,
+    companyEquityForNetWorth: companyEquityForNetWorth,
+    totalCompanyEquity: totalCompanyEquity,
+    controlPct: controlPct, playerShares: playerShares,
+    relistCompanies: relistCompanies, makeRng: makeRng,
+    renderCompanyTab: renderCompanyTab
+  };
+  if (typeof window !== 'undefined') {
+    window.__company = api;
+    window.__coAction = coAction;
+    window.__companyDaily = function () { var s = G(); if (s) processCompaniesDaily(s, browserRng); };
+    window.__companyEquityNW = function (state) { return companyEquityForNetWorth(state); };
+    window.renderCompanyTab = renderCompanyTab;
+  }
+  if (typeof window !== 'undefined' && window.G) {
+    try {
+      relistCompanies(window.G);
+      if (typeof window.recalculateAllNetWorths === 'function') window.recalculateAllNetWorths(window.G);
+    } catch (e) {}
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
 
 </script>
