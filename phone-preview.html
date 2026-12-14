@@ -37502,7 +37502,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return staffCount(co) + mgrs;
   }
   function ensureMgmt(co, state) {
-    if (!co || co._mgmt) return co;
+    if (!co) return co;
+    if (co._mgmt) { ensureCorpFin(co, state); return co; }
     var day = state ? state.day : (co.foundedDay || 1);
     if (!co.entity) co.entity = 'llc';
     if (!co.entitySince) co.entitySince = co.foundedDay || day;
@@ -37548,6 +37549,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.caseSeq === undefined) co.caseSeq = 1;
     co._mgmt = true;
     ensureEmpire(co, state);
+    ensureCorpFin(co, state);
     return co;
   }
   function entityOf(co) { return ENTITIES[co.entity] || ENTITIES.llc; }
@@ -37589,7 +37591,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function ensureCompanies(state) {
     if (!state) return [];
     if (!Array.isArray(state.companies)) state.companies = [];
-    state.companies.forEach(function (co) { ensureMgmt(co, state); ensureEmpire(co, state); });
+    if (state.holdco === undefined) state.holdco = null;
+    state.companies.forEach(function (co) { ensureMgmt(co, state); ensureEmpire(co, state); ensureCorpFin(co, state); });
     return state.companies;
   }
   function findCompany(state, id) {
@@ -37697,6 +37700,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.protest) rev *= (1 - co.protest.severity);
     if (co.strikeDays > 0) rev *= 0.15;
     if (co.closedDays > 0) rev = 0;
+    var operatingRev = rev;
+    var franchiseIncome = franchiseIncomeDaily(state, co);
+    var franchiseRoyaltyOut = co.franchiseOf ? operatingRev * co.franchiseOf.royaltyPct / 100 : 0;
+    var franchiseSupport = franchiseSupportDaily(state, co);
+    rev = operatingRev + franchiseIncome;
     /* costs */
     var salesVol = clamp(staffFactor * moraleFactor * salesBoost * brandFactor * qualityFactor * repFactor * (1 + (co.mktBoost || 0)) * volume * satFactor * mktFactor * loc.factor, 0.2, 2.6);
     var cogs = nonLabor * 0.65 * salesVol;
@@ -37721,21 +37729,26 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var qualityCost = rev * [0, 0.004, 0.012, 0.025][co.quality];
     var complianceCost = [0, 0.002, 0.006][co.compliance] * Math.max(rev, assets / 365);
     var entityCost = ent.compliance * sizeScale(co);
-    var accountantCost = retainerDaily(co, ACCOUNTANT_TIERS, co.accountant);
-    var legalCost = retainerDaily(co, LEGAL_TIERS, co.legal);
+    var sharedF = sharedServicesFactor(state, co);
+    var accountantCost = retainerDaily(co, ACCOUNTANT_TIERS, co.accountant) * sharedF;
+    var legalCost = retainerDaily(co, LEGAL_TIERS, co.legal) * sharedF;
+    var ceoSalary = co.ceo ? co.ceo.salaryDay : 0;
+    var optionsExpense = optionsExpenseDaily(state, co);
     var eco0 = { rev: rev, payroll: payroll };
-    var insuranceCost = insurancePremiumDaily(state, co, eco0);
+    var insuranceCost = insurancePremiumDaily(state, co, eco0) * sharedF;
     var interest = co.debt * loanApr(state, co) / 100 / 365;
     var preTax = rev - cogs - fixedOpex - payroll - mgrSalaries - payrollTax - salesTax -
       propertyTax - qualityCost - complianceCost - entityCost - accountantCost -
-      legalCost - insuranceCost - interest;
+      legalCost - insuranceCost - interest - franchiseRoyaltyOut - franchiseSupport -
+      ceoSalary - optionsExpense;
     var incomeTaxAccr = 0;
     if (!ent.passThrough && preTax > 0) {
       incomeTaxAccr = preTax * 0.21 * ACCOUNTANT_TIERS[co.accountant].taxFactor *
         (co.taxStance === 'aggressive' ? 0.85 : 1);
     }
     var exp = cogs + fixedOpex + payroll + mgrSalaries + payrollTax + salesTax + propertyTax +
-      qualityCost + complianceCost + entityCost + accountantCost + legalCost + insuranceCost + incomeTaxAccr;
+      qualityCost + complianceCost + entityCost + accountantCost + legalCost + insuranceCost + incomeTaxAccr +
+      franchiseRoyaltyOut + franchiseSupport + ceoSalary + optionsExpense;
     return {
       rev: rev, exp: exp, interest: interest, profit: preTax - incomeTaxAccr,
       preTaxProfit: preTax, assets: assets, eff: eff, boost: boost,
@@ -37749,6 +37762,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       staffFactor: staffFactor, ratio: ratio, salesBoost: salesBoost,
       supportRatio: supportRatio, volume: volume,
       satFactor: satFactor, marketFactor: mktFactor, synergyRev: syn.rev,
+      franchiseIncome: franchiseIncome, franchiseRoyaltyOut: franchiseRoyaltyOut,
+      franchiseSupport: franchiseSupport, ceoSalary: ceoSalary, optionsExpense: optionsExpense,
       synergyCogs: syn.cogs, locFactor: loc.factor, share: marketShares(state, co).player
     };
   }
@@ -37773,7 +37788,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var annNorm = (avgDaily / boost) * 365 * ramp;
     var sizeFactor = clamp(0.5 + Math.log10(Math.max(assets, 1000) / 10000) * 0.3, 0.5, 1);
     var earningsVal = Math.max(0, annNorm - assets * 0.03) * cat.mult * sizeFactor;
-    var equity = Math.min(Math.max(earningsVal, assets), assets * 1.65) + co.treasury - co.debt;
+    var franchiseVal = (co.franchise && co.franchise.units.length)
+      ? co.franchise.units.length * Math.max(co.franchise.fee, 1000) * 1.5 : 0;
+    var equity = Math.min(Math.max(earningsVal, assets), (assets + franchiseVal) * 1.65) + co.treasury - co.debt;
     return Math.max(0, r2(equity));
   }
   function loanApr(state, co) {
@@ -38004,6 +38021,26 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
     }
     co.bankrupt = true;
+    /* holdco firewall: siblings are safe, but cash pulled out of the dying
+       sub in the last 90 days gets clawed back (veil piercing) */
+    var holdcoRef = holdcoOf(state);
+    if (holdcoRef && holdcoRef.subIds.indexOf(co.id) >= 0) {
+      holdcoRef.subIds = holdcoRef.subIds.filter(function (id) { return id !== co.id; });
+      if (state.day - (co.lastTransferOutDay || 0) <= 90 && co.lastTransferOutAmt > 0) {
+        var claw = Math.min(co.lastTransferOutAmt, Math.max(0, holdcoRef.treasury) + Math.max(0, num(state.human.cash)));
+        var fromHoldco = Math.min(claw, Math.max(0, holdcoRef.treasury));
+        holdcoRef.treasury = r2(holdcoRef.treasury - fromHoldco);
+        var fromPlayer = claw - fromHoldco;
+        if (fromPlayer > 0) state.human.cash = r2(state.human.cash - fromPlayer);
+        if (claw > 0) pushEvent(state, co, '🏛️ Veil pierced: creditors clawed back ' + fmtCompact(claw) + ' transferred out of ' + co.name + ' shortly before bankruptcy. Sibling companies are otherwise shielded.', false, true);
+      } else {
+        pushEvent(state, co, '🏛️ ' + co.name + ' failed inside ' + holdcoRef.name + ' — the liability firewall protects its sibling companies.', false, true);
+      }
+    }
+    co.holdcoId = null;
+    co.ceo = null; co.ceoProposal = null; co.peBid = null;
+    if (co.franchise) { co.franchise.enabled = false; co.franchise.units = []; }
+    if (co.options) co.options.grants = [];
     if (wasListed) delistCompany(state, co, 'the company went bankrupt and shares are worthless.');
     if (state.human.taxLedger && equityLost > 0) {
       state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) - Math.min(equityLost, co.totalInvested || equityLost);
@@ -38086,6 +38123,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       else state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + gain;
     }
     co.control = (playerKeep / co.sharesOut) > 0.5;
+    ensureCorpFin(co, state);
+    co.options.grants.forEach(function (g) {
+      if (g.phantom) { g.phantom = false; g.strike = r2(Math.min(g.strike, price)); }
+    });
+    if (co.lboInfo) co.lboInfo.reIpoDay = state.day;
     co.priceHist = [{ day: state.day, open: price, high: price, low: price, close: price, vol: Math.round(floatShares * 0.4) }];
     var st = buildListedStock(state, co, price);
     state.stocks.push(st);
@@ -38630,7 +38672,20 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var bill = { day: state.day, payroll: r2(co.taxAccr.payroll), sales: r2(co.taxAccr.sales), property: r2(co.taxAccr.property), income: 0, passThroughIncome: 0, depreciation: r2(depreciation), audit: false, auditCost: 0 };
     var taxableProfit = co.qPreTaxProfit - depreciation;
     if (!ent.passThrough) {
-      bill.income = r2(Math.max(0, taxableProfit) * 0.21 * acct.taxFactor * stanceFactor);
+      var consolFactor = 1;
+      if (inHoldco(state, co)) {
+        /* group tax consolidation: sibling losses offset group profits */
+        var groupTaxable = 0, posTaxable = 0;
+        holdcoSubs(state).forEach(function (sub) {
+          if (entityOf(sub).passThrough) return;
+          var t = sub.qPreTaxProfit - assetValue(sub) * 0.025;
+          groupTaxable += t;
+          if (t > 0) posTaxable += t;
+        });
+        if (posTaxable > 0) consolFactor = clamp(Math.max(0, groupTaxable) / posTaxable, 0, 1);
+        bill.consolidationFactor = Number(consolFactor.toFixed(3));
+      }
+      bill.income = r2(Math.max(0, taxableProfit) * 0.21 * acct.taxFactor * stanceFactor * consolFactor);
     } else {
       /* pass-through: profit (after depreciation, 20% QBI deduction) flows
          to the player's personal return; losses offset other income */
@@ -38733,10 +38788,21 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (state.day <= co.bonusUntilDay) target += 8;
     if (co.union && co.union.contract) target += 8;
     if (co.strikeDays > 0) target -= 15;
+    if (co.options && co.options.grants.length) target += Math.min(8, co.options.poolPct);
+    if (co.ceo) target += clamp((co.ceo.skill - 60) * 0.05, -3, 3);
     target = clamp(target, 5, 97);
     co.morale = clamp(co.morale + (target - co.morale) * 0.03, 0, 100);
     /* turnover */
     var quitRate = 0.0005 + Math.max(0, 50 - co.morale) * 0.0004 + Math.max(0, 0.95 - co.wageAdj) * 0.02;
+    if (co.options && co.options.grants.length) {
+      var priceNow = sharePriceNow(state, co);
+      var unvestedVal = 0;
+      co.options.grants.forEach(function (g) {
+        unvestedVal += g.shares * (1 - grantVestedFrac(state, g)) * Math.max(0, priceNow - g.strike);
+      });
+      var retention = clamp(unvestedVal / Math.max(1, eco.payroll * 180), 0, 0.5);
+      quitRate *= (1 - retention);
+    }
     var quits = 0;
     ['workers', 'sales', 'support'].forEach(function (role) {
       SKILL_IDS.forEach(function (sk) {
@@ -38940,6 +39006,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.lawsuits.slice().forEach(function (suit) { settleLawsuit(state, co, suit.id); });
     if (co.protest) { co.protest = null; }
     co.rivalBid = null;
+    co.peBid = null;
+    if (co.ceo) { co.ceo = null; co.ceoProposal = null; }
     if (co.strikeDays > 0) co.strikeDays = 0;
   }
   /* ---------- daily tick ---------- */
@@ -38970,6 +39038,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureEmpire(co, state);
     if (co.listed && !co.control) { aiManageCompany(state, co, rng); aiManageMgmt(state, co); }
     var empireExtra = empireTick(state, co, rng);
+    var corpfinExtra = corpfinTick(state, co, rng);
     var eco = dailyEconomics(state, co);
     updateSatisfaction(state, co, eco, rng);
     var noise = clamp(rng.normal(0, cat.vol), -0.85, 1.6);
@@ -38992,6 +39061,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       pushEvent(state, co, (rng.next() < 0.6 ? cat.bad : rng.pick(GENERIC_BAD)) + ' (-' + fmtCompact(loss) + ')', false, loss > 50000);
     }
     eventNet += empireExtra;
+    eventNet += corpfinExtra;
     eventNet += disasterRoll(state, co, rng, eco);
     eventNet += pressureTick(state, co, rng, eco);
     moraleAndTurnover(state, co, rng, eco);
@@ -39004,8 +39074,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.strikeDays > 0) co.strikeDays -= 1;
     if (co.closedDays > 0) co.closedDays -= 1;
     /* P&L lines (books identity: rev - lines + events = net) */
-    var payrollLine = eco.payroll + eco.mgrSalaries;
-    var opexLine = fixed + eco.complianceCost + eco.entityCost + eco.accountantCost;
+    var payrollLine = eco.payroll + eco.mgrSalaries + eco.ceoSalary + eco.optionsExpense;
+    var opexLine = fixed + eco.complianceCost + eco.entityCost + eco.accountantCost + eco.franchiseRoyaltyOut + eco.franchiseSupport;
     var taxLine = eco.payrollTax + eco.salesTax + eco.propertyTax + eco.incomeTaxAccr;
     var extra = co._extraToday || 0;
     var legalToday = co._legalToday || 0;
@@ -39172,16 +39242,23 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!state) return;
     rng = rng || browserRng;
     relistCompanies(state);
+    var h = holdcoOf(state);
+    if (h && h.listed && h.ticker && !findStock(state, h.ticker)) {
+      state.stocks.push(buildHoldcoStock(state, h.priceHist.length ? h.priceHist[h.priceHist.length - 1].close : 25));
+    }
     ensureCompanies(state).slice().forEach(function (co) { tickCompany(state, co, rng); });
+    holdcoTick(state, rng);
   }
   /* net-worth contribution: private equity only (listed holdings already
      count via human.stocks in recalculateAllNetWorths) */
   function companyEquityForNetWorth(state) {
     if (!state || !Array.isArray(state.companies)) return 0;
     var v = 0;
+    var h = holdcoOf(state);
     state.companies.forEach(function (co) {
-      if (!co.bankrupt && !co.listed) v += valuation(state, co);
+      if (!co.bankrupt && !co.listed && !inHoldco(state, co)) v += valuation(state, co);
     });
+    if (h && !h.listed) v += holdcoValuation(state);
     return r2(v);
   }
   function totalCompanyEquity(state) {
@@ -39193,6 +39270,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (st) v += Math.max(0, playerShares(state, co)) * st.price;
       }
     });
+    var h = holdcoOf(state);
+    if (h && h.listed) {
+      var hst = findStock(state, h.ticker);
+      var pos = state.human.stocks && state.human.stocks[h.ticker];
+      if (hst && pos) v += Math.max(0, num(pos.shares)) * hst.price;
+    }
     return r2(v);
   }
 
@@ -39387,7 +39470,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var cat = CAT_MAP[co.catId];
     if (!cat) return { player: 1, rivals: [], others: 0, othersScore: 0 };
     var pScore = compScore(assetValue(co), cat.entry, co.pricing || 1, co.quality || 0,
-      co.brand || 0, co.sat === undefined ? 70 : co.sat, (co.locations || []).length || 1);
+      co.brand || 0, co.sat === undefined ? 70 : co.sat,
+      ((co.locations || []).length || 1) + Math.min(6, ((co.franchise && co.franchise.units.length) || 0) * 0.5));
     var rScores = (co.rivals || []).map(function (r) {
       return compScore(r.assets, cat.entry, r.price, r.quality, r.brand, r.sat, 2);
     });
@@ -39508,6 +39592,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.protest) t -= 10;
     t -= Math.min(12, (co.lawsuits || []).length * 4);
     if (co.strikeDays > 0) t -= 8;
+    if (co.franchise && co.franchise.units.length) {
+      var badUnits = co.franchise.units.filter(function (u) { return u.quality < 40; }).length;
+      t -= Math.min(8, badUnits * 2);
+    }
     return clamp(t, 3, 97);
   }
   function updateSatisfaction(state, co, eco, rng) {
@@ -39619,6 +39707,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     var idx = state.companies.indexOf(co);
     if (idx >= 0) state.companies.splice(idx, 1);
+    var hRef = holdcoOf(state);
+    if (hRef) hRef.subIds = hRef.subIds.filter(function (id) { return id !== co.id; });
     if (state.newsFeed) {
       state.newsFeed.unshift({ day: state.day, cat: 'COMPANY', tag: '🤝 ' + co.name.toUpperCase() + ' SOLD', text: buyer + ' acquired ' + co.name + ' for ' + fmtCompact(amount) + '.' });
       if (state.newsFeed.length > 180) state.newsFeed.length = 180;
@@ -39724,6 +39814,1068 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
 
   /* =========================================================================
+     CORPORATE FINANCE (Dec 14, 2026) — Batch B. Jesse: "Build all."
+     Franchising (sell franchises + buy one), holding company/conglomerate,
+     go-private LBO + PE bids, employee stock options, hire-a-CEO passive
+     mode. Migration defaults are inert: no franchises, no holdco, no
+     options pool, no CEO — economics unchanged until the player opts in.
+     Rivals stay private, so LBO/PE bids apply to player-listed companies.
+     ========================================================================= */
+  var CEO_PERSONALITIES = {
+    growth:   { name: 'Growth Chaser', price: 0.96, quality: 2, wage: 1.03, mkt: 1.6, expand: 0.55, blurb: 'Cuts prices, spends on marketing, expands fast.' },
+    cost:     { name: 'Cost Cutter', price: 1.06, quality: 1, wage: 0.94, mkt: 0.4, expand: 0.15, blurb: 'Trims payroll and costs, protects margin.' },
+    empire:   { name: 'Empire Builder', price: 1.0, quality: 2, wage: 1.0, mkt: 1.0, expand: 0.9, blurb: 'New locations, franchises, acquisitions.' },
+    steady:   { name: 'Steady Operator', price: 1.0, quality: 2, wage: 1.0, mkt: 0.8, expand: 0.35, blurb: 'Balanced, reliable, few surprises.' }
+  };
+  var CEO_MANDATES = {
+    grow:   { name: 'Grow', blurb: 'Maximize size and market share.' },
+    profit: { name: 'Profit', blurb: 'Maximize cash profit, pay down debt.' },
+    balance:{ name: 'Balance', blurb: 'Grow steadily without overextending.' },
+    ipo:    { name: 'Prepare for IPO', blurb: 'Quality, compliance, C-Corp, clean books.' },
+    sale:   { name: 'Prepare for Sale', blurb: 'Build treasury, cut debt, look buyable.' }
+  };
+  function ensureCorpFin(co, state) {
+    if (!co) return co;
+    if (!co.franchise) co.franchise = { enabled: false, fee: 0, royaltyPct: 6, enforce: 1, units: [], sinceDay: 0, totalFees: 0, totalRoyalties: 0 };
+    if (!Array.isArray(co.franchise.units)) co.franchise.units = [];
+    if (co.franchiseOf === undefined) co.franchiseOf = null;
+    if (co.holdcoId === undefined) co.holdcoId = null;
+    if (co.intercoDebt === undefined) co.intercoDebt = 0;
+    if (co.lastTransferOutDay === undefined) co.lastTransferOutDay = 0;
+    if (co.lastTransferOutAmt === undefined) co.lastTransferOutAmt = 0;
+    if (co.lboInfo === undefined) co.lboInfo = null;
+    if (co.lboCooldownDay === undefined) co.lboCooldownDay = 0;
+    if (co.peBid === undefined) co.peBid = null;
+    if (co.restructureDay === undefined) co.restructureDay = 0;
+    if (!co.options) co.options = { poolPct: 0, grants: [], grantSeq: 1 };
+    if (!Array.isArray(co.options.grants)) co.options.grants = [];
+    if (co.ceo === undefined) co.ceo = null;
+    if (!Array.isArray(co.ceoCandidates)) co.ceoCandidates = [];
+    if (co.ceoCandDay === undefined) co.ceoCandDay = 0;
+    if (co.ceoProposal === undefined) co.ceoProposal = null;
+    return co;
+  }
+  function holdcoOf(state) {
+    if (!state) return null;
+    if (state.holdco === undefined) state.holdco = null;
+    return state.holdco;
+  }
+  function inHoldco(state, co) {
+    var h = holdcoOf(state);
+    return !!(h && co.holdcoId === h.id && h.subIds.indexOf(co.id) >= 0);
+  }
+  function sharedServicesFactor(state, co) { return inHoldco(state, co) ? 0.8 : 1; }
+
+  /* ---------- franchising ---------- */
+  function franchiseEligibility(state, co) {
+    ensureCorpFin(co, state);
+    var cat = CAT_MAP[co.catId];
+    var tiersTotal = co.tiers.reduce(function (a, b) { return a + b; }, 0);
+    var val = valuation(state, co);
+    var checks = [
+      { label: 'Valuation at least $75,000', ok: val >= 75000, now: fmtCompact(val) },
+      { label: 'Brand at least 20', ok: (co.brand || 0) >= 20, now: Math.round(co.brand || 0) + '' },
+      { label: 'Satisfaction at least 60', ok: (co.sat || 70) >= 60, now: Math.round(co.sat || 70) + '' },
+      { label: 'At least 2 locations/tiers operating', ok: tiersTotal >= 2, now: tiersTotal + '' },
+      { label: 'Company at least 180 days old', ok: state.day - co.foundedDay >= 180, now: (state.day - co.foundedDay) + ' days' }
+    ];
+    return { checks: checks, ready: checks.every(function (c) { return c.ok; }) && !co.bankrupt, cat: cat };
+  }
+  function franchiseUnitRev(state, co, unit) {
+    var cat = CAT_MAP[co.catId]; if (!cat) return 0;
+    var p = PLACE_MAP[unit.placeId] || PLACES[0];
+    var base = cat.entry * 1.6 * (catRoi(cat) / 365) / Math.max(0.05, cat.margin);
+    return base * p.market * clamp(unit.health / 70, 0.3, 1.5) * clamp(0.6 + unit.quality / 100, 0.6, 1.6) *
+      (1 + (co.brand || 0) / 100 * 0.2) * clamp(co.pricing || 1, 0.7, 1.4);
+  }
+  function franchiseIncomeDaily(state, co) {
+    ensureCorpFin(co, state);
+    var s = 0;
+    co.franchise.units.forEach(function (u) { s += franchiseUnitRev(state, co, u) * co.franchise.royaltyPct / 100; });
+    return s;
+  }
+  function franchiseSupportDaily(state, co) {
+    ensureCorpFin(co, state);
+    if (!co.franchise.enabled && !co.franchise.units.length) return 0;
+    var perUnit = [0.5, 2, 5][co.franchise.enforce] * sizeScale(co);
+    return co.franchise.units.length * perUnit + (co.franchise.enabled ? 6 * sizeScale(co) : 0);
+  }
+  function franchiseAttractiveness(state, co) {
+    var cat = CAT_MAP[co.catId]; if (!cat) return 0;
+    var f = co.franchise;
+    var a = 0.3 + (co.brand || 0) / 90 + ((co.sat || 70) - 60) / 120 -
+      (f.fee / Math.max(1, cat.entry)) * 0.4 - Math.max(0, f.royaltyPct - 6) * 0.06 +
+      Math.min(0, f.royaltyPct - 6) * 0.04;
+    return clamp(a, 0, 1.6);
+  }
+  function setFranchiseTerms(state, co, opts) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    opts = opts || {};
+    if (opts.fee !== undefined) co.franchise.fee = clamp(Math.round(num(opts.fee)), 0, 5000000);
+    if (opts.royaltyPct !== undefined) co.franchise.royaltyPct = clamp(num(opts.royaltyPct), 1, 15);
+    if (opts.enforce !== undefined) co.franchise.enforce = clamp(Math.round(num(opts.enforce)), 0, 2);
+    return { ok: true, franchise: co.franchise };
+  }
+  function launchFranchising(state, co) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (co.franchise.enabled) return { ok: false, error: 'Franchising is already live.' };
+    var elig = franchiseEligibility(state, co);
+    if (!elig.ready) {
+      var unmet = elig.checks.filter(function (c) { return !c.ok; }).map(function (c) { return c.label; }).join('; ');
+      return { ok: false, error: 'Not franchise-ready: ' + unmet + '.' };
+    }
+    var cat = CAT_MAP[co.catId];
+    var disclosure = Math.round(8000 * sizeScale(co) + cat.entry * 0.05);
+    if (co.treasury < disclosure) return { ok: false, error: 'Franchise disclosure + legal setup needs ' + fmtMoney(disclosure, 0) + ' treasury.' };
+    co.treasury = r2(co.treasury - disclosure);
+    co._extraToday = (co._extraToday || 0) + disclosure;
+    if (!co.franchise.fee) co.franchise.fee = Math.round(cat.entry * 0.4);
+    co.franchise.enabled = true;
+    co.franchise.sinceDay = state.day;
+    pushEvent(state, co, '🍔 ' + co.name + ' is now FRANCHISING! Fee ' + fmtCompact(co.franchise.fee) + ', royalty ' + co.franchise.royaltyPct + '%. Operators will open under your brand.', true, true);
+    logHuman(state, '🍔 ' + co.name + ' launched franchising (setup ' + fmtMoney(disclosure, 0) + ').');
+    return { ok: true, disclosure: disclosure };
+  }
+  function stopFranchising(state, co) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    co.franchise.enabled = false;
+    pushEvent(state, co, '🍔 ' + co.name + ' stopped selling new franchises. Existing units keep paying royalties.', false, false);
+    return { ok: true };
+  }
+  function terminateFranchisee(state, co, unitId, rng) {
+    ensureCorpFin(co, state);
+    rng = rng || browserRng;
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var idx = -1;
+    co.franchise.units.forEach(function (u, i) { if (u.id === unitId) idx = i; });
+    if (idx < 0) return { ok: false, error: 'That franchise unit is gone.' };
+    var u = co.franchise.units[idx];
+    var cost = Math.round(co.franchise.fee * 0.5 + franchiseUnitRev(state, co, u) * 60);
+    if (co.treasury < cost) return { ok: false, error: 'Termination settlement needs ' + fmtMoney(cost, 0) + ' treasury.' };
+    co.treasury = r2(co.treasury - cost);
+    co._extraToday = (co._extraToday || 0) + cost;
+    co.franchise.units.splice(idx, 1);
+    var sued = u.quality > 65 && rng.next() < 0.4;
+    if (sued) spawnLawsuit(state, co, 'contract', rng);
+    pushEvent(state, co, '🍔 Terminated franchisee ' + u.operator + ' in ' + (PLACE_MAP[u.placeId] || {}).name + ' (settlement ' + fmtCompact(cost) + ')' + (sued ? ' — they are suing over it!' : '.'), !sued, sued);
+    return { ok: true, cost: cost, sued: sued };
+  }
+  function buyBackFranchisee(state, co, unitId) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var idx = -1;
+    co.franchise.units.forEach(function (u, i) { if (u.id === unitId) idx = i; });
+    if (idx < 0) return { ok: false, error: 'That franchise unit is gone.' };
+    var u = co.franchise.units[idx];
+    var price = Math.round(franchiseUnitRev(state, co, u) * 365 * 0.9 + co.franchise.fee);
+    if (co.treasury < price) return { ok: false, error: 'Buyback needs ' + fmtMoney(price, 0) + ' treasury.' };
+    co.treasury = r2(co.treasury - price);
+    co._extraToday = (co._extraToday || 0) + price;
+    co.franchise.units.splice(idx, 1);
+    co.tiers[0] = (co.tiers[0] || 0) + 1;
+    var hasCity = co.locations.some(function (l) { return l.id === u.placeId; });
+    if (!hasCity && PLACE_MAP[u.placeId]) co.locations.push({ id: u.placeId, level: 1, sinceDay: state.day });
+    pushEvent(state, co, '🍔 Bought back the ' + (PLACE_MAP[u.placeId] || {}).name + ' franchise for ' + fmtCompact(price) + ' — it is a company-owned location now.', true, true);
+    return { ok: true, price: price };
+  }
+  var FRANCHISE_BRANDS = [
+    ['restaurant', 'Burger Barn'], ['coffee', 'Daily Grind Coffee'], ['salon', 'Shear Style Salons'],
+    ['fitness', 'IronWorks Gyms'], ['retail', 'ValueMart Stores'], ['grocery', 'FreshBasket Markets'],
+    ['autorepair', 'RapidFix Auto'], ['cleaning', 'SparkleClean'], ['bakery', 'Golden Crust Bakeries'],
+    ['petcare', 'Paws & Claws'], ['daycare', 'Little Oaks Learning'], ['gigcourier', 'SwiftDrop Delivery']
+  ];
+  function franchiseOffers(state) {
+    var week = Math.floor(state.day / 7);
+    var rng = makeRng(hashSeed('franchise-offers|' + week));
+    var pool = FRANCHISE_BRANDS.slice();
+    var offers = [];
+    for (var i = 0; i < 6 && pool.length; i++) {
+      var pick = pool.splice(Math.floor(rng.next() * pool.length), 1)[0];
+      var cat = CAT_MAP[pick[0]];
+      var royalty = Number(rng.range(4.5, 9).toFixed(1));
+      var fee = Math.round(cat.entry * rng.range(0.3, 0.5));
+      var total = Math.round(fee + cat.entry * 0.8);
+      offers.push({ id: 'fo' + week + '_' + i, catId: pick[0], brand: pick[1], fee: fee, royaltyPct: royalty, total: total, territory: rng.pick(PLACES.slice(0, 10)).name });
+    }
+    return offers;
+  }
+  function buyFranchise(state, offerId, name) {
+    var offer = null;
+    franchiseOffers(state).forEach(function (o) { if (o.id === offerId) offer = o; });
+    if (!offer) return { ok: false, error: 'That franchise offer expired. New offers weekly.' };
+    var cat = CAT_MAP[offer.catId];
+    if (num(state.human.cash) < offer.total) return { ok: false, error: 'You need ' + fmtMoney(offer.total, 0) + ' cash for the ' + offer.brand + ' franchise.' };
+    var clean = String(name || '').trim().replace(/\s+/g, ' ');
+    if (clean.length < 2) clean = offer.brand + ' (' + offer.territory + ')';
+    if (clean.length > 40) clean = clean.slice(0, 40);
+    state.human.cash = r2(state.human.cash - offer.total);
+    var co = {
+      id: 'co' + (nextCompanySeq++) + '_' + state.day + '_' + Math.floor(Math.random() * 1e6),
+      catId: offer.catId, name: clean, foundedDay: state.day,
+      tiers: [1, 0, 0, 0, 0, 0, 0],
+      treasury: Math.round(cat.entry * 0.15), debt: 0,
+      managers: { supervisor: 0, manager: 0, executive: 0 },
+      profitHist: [], revHist: [], valHist: [], events: [],
+      totalInvested: offer.total, totalDrawn: 0, peakValuation: 0, negDays: 0,
+      bankrupt: false, listed: false, ticker: null, sharesOut: 0, ipoDay: 0,
+      divPayoutPct: 25, lastEarningsDay: 0, qProfitAccum: 0, qDays: 0,
+      control: true, priceHist: [], lastDividendDay: 0,
+      entity: 'llc', entitySince: state.day
+    };
+    ensureMgmt(co, state);
+    co.staff.workers.standard = demandEmployees(co);
+    co.brand = 45; co.sat = 76; co.quality = 2; co.compliance = 2;
+    co.franchiseOf = { brand: offer.brand, royaltyPct: offer.royaltyPct, fee: offer.fee, sinceDay: state.day };
+    ensureCompanies(state).push(co);
+    achFlag(state, 'founder');
+    pushEvent(state, co, '🍔 You bought a ' + offer.brand + ' franchise (' + cat.name + ') for ' + fmtCompact(offer.total) + '. Royalty ' + offer.royaltyPct + '% of revenue to the franchisor; their brand brings customers from day one.', true, true);
+    logHuman(state, '🍔 Bought ' + offer.brand + ' franchise for ' + fmtMoney(offer.total, 0) + '.');
+    return { ok: true, company: co, offer: offer };
+  }
+
+  /* ---------- holding company / conglomerate ---------- */
+  function holdcoSubs(state) {
+    var h = holdcoOf(state);
+    if (!h) return [];
+    return ensureCompanies(state).filter(function (co) { return h.subIds.indexOf(co.id) >= 0 && !co.bankrupt; });
+  }
+  function conglomerateFactor(state) {
+    var subs = holdcoSubs(state);
+    if (!subs.length) return 1;
+    var cats = {};
+    subs.forEach(function (co) { cats[co.catId] = 1; });
+    var pairs = 0;
+    SYNERGIES.forEach(function (s) { if (cats[s[0]] && cats[s[1]]) pairs++; });
+    return clamp(0.92 + Object.keys(cats).length * 0.02 + pairs * 0.01, 0.92, 1.05);
+  }
+  function holdcoValuation(state) {
+    var h = holdcoOf(state);
+    if (!h) return 0;
+    var parts = 0;
+    holdcoSubs(state).forEach(function (co) {
+      if (co.listed) {
+        var st = findStock(state, co.ticker);
+        parts += st ? Math.max(0, playerShares(state, co)) * st.price : 0;
+      } else parts += valuation(state, co);
+    });
+    return Math.max(0, r2(parts * conglomerateFactor(state) + h.treasury - h.debt));
+  }
+  function holdcoCreditScore(state) {
+    var subs = holdcoSubs(state);
+    if (!subs.length) return 650;
+    var w = 0, s = 0;
+    subs.forEach(function (co) { var v = Math.max(1, valuation(state, co)); w += v; s += co.creditScore * v; });
+    return Math.round(clamp(s / w + Math.min(30, subs.length * 6), 300, 850));
+  }
+  function formHoldco(state, name, subIds) {
+    if (holdcoOf(state)) return { ok: false, error: 'You already have a holding company.' };
+    var clean = String(name || '').trim().replace(/\s+/g, ' ');
+    if (clean.length < 2) return { ok: false, error: 'Name your holding company (at least 2 characters).' };
+    if (clean.length > 40) clean = clean.slice(0, 40);
+    var subs = (subIds || []).map(function (id) { return findCompany(state, id); }).filter(function (co) { return co && !co.bankrupt; });
+    if (subs.length < 2) return { ok: false, error: 'A holding company needs at least 2 companies under it.' };
+    var cost = 25000 + subs.length * 5000;
+    if (num(state.human.cash) < cost) return { ok: false, error: 'Forming a holding company costs ' + fmtMoney(cost, 0) + ' in legal/setup.' };
+    state.human.cash = r2(state.human.cash - cost);
+    var h = {
+      id: 'holdco_' + state.day, name: clean, foundedDay: state.day,
+      subIds: subs.map(function (co) { return co.id; }),
+      treasury: 0, debt: 0, listed: false, ticker: null, sharesOut: 0,
+      divPayoutPct: 25, lastEarningsDay: state.day, qProfitAccum: 0,
+      priceHist: [], events: []
+    };
+    state.holdco = h;
+    subs.forEach(function (co) { ensureCorpFin(co, state); co.holdcoId = h.id; });
+    logHuman(state, '🏛️ Formed holding company ' + clean + ' over ' + subs.length + ' companies (-' + fmtMoney(cost, 0) + ').');
+    return { ok: true, holdco: h, cost: cost };
+  }
+  function addToHoldco(state, co) {
+    var h = holdcoOf(state);
+    if (!h) return { ok: false, error: 'No holding company yet.' };
+    ensureCorpFin(co, state);
+    if (co.bankrupt) return { ok: false, error: 'Bankrupt companies cannot join.' };
+    if (h.subIds.indexOf(co.id) >= 0) return { ok: false, error: co.name + ' is already a subsidiary.' };
+    h.subIds.push(co.id);
+    co.holdcoId = h.id;
+    pushEvent(state, co, '🏛️ ' + co.name + ' joined ' + h.name + ' as a subsidiary. Shared services -20%, tax consolidation on.', true, true);
+    return { ok: true };
+  }
+  function spinOff(state, co) {
+    var h = holdcoOf(state);
+    if (!h || h.subIds.indexOf(co.id) < 0) return { ok: false, error: co.name + ' is not a subsidiary.' };
+    var cost = Math.round(5000 * sizeScale(co));
+    if (co.treasury < cost) return { ok: false, error: 'Spin-off legal costs ' + fmtMoney(cost, 0) + ' from its treasury.' };
+    co.treasury = r2(co.treasury - cost);
+    co._extraToday = (co._extraToday || 0) + cost;
+    h.subIds = h.subIds.filter(function (id) { return id !== co.id; });
+    co.holdcoId = null;
+    pushEvent(state, co, '🏛️ ' + co.name + ' was spun off from ' + h.name + ' — independent again (sell it, IPO it, or run it standalone).', true, true);
+    logHuman(state, '🏛️ Spun off ' + co.name + ' from ' + h.name + '.');
+    return { ok: true, cost: cost };
+  }
+  function transferCash(state, fromId, toId, amount, asLoan) {
+    var h = holdcoOf(state);
+    if (!h) return { ok: false, error: 'No holding company.' };
+    amount = Math.floor(num(amount));
+    if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    function party(id) {
+      if (id === 'holdco') return { obj: h, name: h.name, isHoldco: true };
+      var co = findCompany(state, id);
+      return co && h.subIds.indexOf(co.id) >= 0 ? { obj: co, name: co.name, co: co } : null;
+    }
+    var from = party(fromId), to = party(toId);
+    if (!from || !to || fromId === toId) return { ok: false, error: 'Pick two different group members.' };
+    if (from.obj.treasury < amount) return { ok: false, error: from.name + ' treasury only has ' + fmtMoney(from.obj.treasury, 0) + '.' };
+    from.obj.treasury = r2(from.obj.treasury - amount);
+    to.obj.treasury = r2(to.obj.treasury + amount);
+    if (from.co) { from.co.lastTransferOutDay = state.day; from.co.lastTransferOutAmt = amount; }
+    if (asLoan && to.co) to.co.intercoDebt = r2((to.co.intercoDebt || 0) + amount);
+    if (to.co && to.co.treasury - (to.co.taxDebt || 0) >= 0) to.co.negDays = 0;
+    logHuman(state, '🏛️ Group transfer: ' + fmtMoney(amount, 0) + ' ' + from.name + ' → ' + to.name + (asLoan ? ' (intercompany loan)' : '') + '.');
+    return { ok: true, amount: amount };
+  }
+  function repayInterco(state, co, amount) {
+    var h = holdcoOf(state);
+    if (!h || !co.intercoDebt) return { ok: false, error: 'No intercompany loan to repay.' };
+    amount = r2(Math.min(num(amount), co.intercoDebt, Math.max(0, co.treasury)));
+    if (amount <= 0) return { ok: false, error: 'Nothing repayable from treasury.' };
+    co.treasury = r2(co.treasury - amount);
+    co.intercoDebt = r2(co.intercoDebt - amount);
+    h.treasury = r2(h.treasury + amount);
+    return { ok: true, amount: amount };
+  }
+  function holdcoBorrowLimit(state) {
+    var creditFactor = clamp(0.7 + (holdcoCreditScore(state) - 500) / 500, 0.6, 1.35);
+    return Math.max(0, Math.round(holdcoValuation(state) * 0.5 * creditFactor));
+  }
+  function holdcoApr(state) {
+    var fed = num(state && state.macro && state.macro.fedRate, 4.5);
+    return clamp(fed + 2 + clamp((650 - holdcoCreditScore(state)) / 100 * 0.8, -2.5, 3.5), 4, 18);
+  }
+  function borrowHoldco(state, amount) {
+    var h = holdcoOf(state);
+    if (!h) return { ok: false, error: 'No holding company.' };
+    amount = Math.floor(num(amount));
+    if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    var limit = holdcoBorrowLimit(state);
+    if (h.debt + amount > limit) return { ok: false, error: 'Group borrowing limit is ' + fmtMoney(limit, 0) + ' (debt ' + fmtMoney(h.debt, 0) + ') at ' + holdcoApr(state).toFixed(1) + '% APR.' };
+    h.debt = r2(h.debt + amount);
+    h.treasury = r2(h.treasury + amount);
+    logHuman(state, '🏛️ ' + h.name + ' borrowed ' + fmtMoney(amount, 0) + ' against the empire at ' + holdcoApr(state).toFixed(1) + '% APR.');
+    return { ok: true };
+  }
+  function repayHoldco(state, amount) {
+    var h = holdcoOf(state);
+    if (!h) return { ok: false, error: 'No holding company.' };
+    amount = r2(Math.min(num(amount), h.debt, Math.max(0, h.treasury)));
+    if (amount <= 0) return { ok: false, error: 'Nothing to repay from group treasury.' };
+    h.debt = r2(h.debt - amount);
+    h.treasury = r2(h.treasury - amount);
+    return { ok: true, amount: amount };
+  }
+  function consolidatedPnl(state, days) {
+    var s = { days: days, rev: 0, cogs: 0, payroll: 0, opex: 0, marketing: 0, quality: 0, insurance: 0, legal: 0, tax: 0, interest: 0, events: 0, net: 0 };
+    holdcoSubs(state).forEach(function (co) {
+      var p = pnlSummary(co, days);
+      Object.keys(s).forEach(function (k) { if (k !== 'days') s[k] += p[k]; });
+    });
+    Object.keys(s).forEach(function (k) { if (k !== 'days') s[k] = r2(s[k]); });
+    return s;
+  }
+  function buildHoldcoStock(state, price) {
+    var h = holdcoOf(state);
+    var subs = holdcoSubs(state);
+    var employees = subs.reduce(function (a, co) { return a + employeeCount(co); }, 0);
+    return {
+      id: 910000, country: 'US', countryName: 'United States', countryFlag: '🇺🇸', exchange: 'NASDAQ',
+      ticker: h.ticker, name: h.name, tier: 'SMALL', sector: 'Conglomerate', subIndustry: 'Holding Company',
+      hqCity: 'Your City', ceoName: 'You (Chairman)', employees: employees,
+      foundedYear: 2026, yearsInBusiness: Math.max(0, Math.floor((state.day - h.foundedDay) / 365)),
+      yearlyHistory: [], price: r2(price), prevClose: r2(price), changePct: 0,
+      high52: r2(price), low52: r2(price), shares: h.sharesOut, mktCap: price * h.sharesOut,
+      pe: 0, pb: 2.5, eps: 0, bookValPerShare: r2(price / 2.5),
+      annualDivPerShare: 0, divYield: 0, payoutRatio: 0, divGrowthYears: 0,
+      isDividendTrap: false, quarterlyReports: [], revGrowth: 12, grossMargin: 0.4, netMargin: 0.12,
+      roe: 14, debtToEquity: 0.5, beta: 1, annualVol: 0.3, shortInterest: 3, rsi: 55,
+      buyPct: 62, rating: 'Buy', targetPrice: r2(price * 1.08), intrinsicValue: r2(price),
+      sentimentBias: 0, sentimentBiasDays: 0, earningsDays: 90, isRecentIpo: true, ipoDay: state.day,
+      history: (h.priceHist && h.priceHist.length ? h.priceHist.slice() : [{ day: state.day, open: r2(price), high: r2(price), low: r2(price), close: r2(price), vol: Math.round(h.sharesOut * 0.01) }]),
+      isPlayerCompany: true, companyId: h.id, isHoldco: true
+    };
+  }
+  function holdcoIpoReadiness(state) {
+    var h = holdcoOf(state);
+    if (!h) return { ready: false, valuation: 0, checks: [] };
+    var val = holdcoValuation(state);
+    var age = state.day - h.foundedDay;
+    var q = consolidatedPnl(state, 90);
+    var checks = [
+      { label: 'Consolidated valuation at least $2,000,000', ok: val >= 2000000, now: fmtCompact(val) },
+      { label: 'Holding company at least 90 days old', ok: age >= 90, now: age + ' days' },
+      { label: 'Group profitable over the last 90 days', ok: q.net > 0, now: fmtCompact(q.net) },
+      { label: 'At least 2 subsidiaries', ok: holdcoSubs(state).length >= 2, now: holdcoSubs(state).length + '' }
+    ];
+    return { checks: checks, valuation: val, ready: checks.every(function (c) { return c.ok; }) && !h.listed };
+  }
+  function doHoldcoIpo(state, opts) {
+    opts = opts || {};
+    var h = holdcoOf(state);
+    if (!h) return { ok: false, error: 'No holding company.' };
+    if (h.listed) return { ok: false, error: 'Already public.' };
+    var ready = holdcoIpoReadiness(state);
+    if (!ready.ready) {
+      var unmet = ready.checks.filter(function (c) { return !c.ok; }).map(function (c) { return c.label; }).join('; ');
+      return { ok: false, error: 'Not IPO-ready: ' + unmet + '.' };
+    }
+    var ticker = String(opts.ticker || '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (ticker.length < 1 || ticker.length > 5) return { ok: false, error: 'Ticker must be 1–5 letters.' };
+    if (tickerTaken(state, ticker, null)) return { ok: false, error: 'Ticker ' + ticker + ' is already taken.' };
+    var floatPct = clamp(num(opts.floatPct, 30), 10, 60);
+    var val = ready.valuation;
+    var s0 = Math.max(10000, Math.round(val / 25));
+    var price = r2(val / s0);
+    var floatShares = Math.round(s0 * floatPct / 100);
+    var proceeds = floatShares * price * 0.95;
+    h.ticker = ticker; h.listed = true; h.sharesOut = s0; h.lastEarningsDay = state.day; h.qProfitAccum = 0;
+    h.treasury = r2(h.treasury + proceeds);
+    if (!state.human.stocks) state.human.stocks = {};
+    state.human.stocks[ticker] = { shares: s0 - floatShares, avgPrice: price };
+    h.priceHist = [{ day: state.day, open: price, high: price, low: price, close: price, vol: Math.round(floatShares * 0.4) }];
+    state.stocks.push(buildHoldcoStock(state, price));
+    achFlag(state, 'ipoDay');
+    logHuman(state, '🔔 Conglomerate IPO: ' + h.name + ' listed as ' + ticker + ' at ' + fmtMoney(price) + '. Group treasury +' + fmtCompact(proceeds) + '.');
+    return { ok: true, ticker: ticker, price: price, proceeds: proceeds };
+  }
+  function holdcoTick(state, rng) {
+    var h = holdcoOf(state);
+    if (!h) return;
+    /* intercompany loan interest: subs pay the parent fed+1% */
+    var fed = num(state.macro && state.macro.fedRate, 4.5);
+    holdcoSubs(state).forEach(function (co) {
+      if (co.intercoDebt > 0) {
+        var interest = co.intercoDebt * (fed + 1) / 100 / 365;
+        co.treasury = r2(co.treasury - interest);
+        h.treasury = r2(h.treasury + interest);
+      }
+      var rows = co.books || [];
+      if (rows.length && rows[rows.length - 1][0] === state.day) h.qProfitAccum = (h.qProfitAccum || 0) + rows[rows.length - 1][12];
+    });
+    if (h.debt > 0) {
+      var hint = h.debt * holdcoApr(state) / 100 / 365;
+      if (h.treasury >= hint) h.treasury = r2(h.treasury - hint);
+      else { h.debt = r2(h.debt + (hint - Math.max(0, h.treasury))); h.treasury = 0; }
+    }
+    if (!h.listed) return;
+    var st = findStock(state, h.ticker);
+    if (!st) { state.stocks.push(buildHoldcoStock(state, h.priceHist.length ? h.priceHist[h.priceHist.length - 1].close : 25)); return; }
+    if (state.day - h.lastEarningsDay >= 90) {
+      var qProfit = h.qProfitAccum || 0;
+      st.eps = Number((h.sharesOut ? qProfit * 4 / h.sharesOut : 0).toFixed(2));
+      if (qProfit > 0 && h.divPayoutPct > 0) {
+        var totalDiv = Math.min(Math.max(0, h.treasury) * 0.9, qProfit * h.divPayoutPct / 100);
+        if (totalDiv > 0) {
+          var perShare = totalDiv / h.sharesOut;
+          h.treasury = r2(h.treasury - totalDiv);
+          var pos = state.human.stocks && state.human.stocks[h.ticker];
+          var humanDiv = perShare * Math.max(0, pos ? num(pos.shares) : 0);
+          if (humanDiv > 0) {
+            state.human.cash = r2(state.human.cash + humanDiv);
+            if (state.human.taxLedger) state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + humanDiv;
+            logHuman(state, '💵 ' + h.name + ' dividend: +' + fmtMoney(humanDiv) + '.');
+          }
+          st.annualDivPerShare = Number((perShare * 4).toFixed(3));
+        }
+      }
+      h.lastEarningsDay = state.day;
+      h.qProfitAccum = 0;
+    }
+    var fundamental = Math.max(0.10, holdcoValuation(state) / Math.max(1, h.sharesOut));
+    var reversion = clamp((fundamental / st.price - 1) * 0.035, -0.06, 0.06);
+    var move = clamp(reversion + rng.normal(0, 0.012), -0.15, 0.18);
+    st.prevClose = st.price;
+    st.price = Math.max(0.10, r2(st.price * (1 + move)));
+    st.changePct = Number((((st.price - st.prevClose) / Math.max(0.01, st.prevClose)) * 100).toFixed(2));
+    st.shares = h.sharesOut;
+    st.mktCap = st.price * h.sharesOut;
+    st.intrinsicValue = r2(fundamental);
+    st.targetPrice = r2(fundamental * 1.08);
+    var bar = { day: state.day, open: st.prevClose, high: r2(Math.max(st.prevClose, st.price) * 1.004), low: r2(Math.min(st.prevClose, st.price) * 0.996), close: st.price, vol: Math.round(h.sharesOut * (0.004 + Math.abs(move) * 0.12)) };
+    st.history.push(bar);
+    if (st.history.length > 300) st.history.shift();
+    h.priceHist.push(bar);
+    if (h.priceHist.length > 180) h.priceHist.shift();
+  }
+
+  /* ---------- go private (LBO) + PE bids + restructuring ---------- */
+  function goPrivate(state, co, premiumPct, debtFrac, rng) {
+    ensureCorpFin(co, state);
+    rng = rng || browserRng;
+    if (!co.listed) return { ok: false, error: 'Only public companies can go private.' };
+    if (!co.control) return { ok: false, error: 'You need control (over 50%) to take it private.' };
+    if (state.day < co.lboCooldownDay) return { ok: false, error: 'Shareholders will not entertain another buyout until Day ' + co.lboCooldownDay + '.' };
+    var st = findStock(state, co.ticker);
+    if (!st) return { ok: false, error: 'Listing not found.' };
+    var premium = clamp(num(premiumPct, 30), 0, 100);
+    var offerPrice = r2(st.price * (1 + premium / 100));
+    var publicShares = Math.max(0, co.sharesOut - playerShares(state, co));
+    var cost = Math.round(publicShares * offerPrice);
+    var fees = Math.round(cost * 0.02);
+    var total = cost + fees;
+    var annProfit = Math.max(0, trailingAvgDailyProfit(co, 30)) * 365;
+    var maxNewDebt = Math.max(0, Math.min(assetValue(co) * 1.5, annProfit * 6) - co.debt);
+    var debtAmt = Math.round(Math.min(total * clamp(num(debtFrac, 60), 0, 90) / 100, maxNewDebt));
+    var cashAmt = total - debtAmt;
+    if (num(state.human.cash) < cashAmt) {
+      return { ok: false, error: 'Buyout needs ' + fmtMoney(total, 0) + ' total; lenders cover ' + fmtMoney(debtAmt, 0) + ', so you need ' + fmtMoney(cashAmt, 0) + ' cash (you have ' + fmtMoney(state.human.cash, 0) + '). Raise the premium is not the answer — raise cash or wait for profits to support more debt.' };
+    }
+    var acceptProb = clamp(0.3 + premium / 100 * 0.9, 0.3, 0.97);
+    if (rng.next() >= acceptProb) {
+      co.lboCooldownDay = state.day + 60;
+      st.price = r2(st.price * 1.06);
+      pushEvent(state, co, '🏦 Shareholders REJECTED your ' + premium + '%-premium go-private offer for ' + co.name + '. The stock popped on the news.', false, true);
+      return { ok: true, accepted: false, cost: total, acceptProb: acceptProb };
+    }
+    state.human.cash = r2(state.human.cash - cashAmt);
+    co.debt = r2(co.debt + debtAmt);
+    co.lboInfo = { day: state.day, premiumPct: premium, buyoutCost: total, lboDebt: debtAmt, cashIn: cashAmt, breaches: 0, lastCovenantDay: state.day, formerTicker: co.ticker };
+    var ticker = co.ticker;
+    delistCompany(state, co, 'taken private in a leveraged buyout at a ' + premium + '% premium.');
+    co.listed = false;
+    co.ticker = null;
+    co.control = true;
+    co.peBid = null;
+    /* options survive as phantom equity against private valuation */
+    pushEvent(state, co, '🏦 ' + co.name + ' is PRIVATE again! Bought out public shareholders for ' + fmtCompact(total) + ' (' + fmtCompact(debtAmt) + ' LBO debt on the company, ' + fmtCompact(cashAmt) + ' your cash). Service the debt, cut costs, re-IPO when it is worth more.', true, true);
+    logHuman(state, '🏦 LBO: took ' + co.name + ' (' + ticker + ') private for ' + fmtMoney(total, 0) + '.');
+    return { ok: true, accepted: true, cost: total, debtAmt: debtAmt, cashAmt: cashAmt };
+  }
+  function covenantCheck(state, co, rng) {
+    if (!co.lboInfo || co.debt <= 0) return 0;
+    if (state.day - co.lboInfo.lastCovenantDay < 90) return 0;
+    co.lboInfo.lastCovenantDay = state.day;
+    var eco = dailyEconomics(state, co);
+    var leverage = co.debt / Math.max(1, assetValue(co));
+    var coverage = eco.interest > 0.01 ? (trailingAvgDailyProfit(co, 30) + eco.interest) / eco.interest : 99;
+    if (leverage <= 2.2 && coverage >= 1.1) {
+      if (co.lboInfo.breaches > 0) pushEvent(state, co, '🏦 LBO covenants back in compliance (leverage ' + leverage.toFixed(1) + '×, coverage ' + coverage.toFixed(1) + '×).', true, false);
+      co.lboInfo.breaches = 0;
+      return 0;
+    }
+    co.lboInfo.breaches += 1;
+    co.creditScore = clamp(co.creditScore - 50, 300, 850);
+    /* forced asset sale: highest tier unit at 60% of cost, proceeds repay debt */
+    var cat = CAT_MAP[co.catId];
+    var sold = null;
+    for (var k = 6; k >= 0; k--) {
+      if ((co.tiers[k] || 0) > 1 || ((co.tiers[k] || 0) === 1 && k > 0)) {
+        co.tiers[k] -= 1;
+        sold = { tier: cat.tiers[k], proceeds: Math.round(tierCost(cat, k) * 0.6) };
+        break;
+      }
+    }
+    var fee = Math.round(co.debt * 0.02);
+    if (sold) {
+      var repay = Math.min(co.debt, sold.proceeds);
+      co.debt = r2(co.debt - repay);
+      co.treasury = r2(co.treasury + (sold.proceeds - repay) - fee);
+      pushEvent(state, co, '🏦 COVENANT BREACH #' + co.lboInfo.breaches + ' at ' + co.name + ' (leverage ' + leverage.toFixed(1) + '×, coverage ' + coverage.toFixed(1) + '×)! Lenders forced the sale of a ' + sold.tier + ' for ' + fmtCompact(sold.proceeds) + ' to pay down debt, plus a ' + fmtCompact(fee) + ' waiver fee.', false, true);
+    } else {
+      co.treasury = r2(co.treasury - fee);
+      pushEvent(state, co, '🏦 COVENANT BREACH #' + co.lboInfo.breaches + ' at ' + co.name + '! Waiver fee ' + fmtCompact(fee) + '. Cut costs or inject cash before lenders take the company.', false, true);
+    }
+    logHuman(state, '🏦 Covenant breach at ' + co.name + ' (leverage ' + leverage.toFixed(1) + '×).');
+    return -fee;
+  }
+  function restructureCompany(state, co, rng) {
+    ensureCorpFin(co, state);
+    rng = rng || browserRng;
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (state.day - co.restructureDay < 180) return { ok: false, error: 'Already restructured recently. Next window Day ' + (co.restructureDay + 180) + '.' };
+    var total = staffCount(co);
+    var cut = Math.max(1, Math.round(total * 0.1));
+    var eco = dailyEconomics(state, co);
+    var severance = Math.round(eco.payroll * 7 * 0.1);
+    if (co.treasury < severance) return { ok: false, error: 'Restructuring severance needs ' + fmtMoney(severance, 0) + ' treasury.' };
+    var remaining = cut;
+    ['support', 'sales', 'workers'].forEach(function (role) {
+      SKILL_IDS.forEach(function (sk) {
+        if (remaining <= 0) return;
+        var n = Math.min(remaining, co.staff[role][sk] || 0);
+        co.staff[role][sk] -= n;
+        remaining -= n;
+      });
+    });
+    co.treasury = r2(co.treasury - severance);
+    co._extraToday = (co._extraToday || 0) + severance;
+    co.wageAdj = clamp(Number((co.wageAdj - 0.05).toFixed(2)), 0.7, 1.5);
+    if (co.quality > 0) co.quality -= 1;
+    co.morale = clamp(co.morale - 12, 0, 100);
+    co.sat = clamp((co.sat || 70) - 4, 0, 100);
+    co.lastLayoffDay = state.day;
+    co.restructureDay = state.day;
+    pushEvent(state, co, '✂️ Restructuring at ' + co.name + ': ' + cut + ' jobs cut, wages trimmed, quality downgraded. Costs fall; morale and satisfaction pay for it.', false, true);
+    if (cut >= 10 && rng.next() < 0.3) spawnLawsuit(state, co, 'wrongful', rng);
+    return { ok: true, cut: cut, severance: severance };
+  }
+  function acceptPeBid(state, co) {
+    ensureCorpFin(co, state);
+    if (!co.peBid) return { ok: false, error: 'No PE offer on the table.' };
+    var amount = Math.round(playerShares(state, co) * co.peBid.offerPrice);
+    var buyer = co.peBid.buyer;
+    var ticker = co.ticker;
+    state.human.cash = r2(state.human.cash + amount);
+    if (state.human.taxLedger) {
+      var gain = amount - (co.totalInvested || 0);
+      if (state.day - co.foundedDay >= 365) state.human.taxLedger.longTermGains = num(state.human.taxLedger.longTermGains) + gain;
+      else state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + gain;
+    }
+    delistCompany(state, co, 'acquired by ' + buyer + ' in a take-private deal.');
+    var idx = state.companies.indexOf(co);
+    if (idx >= 0) state.companies.splice(idx, 1);
+    var h = holdcoOf(state);
+    if (h) h.subIds = h.subIds.filter(function (id) { return id !== co.id; });
+    if (state.newsFeed) {
+      state.newsFeed.unshift({ day: state.day, cat: 'COMPANY', tag: '🏦 ' + co.name.toUpperCase() + ' TAKEN PRIVATE', text: buyer + ' acquired ' + co.name + ' (' + ticker + '). You cashed out ' + fmtCompact(amount) + '.' });
+      if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+    }
+    logHuman(state, '🏦 Sold ' + co.name + ' to ' + buyer + ' for ' + fmtMoney(amount, 0) + '.');
+    return { ok: true, amount: amount, buyer: buyer };
+  }
+  function rejectPeBid(state, co) {
+    ensureCorpFin(co, state);
+    if (!co.peBid) return { ok: false, error: 'No PE offer on the table.' };
+    pushEvent(state, co, '🏦 You rejected ' + co.peBid.buyer + "'s take-private offer for " + co.name + '.', true, false);
+    co.peBid = null;
+    return { ok: true };
+  }
+
+  /* ---------- employee stock options ---------- */
+  function estShares(state, co) {
+    if (co.listed && co.sharesOut) return co.sharesOut;
+    ensureCorpFin(co, state);
+    if (co.options.refShares) return co.options.refShares;
+    return Math.max(10000, Math.round(valuation(state, co) / 25));
+  }
+  function sharePriceNow(state, co) {
+    if (co.listed) { var st = findStock(state, co.ticker); if (st) return st.price; }
+    return Math.max(0.1, valuation(state, co) / estShares(state, co));
+  }
+  function grantVestedFrac(state, g) {
+    var age = state.day - g.grantDay;
+    if (age < g.cliffDays) return 0;
+    return clamp(age / g.vestDays, 0, 1);
+  }
+  function optionsSummary(state, co) {
+    ensureCorpFin(co, state);
+    var price = sharePriceNow(state, co);
+    var granted = 0, vested = 0, exercised = 0, underwater = 0, unvestedValue = 0;
+    co.options.grants.forEach(function (g) {
+      granted += g.shares;
+      exercised += g.exercised;
+      var v = Math.floor(g.shares * grantVestedFrac(state, g)) - g.exercised;
+      vested += Math.max(0, v);
+      if (g.strike > price) underwater += g.shares - g.exercised;
+      var unvested = g.shares * (1 - grantVestedFrac(state, g));
+      unvestedValue += unvested * Math.max(0, price - g.strike);
+    });
+    var shares = estShares(state, co);
+    return {
+      poolPct: co.options.poolPct, granted: granted, vested: vested, exercised: exercised,
+      underwater: underwater, price: price,
+      dilutionPct: shares ? (granted - exercised) / shares * 100 : 0,
+      retention: clamp(unvestedValue / Math.max(1, dailyEconomics(state, co).payroll * 180), 0, 0.5)
+    };
+  }
+  function optionsExpenseDaily(state, co) {
+    ensureCorpFin(co, state);
+    var price = sharePriceNow(state, co);
+    var s = 0;
+    co.options.grants.forEach(function (g) {
+      if (grantVestedFrac(state, g) >= 1) return;
+      s += (g.shares - g.exercised) * price * 0.3 / g.vestDays;
+    });
+    return s;
+  }
+  function setOptionsPool(state, co, pct) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    co.options.poolPct = clamp(num(pct), 0, 20);
+    return { ok: true, poolPct: co.options.poolPct };
+  }
+  function grantOptions(state, co, group) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (['executives', 'managers', 'all'].indexOf(group) < 0) return { ok: false, error: 'Pick a grant group.' };
+    if (co.options.poolPct <= 0) return { ok: false, error: 'Set an options pool first (Staff tab).' };
+    if (!co.options.refShares) co.options.refShares = Math.max(10000, Math.round(valuation(state, co) / 25));
+    var shares = estShares(state, co);
+    var already = co.options.grants.reduce(function (a, g) { return a + g.shares; }, 0);
+    var poolShares = Math.round(shares * co.options.poolPct / 100);
+    var grantShares = Math.round(poolShares * (group === 'executives' ? 0.4 : group === 'managers' ? 0.35 : 0.25));
+    if (already + grantShares > poolShares * 1.5) return { ok: false, error: 'Pool exhausted — raise the pool % or wait for exercises.' };
+    if (grantShares < 10) return { ok: false, error: 'Grant too small. Raise the pool %.' };
+    var g = {
+      id: 'opt' + (co.options.grantSeq++), group: group, shares: grantShares,
+      strike: r2(sharePriceNow(state, co)), grantDay: state.day,
+      cliffDays: 90, vestDays: 720, exercised: 0, phantom: !co.listed
+    };
+    co.options.grants.push(g);
+    co.morale = clamp(co.morale + 4, 0, 100);
+    pushEvent(state, co, '📜 Granted ' + grantShares.toLocaleString() + ' ' + (g.phantom ? 'phantom equity units' : 'stock options') + ' to ' + group + ' (strike ' + fmtMoney(g.strike) + ', 90-day cliff, 2-year vesting). Golden handcuffs on.', true, false);
+    return { ok: true, grant: g };
+  }
+  function repriceOptions(state, co) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var price = sharePriceNow(state, co);
+    var n = 0;
+    co.options.grants.forEach(function (g) {
+      if (g.strike > price && g.exercised < g.shares) { g.strike = r2(price); n++; }
+    });
+    if (!n) return { ok: false, error: 'No underwater grants to reprice.' };
+    co.rep = clamp(co.rep - 5, 0, 100);
+    co.morale = clamp(co.morale + 5, 0, 100);
+    if (co.listed) { var st = findStock(state, co.ticker); if (st) st.price = r2(st.price * 0.97); }
+    pushEvent(state, co, '📜 Repriced ' + n + ' underwater option grant(s) to ' + fmtMoney(price) + '. Staff are relieved; shareholders grumble (-3% stock).', false, true);
+    return { ok: true, repriced: n };
+  }
+  function optionsTick(state, co, rng) {
+    ensureCorpFin(co, state);
+    if (!co.listed || !co.options.grants.length) return 0;
+    var st = findStock(state, co.ticker);
+    if (!st) return 0;
+    var extra = 0;
+    co.options.grants.forEach(function (g) {
+      if (g.phantom) { g.phantom = false; g.strike = r2(Math.min(g.strike, st.price)); }
+      var vestedAvail = Math.floor(g.shares * grantVestedFrac(state, g)) - g.exercised;
+      if (vestedAvail > 0 && st.price > g.strike * 1.15 && rng.next() < 0.02) {
+        var ex = Math.max(1, Math.round(vestedAvail * 0.25));
+        g.exercised += ex;
+        co.sharesOut += ex;
+        var proceeds = r2(ex * g.strike);
+        co.treasury = r2(co.treasury + proceeds);
+        extra += 0; /* strike cash lands in treasury directly, not P&L */
+        st.shares = co.sharesOut;
+        st.mktCap = st.price * co.sharesOut;
+        if (ex * st.price > 50000) pushEvent(state, co, '📜 Employees exercised ' + ex.toLocaleString() + ' options (strike ' + fmtMoney(g.strike) + '). Treasury +' + fmtCompact(proceeds) + ', shares diluted to ' + co.sharesOut.toLocaleString() + '.', true, false);
+      }
+    });
+    return extra;
+  }
+
+  /* ---------- hire a CEO (passive mode) ---------- */
+  function ceoSalaryBase(state, co) {
+    /* salary scales with what the company can actually pay: a CEO for a
+       tiny salon is a drag, a great CEO for an empire costs real money */
+    var dailyProfit = Math.max(0, trailingAvgDailyProfit(co, 30));
+    return clamp(dailyProfit * 0.5 + assetValue(co) * 0.00004, 15, 5000);
+  }
+  function refreshCeoCandidates(state, co, rng) {
+    ensureCorpFin(co, state);
+    rng = rng || browserRng;
+    if (co.ceoCandidates.length && state.day - co.ceoCandDay < 14) return co.ceoCandidates;
+    var personalities = Object.keys(CEO_PERSONALITIES);
+    var list = [];
+    for (var i = 0; i < 4; i++) {
+      var skill = Math.round(clamp(rng.normal(62, 16), 30, 98));
+      var pers = personalities[Math.floor(rng.next() * personalities.length)];
+      var salary = Math.round(ceoSalaryBase(state, co) * (0.5 + skill / 70) * rng.range(0.85, 1.2));
+      list.push({
+        id: 'ceo' + state.day + '_' + i + '_' + Math.floor(rng.next() * 1e6),
+        name: rng.pick(FIRST_NAMES) + ' ' + rng.pick(LAST_NAMES),
+        skill: skill, personality: pers, salaryDay: Math.max(15, salary)
+      });
+    }
+    list.sort(function (a, b) { return b.skill - a.skill; });
+    co.ceoCandidates = list;
+    co.ceoCandDay = state.day;
+    return list;
+  }
+  function hireCeo(state, co, candId, mandate) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (co.ceo) return { ok: false, error: co.ceo.name + ' is already CEO. Fire them first.' };
+    var cand = null;
+    co.ceoCandidates.forEach(function (c) { if (c.id === candId) cand = c; });
+    if (!cand) return { ok: false, error: 'That candidate is gone. Refresh the pool.' };
+    var signing = cand.salaryDay * 30;
+    if (co.treasury < signing) return { ok: false, error: 'Signing bonus ' + fmtMoney(signing, 0) + ' exceeds treasury.' };
+    co.treasury = r2(co.treasury - signing);
+    co._extraToday = (co._extraToday || 0) + signing;
+    co.ceo = {
+      name: cand.name, skill: cand.skill, personality: cand.personality,
+      salaryDay: cand.salaryDay, mandate: CEO_MANDATES[mandate] ? mandate : 'balance',
+      hiredDay: state.day, lastReviewDay: state.day, startValuation: valuation(state, co),
+      guardrails: { maxDebtMult: 1.0, minCashDays: 30, noLayoffs: false },
+      reportCards: []
+    };
+    co.ceoCandidates = [];
+    pushEvent(state, co, '👔 ' + cand.name + ' hired as CEO of ' + co.name + ' (' + CEO_PERSONALITIES[cand.personality].name + ', skill ' + cand.skill + ', ' + fmtMoney(cand.salaryDay, 0) + '/day). Mandate: ' + CEO_MANDATES[co.ceo.mandate].name + '. They run operations — you can override or fire anytime.', true, true);
+    logHuman(state, '👔 Hired CEO ' + cand.name + ' for ' + co.name + '.');
+    return { ok: true, ceo: co.ceo };
+  }
+  function fireCeo(state, co) {
+    ensureCorpFin(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (!co.ceo) return { ok: false, error: 'No CEO to fire.' };
+    var severance = co.ceo.salaryDay * 30;
+    co.treasury = r2(co.treasury - severance);
+    co._extraToday = (co._extraToday || 0) + severance;
+    co.morale = clamp(co.morale - 6, 0, 100);
+    pushEvent(state, co, '👔 You fired CEO ' + co.ceo.name + ' (severance ' + fmtCompact(severance) + '). You are running ' + co.name + ' yourself again.', false, true);
+    logHuman(state, '👔 Fired CEO ' + co.ceo.name + ' of ' + co.name + '.');
+    co.ceo = null;
+    co.ceoProposal = null;
+    return { ok: true, severance: severance };
+  }
+  function setCeoMandate(state, co, mandate) {
+    ensureCorpFin(co, state);
+    if (!co.ceo) return { ok: false, error: 'No CEO hired.' };
+    if (!CEO_MANDATES[mandate]) return { ok: false, error: 'Unknown mandate.' };
+    co.ceo.mandate = mandate;
+    co.ceo.startValuation = valuation(state, co);
+    co.ceo.lastReviewDay = state.day;
+    return { ok: true, mandate: mandate };
+  }
+  function setCeoGuardrails(state, co, g) {
+    ensureCorpFin(co, state);
+    if (!co.ceo) return { ok: false, error: 'No CEO hired.' };
+    g = g || {};
+    if (g.maxDebtMult !== undefined) co.ceo.guardrails.maxDebtMult = clamp(num(g.maxDebtMult), 0, 3);
+    if (g.minCashDays !== undefined) co.ceo.guardrails.minCashDays = clamp(Math.round(num(g.minCashDays)), 0, 180);
+    if (g.noLayoffs !== undefined) co.ceo.guardrails.noLayoffs = !!g.noLayoffs;
+    return { ok: true, guardrails: co.ceo.guardrails };
+  }
+  function respondCeoProposal(state, co, approve) {
+    ensureCorpFin(co, state);
+    if (!co.ceoProposal) return { ok: false, error: 'No CEO proposal pending.' };
+    var p = co.ceoProposal;
+    co.ceoProposal = null;
+    if (!approve) {
+      pushEvent(state, co, '👔 You vetoed CEO ' + (co.ceo ? co.ceo.name : '') + "'s " + p.text + ' (' + fmtCompact(p.amount) + ').', false, false);
+      return { ok: true, approved: false };
+    }
+    if (co.treasury < p.amount) return { ok: false, error: 'Treasury cannot cover ' + fmtMoney(p.amount, 0) + '.' };
+    co.treasury = r2(co.treasury - p.amount);
+    co._extraToday = (co._extraToday || 0) + p.amount;
+    co.brand = clamp(co.brand + 6, 0, 100);
+    co.tiers[0] = (co.tiers[0] || 0) + 1;
+    pushEvent(state, co, '👔 Approved: ' + p.text + ' for ' + fmtCompact(p.amount) + '. Brand and footprint grow.', true, true);
+    return { ok: true, approved: true };
+  }
+  function ceoManage(state, co, rng) {
+    var ceo = co.ceo;
+    if (!ceo || co.bankrupt || (co.listed && !co.control)) return 0;
+    var pers = CEO_PERSONALITIES[ceo.personality] || CEO_PERSONALITIES.steady;
+    var s = ceo.skill / 100;
+    var extra = 0;
+    var eco = dailyEconomics(state, co);
+    var reserve = eco.exp * ceo.guardrails.minCashDays;
+    var mandate = ceo.mandate;
+    /* staffing toward demand (skill = precision, low skill over/under-hires) */
+    var demand = demandEmployees(co);
+    var targetWorkers = Math.round(demand * (mandate === 'profit' || mandate === 'sale' ? 0.95 : 1.0) * (0.92 + 0.13 * s));
+    var workers = staffCount(co, 'workers');
+    if (workers < targetWorkers && co.treasury > reserve * 0.5) {
+      hireBulk(state, co, 'workers', s > 0.75 ? 'standard' : 'junior', Math.min(500, targetWorkers - workers));
+    } else if (workers > targetWorkers * 1.18 && !ceo.guardrails.noLayoffs && state.day % 7 === 0) {
+      fireStaff(state, co, 'workers', 'junior', Math.min(workers - targetWorkers, Math.max(1, Math.round(workers * 0.05))), rng);
+      if (staffCount(co, 'workers') > targetWorkers * 1.18) fireStaff(state, co, 'workers', 'standard', Math.max(1, Math.round(workers * 0.03)), rng);
+    }
+    if (demand >= 15) {
+      var salesT = Math.round(demand * 0.1 * (mandate === 'grow' ? 1.4 : 1));
+      var supT = Math.round(demand * 0.1);
+      if (staffCount(co, 'sales') < salesT && co.treasury > reserve) hireBulk(state, co, 'sales', 'standard', salesT - staffCount(co, 'sales'));
+      if (staffCount(co, 'support') < supT && co.treasury > reserve) hireBulk(state, co, 'support', 'standard', supT - staffCount(co, 'support'));
+    }
+    /* manager coverage */
+    var emp = headcount(co), cov = managerCoverage(co);
+    if (cov < emp && emp > 25) {
+      if (emp > 800) co.managers.executive++; else if (emp > 200) co.managers.manager++; else co.managers.supervisor++;
+    }
+    /* pricing / quality / compliance / wages drift to targets */
+    var priceTarget = pers.price;
+    if (mandate === 'grow') priceTarget -= 0.04;
+    if (mandate === 'profit' || mandate === 'sale') priceTarget += 0.04;
+    if (mandate === 'ipo') priceTarget = 1.0;
+    co.pricing = clamp(Number((co.pricing + clamp(priceTarget - co.pricing, -0.01, 0.01)).toFixed(3)), 0.7, 1.4);
+    if (state.day % 7 === 0) {
+      var qTarget = pers.quality;
+      if (mandate === 'ipo') qTarget = 3;
+      if (mandate === 'profit' || mandate === 'sale') qTarget = Math.min(qTarget, 1);
+      if (co.quality !== qTarget && (qTarget < co.quality || co.treasury > reserve)) co.quality = qTarget;
+      var cTarget = mandate === 'ipo' ? 2 : 1;
+      if (co.compliance !== cTarget) co.compliance = cTarget;
+      var wageTarget = clamp(pers.wage + (s - 0.6) * 0.05, 0.85, 1.15);
+      if (co.union && co.union.contract) wageTarget = Math.max(wageTarget, co.union.wageFloor);
+      co.wageAdj = clamp(Number((co.wageAdj + clamp(wageTarget - co.wageAdj, -0.02, 0.02)).toFixed(3)), 0.7, 1.5);
+      if (mandate === 'ipo') {
+        if (co.entity !== 'ccorp' && valuation(state, co) > 500000 && state.day - co.lastConvertDay > 30) convertEntity(state, co, 'ccorp');
+        co.accountant = Math.max(co.accountant, 2);
+        co.legal = Math.max(co.legal, 1);
+      }
+      if (assetValue(co) > 300000) {
+        co.insurance = { liability: Math.max(co.insurance.liability, 1), property: Math.max(co.insurance.property, 1), workers: Math.max(co.insurance.workers, 1), interrupt: co.insurance.interrupt };
+        co.accountant = Math.max(co.accountant, 1);
+      }
+      if (state.day % 180 < 7 && (!co.supplier.discount || state.day > co.supplier.untilDay)) {
+        var supRes = negotiateSupplier(state, co, rng);
+        if (supRes.ok && supRes.offer >= 0.04) acceptSupplier(state, co);
+      }
+    }
+    /* fires: lawsuits, union, protest, strike */
+    co.lawsuits.slice().forEach(function (suit) {
+      if (suit.claim < Math.max(5000, co.treasury * 0.08) || s < 0.55) settleLawsuit(state, co, suit.id);
+    });
+    if (co.union && co.union.demanding) unionRespond(state, co, s > 0.5 ? 'counter' : 'accept', rng);
+    if (co.protest) protestRespond(state, co, 'pr', rng);
+    if (co.strikeDays > 0 && co.treasury > reserve) settleStrike(state, co);
+    /* marketing (never while losing money) */
+    if (state.day % 30 === 0 && trailingAvgDailyProfit(co, 30) > 0 && co.treasury > reserve * 1.4 && co.mktBoost < 0.06) {
+      var spend = Math.min(Math.max(100, eco.rev * 2 * pers.mkt * (mandate === 'grow' ? 1.8 : 1)), Math.max(0, co.treasury - reserve) * 0.2);
+      if (spend >= 100) launchMarketing(state, co, spend);
+    }
+    /* franchising push */
+    if ((ceo.personality === 'empire' || mandate === 'grow') && !co.franchise.enabled &&
+        franchiseEligibility(state, co).ready && co.treasury > reserve * 1.5 && rng.next() < 0.05) {
+      launchFranchising(state, co);
+    }
+    /* expansion (guardrails: reserve + debt cap) */
+    var expandAggro = pers.expand * (mandate === 'grow' ? 1.5 : mandate === 'profit' || mandate === 'sale' ? 0.25 : 1) * (0.5 + s);
+    if (trailingAvgDailyProfit(co, 30) > 0 && rng.next() < expandAggro * 0.06) {
+      var cat = CAT_MAP[co.catId];
+      var top = 0;
+      for (var k = 6; k >= 0; k--) if (co.tiers[k] >= 1) { top = k; break; }
+      var order = [];
+      if (top < 6) order.push(top + 1);
+      order.push(top);
+      for (var oi = 0; oi < order.length; oi++) {
+        var cost = tierCost(cat, order[oi]);
+        if (co.treasury - cost > reserve * 0.6) { expandCompany(state, co, order[oi]); break; }
+        var maxDebt = assetValue(co) * ceo.guardrails.maxDebtMult;
+        if (mandate === 'grow' && co.debt + cost <= maxDebt && co.treasury > reserve * 0.6 && trailingAvgDailyProfit(co, 30) > eco.exp * 0.1 && rng.next() < s) {
+          if (takeLoan(state, co, Math.min(cost, loanLimit(state, co) - co.debt)).ok) { expandCompany(state, co, order[oi]); break; }
+        }
+      }
+      /* new city occasionally */
+      if (rng.next() < 0.25) {
+        var places = PLACES.filter(function (p) { return !co.locations.some(function (l) { return l.id === p.id; }); });
+        if (places.length) {
+          var place = rng.pick(places.slice(0, 10));
+          if (co.treasury - expandCost(state, co, place.id) > reserve * 0.6) expandLocation(state, co, place.id);
+        }
+      }
+    }
+    /* debt discipline */
+    if ((mandate === 'profit' || mandate === 'sale') && co.debt > 0 && co.treasury > reserve * 1.5 && state.day % 30 === 0) {
+      repayLoan(state, co, Math.min(co.debt, (co.treasury - reserve) * 0.5));
+    }
+    /* ego proposal / scandal */
+    if (!co.ceoProposal && ceo.personality === 'empire' && assetValue(co) > 500000 && rng.next() < 0.0015) {
+      var amount = Math.round(assetValue(co) * rng.range(0.05, 0.15));
+      co.ceoProposal = { amount: amount, text: 'acquisition spree', expiresDay: state.day + 30 };
+      pushEvent(state, co, '👔 CEO ' + ceo.name + ' wants approval for a ' + fmtCompact(amount) + ' acquisition spree. Approve or veto on the Overview tab.', false, true);
+    }
+    if (co.ceoProposal && state.day > co.ceoProposal.expiresDay) co.ceoProposal = null;
+    if (rng.next() < 0.0004) {
+      var jet = Math.round(ceo.salaryDay * rng.range(20, 60));
+      extra -= jet;
+      co.rep = clamp(co.rep - 3, 0, 100);
+      pushEvent(state, co, '👔 CEO ' + ceo.name + ' expensed a ' + fmtCompact(jet) + ' "executive retreat". Shareholders are not amused.', false, true);
+    }
+    /* quarterly report card + bonus */
+    if (state.day - ceo.lastReviewDay >= 90) {
+      var valNow = valuation(state, co);
+      var growthPct = ceo.startValuation > 0 ? (valNow / ceo.startValuation - 1) * 100 : 0;
+      var qProfit = pnlSummary(co, 90).net;
+      var score = mandate === 'profit' || mandate === 'sale'
+        ? clamp(50 + qProfit / Math.max(1, assetValue(co)) * 220, 0, 100)
+        : clamp(50 + growthPct * 1.6, 0, 100);
+      score = clamp(score + (s - 0.6) * 10, 0, 100);
+      var grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
+      var bonus = (grade === 'A' || grade === 'B') ? Math.round(ceo.salaryDay * 30 * (grade === 'A' ? 1 : 0.5)) : 0;
+      if (bonus > 0) { co.treasury = r2(co.treasury - bonus); extra -= bonus; }
+      ceo.reportCards.unshift({ day: state.day, grade: grade, growthPct: Number(growthPct.toFixed(1)), qProfit: Math.round(qProfit), bonus: bonus, mandate: mandate });
+      if (ceo.reportCards.length > 8) ceo.reportCards.length = 8;
+      pushEvent(state, co, '👔 CEO report card (' + CEO_MANDATES[mandate].name + ' mandate): grade ' + grade + ' — valuation ' + (growthPct >= 0 ? '+' : '') + growthPct.toFixed(1) + '% this quarter, profit ' + fmtCompact(qProfit) + (bonus ? ', bonus ' + fmtCompact(bonus) : '') + '.', grade === 'A' || grade === 'B', true);
+      ceo.lastReviewDay = state.day;
+      ceo.startValuation = valNow;
+    }
+    return extra;
+  }
+
+  /* ---------- corpfin daily tick ---------- */
+  function corpfinTick(state, co, rng) {
+    ensureCorpFin(co, state);
+    var extra = 0;
+    if (co.bankrupt) return 0;
+    extra += ceoManage(state, co, rng);
+    /* franchise units: takers, drift, scandals, closures */
+    var f = co.franchise;
+    if (f.enabled && f.units.length < 40) {
+      var pTaker = franchiseAttractiveness(state, co) * 0.0065;
+      if (rng.next() < pTaker) {
+        var placePool = PLACES.slice();
+        var place = rng.pick(placePool);
+        var unit = {
+          id: 'fu' + state.day + '_' + Math.floor(rng.next() * 1e6),
+          placeId: place.id,
+          operator: rng.pick(FIRST_NAMES) + ' ' + rng.pick(LAST_NAMES),
+          quality: Math.round(clamp(52 + f.enforce * 12 + (co.brand || 0) * 0.2 + rng.normal(0, 17), 5, 98)),
+          health: Math.round(rng.range(55, 90)),
+          openedDay: state.day
+        };
+        f.units.push(unit);
+        f.totalFees += f.fee;
+        extra += f.fee;
+        pushEvent(state, co, '🍔 New franchise opened in ' + place.name + ' by ' + unit.operator + ' (fee +' + fmtCompact(f.fee) + ', quality ' + unit.quality + ').', true, f.fee > 50000);
+      }
+    }
+    if (f.units.length) {
+      f.totalRoyalties += franchiseIncomeDaily(state, co);
+      var qualityTarget = 45 + f.enforce * 18;
+      f.units = f.units.filter(function (u) {
+        u.quality = clamp(u.quality + (qualityTarget - u.quality) * 0.01 + rng.normal(0, 0.3), 3, 99);
+        u.health = clamp(u.health + (u.quality - 52) * 0.01 + rng.normal(0, 0.4), 0, 100);
+        if (u.quality > 85) co.brand = clamp(co.brand + 0.01, 0, 100);
+        if (u.quality < 35 && rng.next() < 0.0025) {
+          co.sat = clamp((co.sat || 70) - 4, 0, 100);
+          co.rep = clamp(co.rep - 3, 0, 100);
+          pushEvent(state, co, '🍔 Franchise scandal in ' + (PLACE_MAP[u.placeId] || {}).name + ': dirty location, angry customers, your brand on the news. Enforce standards or terminate ' + u.operator + '.', false, true);
+          if (rng.next() < 0.3) spawnLawsuit(state, co, 'injury', rng);
+        }
+        if (u.health < 15 && rng.next() < 0.02) {
+          co.brand = clamp(co.brand - 1, 0, 100);
+          pushEvent(state, co, '🍔 The ' + (PLACE_MAP[u.placeId] || {}).name + ' franchise (' + u.operator + ') failed and closed. Royalties from that unit stop.', false, true);
+          return false;
+        }
+        return true;
+      });
+    }
+    extra += optionsTick(state, co, rng);
+    extra += covenantCheck(state, co, rng);
+    /* PE take-private bid spawn */
+    if (co.peBid && state.day > co.peBid.expiresDay) {
+      pushEvent(state, co, '🏦 ' + co.peBid.buyer + "'s take-private offer for " + co.name + ' expired.', false, false);
+      co.peBid = null;
+    }
+    if (!co.peBid && co.listed && co.control && state.day - co.foundedDay > 365 && rng.next() < 0.0008) {
+      var st = findStock(state, co.ticker);
+      if (st && st.mktCap > 2000000) {
+        var premium = Math.round(rng.range(25, 50));
+        var buyer = rng.pick(['Blackstone-style', 'Apex Capital', 'Sterling Partners', 'Vanguard PE', 'Ironclad Equity']);
+        co.peBid = { buyer: buyer, premiumPct: premium, offerPrice: r2(st.price * (1 + premium / 100)), expiresDay: state.day + 30 };
+        pushEvent(state, co, '🏦 ' + buyer + ' offers to take ' + co.name + ' PRIVATE at ' + fmtMoney(co.peBid.offerPrice) + '/share (+' + premium + '% premium). Your stake would cash out ~' + fmtCompact(playerShares(state, co) * co.peBid.offerPrice) + '. Accept or reject on the Overview tab.', true, true);
+        logHuman(state, '🏦 PE take-private offer for ' + co.name + ' at +' + premium + '%.');
+      }
+    }
+    return extra;
+  }
+
+  /* =========================================================================
      UI — tab-company mount. Structural rebuild only when the view signature
      changes; per-tick updates write live text spans, so inputs the player
      is typing in are never destroyed (select-kill lesson, Nov 17).
@@ -39779,6 +40931,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     } else {
       h += '<div class="flex flex-col gap-2">' + list.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
     }
+    h += holdcoListHtml(state) + franchiseOffersHtml(state);
     if (dead.length) {
       h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">GRAVEYARD</div><div class="flex flex-col gap-2" style="opacity:.55">' +
         dead.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
@@ -39866,6 +41019,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.bankrupt) {
       return h + '<div class="rh-card p-5 text-sm text-[#8A919E]">💀 This company went bankrupt. The assets were seized and the equity wiped out. Found a new one and run it tighter — watch the treasury and go easy on loans.</div>';
     }
+    if (ui.tab === 'franchise') return h + franchiseHtml(state, co);
     if (ui.tab === 'market') return h + marketHtml(state, co);
     if (ui.tab === 'places') return h + placesHtml(state, co);
     if (ui.tab === 'empire') return h + empireHtml(state, co);
@@ -39898,6 +41052,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '<button type="button" onclick="__coAction.acceptBid()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Sell for ' + fmtCompact(co.rivalBid.amount) + '</button>' +
         '<button type="button" onclick="__coAction.rejectBid()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Reject Offer</button></div></div>';
     }
+    h += peBidHtml(state, co) + ceoHtml(state, co);
     /* ladder */
     h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Expand</div>';
     cat.tiers.forEach(function (t, k) {
@@ -39972,6 +41127,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function tabBarHtml(co) {
     var tabs = [
       ['overview', 'Overview'], ['market', 'Market' + (co.priceWar ? ' ⚔️' : '')],
+      ['franchise', 'Franchise' + (co.franchise && co.franchise.units.length ? ' (' + co.franchise.units.length + ')' : '')],
       ['places', 'Places'], ['empire', 'Empire'], ['staff', 'Staff'], ['ops', 'Ops'],
       ['finance', 'Finance'], ['legal', 'Legal' + (co.lawsuits.length ? ' (' + co.lawsuits.length + ')' : '')],
       ['books', 'Books']
@@ -40064,6 +41220,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '×' + (co.managers[m.id] || 0), "__coAction.mgr('" + m.id + "',-1)", "__coAction.mgr('" + m.id + "',1)");
     });
     h += '</div>';
+    h += optionsHtml(state, co);
     return h;
   }
   function opsHtml(state, co) {
@@ -40148,6 +41305,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         levelButtons(co.insurance[line], INS_LEVELS, 'insurance', line);
     });
     h += '</div>';
+    h += lboHtml(state, co);
     return h;
   }
   function legalHtml(state, co) {
@@ -40320,7 +41478,294 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }).join('');
     }
     h += '<p class="text-[11px] text-[#8A919E]">Stacked synergies diminish (100% / 70% / 50% / 35%…) and cap at +8% revenue, -7% supply costs.</p></div>';
+    h += holdcoHtml(state, co);
     return h;
+  }
+  function franchiseHtml(state, co) {
+    ensureCorpFin(co, state);
+    var f = co.franchise;
+    var cat = CAT_MAP[co.catId];
+    var h = '';
+    if (co.franchiseOf) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🍔 Franchise of ' + esc(co.franchiseOf.brand) + '</div>' +
+        '<p class="text-[11px] text-[#8A919E]">You pay <b class="text-white">' + co.franchiseOf.royaltyPct + '% royalty</b> on revenue to the franchisor. In return their brand brings customers (brand ' + Math.round(co.brand) + ') and satisfaction started high. Grow it, then found your own brand next.</p></div>';
+    }
+    var elig = franchiseEligibility(state, co);
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🍔 Franchise Your Brand</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('FRANCHISE UNITS', String(f.units.length), null) +
+      statBox('ROYALTY INCOME / DAY', fmtCompact(franchiseIncomeDaily(state, co)), null, 'text-[#00C805]') +
+      statBox('FEES COLLECTED', fmtCompact(f.totalFees), null) +
+      statBox('ROYALTIES COLLECTED', fmtCompact(f.totalRoyalties), null) +
+      '</div>';
+    if (!f.enabled && !f.units.length) {
+      h += elig.checks.map(function (c) {
+        return '<div class="flex justify-between text-xs"><span class="' + (c.ok ? 'text-[#00C805]' : 'text-[#8A919E]') + '">' + (c.ok ? '✅' : '⬜') + ' ' + esc(c.label) + '</span><span class="co-price" style="color:#fff;font-weight:700">' + esc(c.now) + '</span></div>';
+      }).join('') +
+      '<p class="text-[11px] text-[#8A919E]">Franchisees pay you an upfront fee plus a royalty % of their revenue. They carry the payroll and rent — you carry the brand risk. A proven chain can franchise; a day-one salon cannot.</p>' +
+      (elig.ready
+        ? '<button type="button" onclick="__coAction.launchFranchise()" class="px-4 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-sm" style="min-height:44px">🍔 Launch Franchising</button>'
+        : '<button type="button" disabled class="px-4 py-3 rounded-lg bg-[#1C2024] text-[#5A616B] font-extrabold text-sm" style="min-height:44px">Not Franchise-Ready Yet</button>');
+    } else {
+      h += '<p class="text-[11px] text-[#8A919E]">Status: <b class="text-white">' + (f.enabled ? 'Selling franchises' : 'Sales paused (units still pay)') + '</b> · operator interest ' + Math.round(franchiseAttractiveness(state, co) * 100) + '% · support cost ' + fmtMoney(franchiseSupportDaily(state, co), 0) + '/day. Greedy fees/royalties scare operators away; bad units damage your brand.</p>' +
+        stepperRow('Franchise fee', 'Upfront per new unit. Category entry is ' + fmtCompact(cat.entry) + '.',
+          fmtCompact(f.fee), '__coAction.franchiseFee(-0.1)', '__coAction.franchiseFee(0.1)') +
+        stepperRow('Royalty', '% of franchisee revenue. Market norm ~6%.',
+          f.royaltyPct + '%', '__coAction.franchiseRoyalty(-0.5)', '__coAction.franchiseRoyalty(0.5)') +
+        '<div class="text-[11px] text-[#8A919E] font-bold">QUALITY STANDARDS ENFORCEMENT (inspections)</div>' +
+        levelButtons(f.enforce, ['None', 'Standard', 'Strict'], 'franchiseEnforce', null) +
+        (f.enabled
+          ? '<button type="button" onclick="__coAction.stopFranchise()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Pause Franchise Sales</button>'
+          : '<button type="button" onclick="__coAction.launchFranchise()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Resume Franchise Sales</button>');
+    }
+    h += '</div>';
+    if (f.units.length) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">Franchise Units</div>' +
+        f.units.slice().sort(function (a, b) { return a.quality - b.quality; }).slice(0, 12).map(function (u) {
+          var p = PLACE_MAP[u.placeId] || PLACES[0];
+          return '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1">' +
+            '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white">' + p.flag + ' ' + esc(p.name) + ' — ' + esc(u.operator) + '</span>' +
+            '<span class="co-price text-xs font-extrabold ' + (u.quality >= 65 ? 'text-[#00C805]' : u.quality >= 40 ? 'text-[#fbbf24]' : 'text-[#ff6b6b]') + '">Q ' + Math.round(u.quality) + '</span></div>' +
+            '<div class="text-[11px] text-[#8A919E]">Health ' + Math.round(u.health) + ' · royalty ' + fmtMoney(franchiseUnitRev(state, co, u) * f.royaltyPct / 100, 0) + '/day · since Day ' + u.openedDay + (u.quality < 40 ? ' · ⚠️ scandal risk' : '') + '</div>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+            '<button type="button" onclick="__coAction.terminateUnit(\'' + u.id + '\')" class="px-2 py-2 rounded-lg bg-[#3a0d0d] text-[#ff6b6b] font-extrabold text-xs" style="min-height:44px">Terminate</button>' +
+            '<button type="button" onclick="__coAction.buyBackUnit(\'' + u.id + '\')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Buy Back Unit</button></div></div>';
+        }).join('') +
+        (f.units.length > 12 ? '<p class="text-[11px] text-[#8A919E]">Showing worst 12 of ' + f.units.length + ' units.</p>' : '') + '</div>';
+    }
+    return h;
+  }
+  function franchiseOffersHtml(state) {
+    var offers = franchiseOffers(state);
+    return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🍔 Buy a Franchise</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Lower-risk entry: proven brand from day one, you pay a royalty on revenue. New offers weekly.</p>' +
+      offers.map(function (o) {
+        var cat = CAT_MAP[o.catId];
+        var afford = num(state.human.cash) >= o.total;
+        return '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
+          '<span class="text-xs font-bold text-white" style="flex:1 1 auto;min-width:0">' + cat.icon + ' ' + esc(o.brand) +
+          '<span class="block text-[10px] text-[#8A919E] font-normal">' + esc(cat.name) + ' · ' + esc(o.territory) + ' territory · royalty ' + o.royaltyPct + '% · fee ' + fmtCompact(o.fee) + '</span></span>' +
+          '<button type="button" ' + (afford ? 'onclick="__coAction.buyFranchise(\'' + o.id + '\')"' : 'disabled') +
+          ' class="px-3 py-2 rounded-lg font-extrabold text-xs ' + (afford ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-[#5A616B]') +
+          '" style="min-height:44px;min-width:64px">' + fmtCompact(o.total) + '</button></div>';
+      }).join('') + '</div>';
+  }
+  function peBidHtml(state, co) {
+    ensureCorpFin(co, state);
+    if (!co.peBid) return '';
+    var stake = Math.round(playerShares(state, co) * co.peBid.offerPrice);
+    return '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #38bdf8"><div class="text-sm font-extrabold text-[#111111]">🏦 Take-Private Offer — +' + co.peBid.premiumPct + '%</div>' +
+      '<p class="text-[11px] text-[#8A919E]">' + esc(co.peBid.buyer) + ' offers <b class="text-white">' + fmtMoney(co.peBid.offerPrice) + '/share</b> for ' + esc(co.name) + ' (expires Day ' + co.peBid.expiresDay + '). Your stake cashes out ~<b class="text-white">' + fmtCompact(stake) + '</b> and the company is theirs.</p>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      '<button type="button" onclick="__coAction.acceptPe()" class="px-3 py-3 rounded-lg bg-[#38bdf8] text-black font-extrabold text-xs" style="min-height:44px">Sell for ' + fmtCompact(stake) + '</button>' +
+      '<button type="button" onclick="__coAction.rejectPe()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Reject Offer</button></div></div>';
+  }
+  function ceoHtml(state, co) {
+    ensureCorpFin(co, state);
+    var h = '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">👔 Chief Executive</div>';
+    if (!co.ceo) {
+      var cands = refreshCeoCandidates(state, co, browserRng);
+      h += '<p class="text-[11px] text-[#8A919E]">Hire a CEO and this company runs itself: pricing, staffing, marketing, expansion — per their personality and your mandate. Great CEOs cost great money; a CEO for a tiny salon is a salary in search of a job. You can override or fire anytime.</p>' +
+        cands.map(function (c) {
+          var p = CEO_PERSONALITIES[c.personality];
+          return '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1">' +
+            '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white">' + esc(c.name) + '</span>' +
+            '<span class="co-price text-xs font-extrabold text-white">Skill ' + c.skill + '</span></div>' +
+            '<div class="text-[11px] text-[#8A919E]">' + p.name + ' — ' + p.blurb + ' Salary ' + fmtMoney(c.salaryDay, 0) + '/day + signing ' + fmtCompact(c.salaryDay * 30) + '.</div>' +
+            '<div class="flex gap-1 flex-wrap">' + Object.keys(CEO_MANDATES).map(function (m) {
+              return '<button type="button" onclick="__coAction.hireCeo(\'' + c.id + '\',\'' + m + '\')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-[11px]" style="min-height:44px">Hire · ' + CEO_MANDATES[m].name + '</button>';
+            }).join('') + '</div></div>';
+        }).join('');
+    } else {
+      var ceo = co.ceo;
+      var p2 = CEO_PERSONALITIES[ceo.personality];
+      h += '<div class="grid grid-cols-2 gap-2">' +
+        statBox('CEO', esc(ceo.name), null) +
+        statBox('SKILL / STYLE', ceo.skill + ' · ' + p2.name, null) +
+        statBox('SALARY / DAY', fmtMoney(ceo.salaryDay, 0), null) +
+        statBox('MANDATE', CEO_MANDATES[ceo.mandate].name, null) +
+        '</div>' +
+        '<p class="text-[11px] text-[#8A919E]">' + p2.blurb + ' Mandate: ' + CEO_MANDATES[ceo.mandate].blurb + ' Guardrails: debt ≤ ' + ceo.guardrails.maxDebtMult + '× assets, keep ' + ceo.guardrails.minCashDays + ' days cash' + (ceo.guardrails.noLayoffs ? ', no layoffs' : '') + '. Decisions continue while you work your casino shift.</p>';
+      if (co.ceoProposal) {
+        h += '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1" style="border:1px solid #fbbf24">' +
+          '<span class="text-xs font-bold text-white">👔 CEO wants approval: ' + esc(co.ceoProposal.text) + ' — ' + fmtCompact(co.ceoProposal.amount) + '</span>' +
+          '<span class="grid grid-cols-2 gap-2">' +
+          '<button type="button" onclick="__coAction.ceoProposal(1)" class="px-2 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Approve</button>' +
+          '<button type="button" onclick="__coAction.ceoProposal(0)" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Veto</button></span></div>';
+      }
+      if (ceo.reportCards.length) {
+        h += '<div class="text-[11px] text-[#8A919E] font-bold">REPORT CARDS</div>' + ceo.reportCards.slice(0, 4).map(function (r) {
+          return '<div class="flex justify-between text-[11px]"><span class="text-[#8A919E]">Day ' + r.day + ' · ' + (CEO_MANDATES[r.mandate] || CEO_MANDATES.balance).name + ' · val ' + (r.growthPct >= 0 ? '+' : '') + r.growthPct + '% · profit ' + fmtCompact(r.qProfit) + '</span>' +
+            '<span class="co-price font-extrabold ' + (r.grade === 'A' || r.grade === 'B' ? 'text-[#00C805]' : r.grade === 'C' ? 'text-[#fbbf24]' : 'text-[#ff6b6b]') + '">' + r.grade + '</span></div>';
+        }).join('');
+      }
+      h += '<div class="text-[11px] text-[#8A919E] font-bold">CHANGE MANDATE</div><div class="flex gap-1 flex-wrap">' +
+        Object.keys(CEO_MANDATES).map(function (m) {
+          var active = ceo.mandate === m;
+          return '<button type="button" onclick="__coAction.ceoMandate(\'' + m + '\')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+            (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + CEO_MANDATES[m].name + '</button>';
+        }).join('') + '</div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" onclick="__coAction.ceoGuardrail(\'cash\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Cash Reserve: ' + ceo.guardrails.minCashDays + 'd (tap cycles)</button>' +
+        '<button type="button" onclick="__coAction.ceoGuardrail(\'layoffs\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">No Layoffs: ' + (ceo.guardrails.noLayoffs ? 'ON' : 'OFF') + '</button></div>' +
+        '<button type="button" onclick="__coAction.fireCeo()" class="px-3 py-3 rounded-lg bg-[#3a0d0d] text-[#ff6b6b] font-extrabold text-xs" style="min-height:44px">Fire CEO (severance ' + fmtCompact(ceo.salaryDay * 30) + ')</button>';
+    }
+    h += '</div>';
+    return h;
+  }
+  function optionsHtml(state, co) {
+    ensureCorpFin(co, state);
+    var sum = optionsSummary(state, co);
+    var h = '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">📜 Employee Stock Options</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('POOL', sum.poolPct + '% of shares', null) +
+      statBox('GRANTED', sum.granted.toLocaleString(), null) +
+      statBox('VESTED (UNEXERCISED)', sum.vested.toLocaleString(), null) +
+      statBox('DILUTION OVERHANG', sum.dilutionPct.toFixed(1) + '%', null, sum.dilutionPct > 10 ? 'text-[#fbbf24]' : 'text-white') +
+      '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">' + (co.listed ? 'Share price ' + fmtMoney(sum.price) + '.' : 'Pre-IPO grants are phantom equity — they convert to real options at the IPO.') +
+      ' Unvested in-the-money options cut turnover (golden handcuffs, retention ' + Math.round(sum.retention * 100) + '%); exercises dilute shareholders but bring strike cash into the treasury. Options expense hits the P&L daily.</p>' +
+      stepperRow('Options pool', '% of shares reserved for staff. 5–10% is typical.',
+        sum.poolPct + '%', '__coAction.optionsPool(-1)', '__coAction.optionsPool(1)') +
+      '<div class="grid grid-cols-3 gap-2">' +
+      '<button type="button" onclick="__coAction.grantOptions(\'executives\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Grant Execs</button>' +
+      '<button type="button" onclick="__coAction.grantOptions(\'managers\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Grant Managers</button>' +
+      '<button type="button" onclick="__coAction.grantOptions(\'all\')" class="px-2 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Grant All Staff</button></div>';
+    if (co.options.grants.length) {
+      h += co.options.grants.slice(-6).map(function (g) {
+        var vested = Math.floor(g.shares * grantVestedFrac(state, g));
+        var underwater = g.strike > sum.price;
+        return '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
+          '<span class="text-xs font-bold text-white">' + esc(g.group) + (g.phantom ? ' (phantom)' : '') +
+          '<span class="block text-[10px] text-[#8A919E] font-normal">' + g.shares.toLocaleString() + ' @ strike ' + fmtMoney(g.strike) + ' · vested ' + vested.toLocaleString() + ' · exercised ' + g.exercised.toLocaleString() + '</span></span>' +
+          '<span class="co-price text-xs font-extrabold ' + (underwater ? 'text-[#ff6b6b]' : 'text-[#00C805]') + '">' + (underwater ? 'UNDERWATER' : 'IN THE MONEY') + '</span></div>';
+      }).join('');
+      if (sum.underwater > 0) {
+        h += '<button type="button" onclick="__coAction.repriceOptions()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Reprice Underwater Options (shareholders grumble)</button>';
+      }
+    }
+    h += '</div>';
+    return h;
+  }
+  function lboHtml(state, co) {
+    ensureCorpFin(co, state);
+    var h = '';
+    if (co.lboInfo && !co.listed) {
+      var eco = dailyEconomics(state, co);
+      var leverage = co.debt / Math.max(1, assetValue(co));
+      var coverage = eco.interest > 0.01 ? (trailingAvgDailyProfit(co, 30) + eco.interest) / eco.interest : 99;
+      h += '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #fbbf24"><div class="text-sm font-extrabold text-[#111111]">🏦 Leveraged Buyout — Private Again</div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        statBox('LBO DEBT LOADED', fmtCompact(co.lboInfo.lboDebt), null) +
+        statBox('CURRENT DEBT', fmtCompact(co.debt), null, co.debt > 0 ? 'text-[#fbbf24]' : 'text-[#00C805]') +
+        statBox('LEVERAGE', leverage.toFixed(1) + '× assets', null, leverage > 2.2 ? 'text-[#ff6b6b]' : 'text-white') +
+        statBox('INTEREST COVERAGE', coverage >= 99 ? '—' : coverage.toFixed(1) + '×', null, coverage < 1.1 ? 'text-[#ff6b6b]' : 'text-white') +
+        '</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Covenants checked quarterly: leverage ≤ 2.2× and coverage ≥ 1.1×, or lenders force asset sales. Cut costs, grow profit, pay debt down — then re-IPO at a higher valuation for the classic PE flip.' +
+        (co.lboInfo.breaches ? ' Breaches so far: ' + co.lboInfo.breaches + '.' : '') + '</p>' +
+        '<button type="button" onclick="__coAction.restructure()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">✂️ Restructure (cut 10% staff, trim wages/quality)</button></div>';
+    }
+    if (co.listed && co.control) {
+      var st = findStock(state, co.ticker);
+      var publicShares = st ? Math.max(0, co.sharesOut - playerShares(state, co)) : 0;
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🏦 Go Private (Leveraged Buyout)</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Buy out public shareholders at a premium, financed with your cash + debt loaded onto the company. No more quarterly earnings pressure — but covenants bite if leverage runs hot. Re-IPO later if you grow it.</p>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        statBox('PUBLIC FLOAT', publicShares.toLocaleString() + ' shares', null) +
+        statBox('FLOAT VALUE', st ? fmtCompact(publicShares * st.price) : '—', null) +
+        '</div>' +
+        '<div class="grid grid-cols-3 gap-2">' +
+        [20, 30, 45].map(function (prem) {
+          var cost = st ? Math.round(publicShares * st.price * (1 + prem / 100) * 1.02) : 0;
+          return '<button type="button" onclick="__coAction.goPrivate(' + prem + ')" class="px-2 py-3 rounded-lg bg-[#38bdf8] text-black font-extrabold text-xs" style="min-height:44px">Offer +' + prem + '% · ' + fmtCompact(cost) + '</button>';
+        }).join('') + '</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Lenders fund up to ~60% (capped by assets/profit); the rest is your cash. Higher premium = shareholders more likely to accept.</p></div>';
+    }
+    if (!co.listed && !co.lboInfo) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">✂️ Restructuring</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Cut 10% of staff, trim wages and quality. Costs fall fast; morale and satisfaction pay. Once per 180 days.</p>' +
+        '<button type="button" onclick="__coAction.restructure()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Restructure Company</button></div>';
+    }
+    return h;
+  }
+  function holdcoListHtml(state) {
+    var h = holdcoOf(state);
+    var companies = ensureCompanies(state).filter(function (c) { return !c.bankrupt; });
+    if (!h) {
+      if (companies.length < 2) return '';
+      return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🏛️ Holding Company</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Group your companies under one parent: consolidated books, shared services -20%, tax consolidation (losses offset profits), group borrowing, liability firewall between subsidiaries. Formation ' + fmtCompact(25000 + companies.length * 5000) + '.</p>' +
+        '<span class="flex gap-2"><input id="coHoldcoName" type="text" maxlength="40" value="My Holdings" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" aria-label="Holding company name" />' +
+        '<button type="button" onclick="__coAction.formHoldco()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Form Over All Companies</button></span></div>';
+    }
+    var subs = holdcoSubs(state);
+    return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🏛️ ' + esc(h.name) + (h.listed ? ' (' + esc(h.ticker) + ')' : '') + '</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('CONGLOMERATE VALUE', fmtCompact(holdcoValuation(state)), null, 'text-[#00C805]') +
+      statBox('SUBSIDIARIES', String(subs.length), null) +
+      statBox('GROUP TREASURY', fmtCompact(h.treasury), null) +
+      statBox('GROUP DEBT', fmtCompact(h.debt), null, h.debt > 0 ? 'text-[#fbbf24]' : 'text-white') +
+      '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Manage subsidiaries, transfers, group borrowing and the conglomerate IPO from any subsidiary\'s Empire tab.</p></div>';
+  }
+  function holdcoHtml(state, co) {
+    ensureCorpFin(co, state);
+    var h = holdcoOf(state);
+    if (!h) {
+      return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🏛️ Holding Company</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Own 2+ companies, then form a holding company from the Companies list: consolidated books, shared services -20%, tax consolidation, group borrowing, spin-offs, and a conglomerate IPO.</p></div>';
+    }
+    var subs = holdcoSubs(state);
+    var isSub = h.subIds.indexOf(co.id) >= 0;
+    var pnl = consolidatedPnl(state, 90);
+    var parts = subs.reduce(function (a, s) { return a + (s.listed ? 0 : valuation(state, s)); }, 0);
+    var out = '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🏛️ ' + esc(h.name) + (h.listed ? ' (' + esc(h.ticker) + ' · PUBLIC)' : '') + '</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('CONGLOMERATE VALUE', fmtCompact(holdcoValuation(state)), null, 'text-[#00C805]') +
+      statBox('SUM OF PARTS', fmtCompact(parts), null) +
+      statBox('GROUP TREASURY', fmtCompact(h.treasury), null) +
+      statBox('GROUP DEBT', fmtCompact(h.debt) + (h.debt > 0 ? ' @ ' + holdcoApr(state).toFixed(1) + '%' : ''), null) +
+      statBox('GROUP CREDIT', creditGrade(holdcoCreditScore(state)) + ' (' + holdcoCreditScore(state) + ')', null) +
+      statBox('GROUP PROFIT (90D)', fmtCompact(pnl.net), null, pnl.net >= 0 ? 'text-[#00C805]' : 'text-[#ff6b6b]') +
+      '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Conglomerate factor ×' + conglomerateFactor(state).toFixed(2) + ' (diversification + synergies vs conglomerate discount). Subsidiaries get shared services -20% and tax consolidation. A sub\'s bankruptcy is firewalled from siblings — unless you pulled cash out right before it died.</p>' +
+      '<div class="text-[11px] text-[#8A919E] font-bold">ORG CHART</div>' +
+      subs.map(function (s) {
+        var p90 = pnlSummary(s, 90).net;
+        return '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
+          '<span class="text-xs font-bold text-white" style="flex:1 1 auto;min-width:0">' + CAT_MAP[s.catId].icon + ' ' + esc(s.name) +
+          '<span class="block text-[10px] text-[#8A919E] font-normal">' + esc(CAT_MAP[s.catId].name) + ' · treasury ' + fmtCompact(s.treasury) + ' · 90d profit ' + fmtCompact(p90) + (s.intercoDebt ? ' · owes group ' + fmtCompact(s.intercoDebt) : '') + '</span></span>' +
+          '<span class="co-price text-xs font-extrabold text-[#00C805]">' + fmtCompact(s.listed && findStock(state, s.ticker) ? findStock(state, s.ticker).mktCap : valuation(state, s)) + '</span></div>';
+      }).join('');
+    if (isSub) {
+      out += '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" onclick="__coAction.transferToGroup()" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Send $10K to Group</button>' +
+        '<button type="button" onclick="__coAction.transferFromGroup()" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Pull $10K from Group</button>' +
+        '<button type="button" onclick="__coAction.intercoLoan()" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Group Loan $50K to This Sub</button>' +
+        '<button type="button" onclick="__coAction.spinOff()" class="px-2 py-3 rounded-lg bg-[#3a2a0d] text-[#fbbf24] font-extrabold text-xs" style="min-height:44px">Spin Off This Company</button></div>';
+    } else if (!co.bankrupt) {
+      out += '<button type="button" onclick="__coAction.addToHoldco()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Add ' + esc(co.name) + ' to ' + esc(h.name) + '</button>';
+    }
+    out += '<div class="grid grid-cols-2 gap-2">' +
+      '<button type="button" onclick="__coAction.borrowHoldco()" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Borrow $100K (Group)</button>' +
+      '<button type="button" onclick="__coAction.repayHoldco()" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Repay Group Debt</button></div>' +
+      '<p class="text-[11px] text-[#8A919E]">Group borrowing limit ' + fmtCompact(holdcoBorrowLimit(state)) + ' at ' + holdcoApr(state).toFixed(1) + '% APR — borrow against the whole empire, then transfer cash down to subsidiaries.</p>';
+    if (!h.listed) {
+      var ready = holdcoIpoReadiness(state);
+      out += '<div class="text-[11px] text-[#8A919E] font-bold">CONGLOMERATE IPO</div>' +
+        ready.checks.map(function (c) {
+          return '<div class="flex justify-between text-xs"><span class="' + (c.ok ? 'text-[#00C805]' : 'text-[#8A919E]') + '">' + (c.ok ? '✅' : '⬜') + ' ' + esc(c.label) + '</span><span class="co-price" style="color:#fff;font-weight:700">' + esc(c.now) + '</span></div>';
+        }).join('');
+      if (ready.ready) {
+        out += '<span class="flex gap-2"><input id="coHoldcoTicker" type="text" maxlength="5" value="HOLD" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1 uppercase" style="min-height:44px" aria-label="Holdco ticker" />' +
+          '<button type="button" onclick="__coAction.holdcoIpo()" class="px-3 py-3 rounded-lg bg-[#38bdf8] text-black font-extrabold text-xs" style="min-height:44px">🔔 IPO the Conglomerate (30% float)</button></span>';
+      }
+    } else {
+      var hst = findStock(state, h.ticker);
+      out += '<p class="text-[11px] text-[#8A919E]">Public conglomerate: ' + esc(h.ticker) + ' at ' + (hst ? fmtMoney(hst.price) : '—') + ', market cap ' + (hst ? fmtCompact(hst.mktCap) : '—') + '. Trade it in the Stocks app; dividends quarterly.</p>';
+    }
+    out += '</div>';
+    return out;
   }
   function drawChart(co) {
     var cv = document.getElementById('coValChart');
@@ -40351,7 +41796,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function structuralSig(state) {
     var base = ui.mode + '|' + (ui.catId || '') + '|' + (ui.coId || '') + '|' + ui.tab + '|' + ui.entity;
     if (ui.mode === 'list') {
-      return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : ''); }).join(',');
+      var hh = holdcoOf(state);
+      return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : ''); }).join(',') +
+        '|' + Math.floor(state.day / 7) + '|' + (hh ? hh.subIds.join(',') + (hh.listed ? 'HL' : '') : '-');
     }
     if (ui.mode === 'dash') {
       var co = findCompany(state, ui.coId);
@@ -40376,7 +41823,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '|' + (co.rivals || []).map(function (r) { return r.id + Math.round(r.health / 10); }).join(',') +
         '|' + (co.priceWar ? 'PW' + (co.priceWar.responded || '') : '-') +
         '|' + (co.rivalBid ? 'BID' : '-') +
-        '|' + synergyFor(state, co).pairs.length;
+        '|' + synergyFor(state, co).pairs.length +
+        '|' + (co.franchise ? (co.franchise.enabled ? 'F' : '-') + co.franchise.units.length + '/' + co.franchise.fee + '/' + co.franchise.royaltyPct + '/' + co.franchise.enforce : '-') +
+        '|' + (co.franchiseOf ? 'FO' : '-') +
+        '|' + (co.ceo ? co.ceo.name + co.ceo.mandate : '-') + (co.ceoProposal ? 'PROP' : '') +
+        '|' + co.ceoCandidates.map(function (c) { return c.id; }).join(',') +
+        '|' + co.options.poolPct + '/' + co.options.grants.length +
+        '|' + (co.peBid ? 'PE' : '-') + (co.lboInfo ? 'LBO' + co.lboInfo.breaches : '-') +
+        '|' + (holdcoOf(state) ? holdcoOf(state).subIds.join(',') + (holdcoOf(state).listed ? 'HL' : '') : '-') +
+        '|' + (co.holdcoId ? 'SUB' : '-');
     }
     return base;
   }
@@ -40798,6 +42253,195 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         var co = findCompany(state, ui.coId);
         return co ? payTaxDebt(state, co, co.taxDebt) : { ok: false, error: 'Company not found.' };
       }, 'Tax debt paid.');
+    },
+    launchFranchise: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? launchFranchising(state, co) : { ok: false, error: 'Company not found.' };
+      }, 'Franchising live!');
+    },
+    stopFranchise: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? stopFranchising(state, co) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    franchiseFee: function (frac) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var cat = CAT_MAP[co.catId];
+        return setFranchiseTerms(state, co, { fee: co.franchise.fee + Math.round(cat.entry * frac) });
+      });
+    },
+    franchiseRoyalty: function (delta) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setFranchiseTerms(state, co, { royaltyPct: Math.round((co.franchise.royaltyPct + delta) * 2) / 2 }) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    franchiseEnforce: function (level) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setFranchiseTerms(state, co, { enforce: level }) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    terminateUnit: function (unitId) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? terminateFranchisee(state, co, unitId, browserRng) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    buyBackUnit: function (unitId) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? buyBackFranchisee(state, co, unitId) : { ok: false, error: 'Company not found.' };
+      }, 'Unit bought back.');
+    },
+    buyFranchise: function (offerId) {
+      act(function (state) {
+        var res = buyFranchise(state, offerId, '');
+        if (res.ok) { ui.mode = 'dash'; ui.coId = res.company.id; ui.tab = 'overview'; }
+        return res;
+      }, 'Franchise bought!');
+    },
+    formHoldco: function () {
+      var name = (document.getElementById('coHoldcoName') || {}).value || '';
+      act(function (state) {
+        var ids = ensureCompanies(state).filter(function (c) { return !c.bankrupt; }).map(function (c) { return c.id; });
+        return formHoldco(state, name, ids);
+      }, 'Holding company formed!');
+    },
+    addToHoldco: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? addToHoldco(state, co) : { ok: false, error: 'Company not found.' };
+      }, 'Added to the group.');
+    },
+    spinOff: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? spinOff(state, co) : { ok: false, error: 'Company not found.' };
+      }, 'Spun off.');
+    },
+    transferToGroup: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? transferCash(state, co.id, 'holdco', 10000, false) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    transferFromGroup: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? transferCash(state, 'holdco', co.id, 10000, false) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    intercoLoan: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? transferCash(state, 'holdco', co.id, 50000, true) : { ok: false, error: 'Company not found.' };
+      }, 'Intercompany loan made.');
+    },
+    borrowHoldco: function () {
+      act(function (state) { return borrowHoldco(state, 100000); }, 'Group borrowed.');
+    },
+    repayHoldco: function () {
+      act(function (state) {
+        var h = holdcoOf(state);
+        return h ? repayHoldco(state, Math.min(h.debt, Math.max(0, h.treasury))) : { ok: false, error: 'No holding company.' };
+      });
+    },
+    holdcoIpo: function () {
+      var ticker = (document.getElementById('coHoldcoTicker') || {}).value || '';
+      act(function (state) {
+        var res = doHoldcoIpo(state, { ticker: ticker, floatPct: 30 });
+        if (res.ok) toast('🔔 Conglomerate IPO!', res.ticker + ' listed at ' + fmtMoney(res.price) + '/share!', true);
+        return res;
+      });
+    },
+    goPrivate: function (premium) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var res = goPrivate(state, co, premium, 60, browserRng);
+        if (res.ok) toast('🏦 Go Private', res.accepted ? 'Private again!' : 'Shareholders rejected the offer.', res.accepted);
+        return res;
+      });
+    },
+    restructure: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? restructureCompany(state, co, browserRng) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    acceptPe: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var res = acceptPeBid(state, co);
+        if (res.ok) { ui.mode = 'list'; ui.coId = null; }
+        return res;
+      }, 'Sold to PE!');
+    },
+    rejectPe: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? rejectPeBid(state, co) : { ok: false, error: 'Company not found.' };
+      }, 'Offer rejected.');
+    },
+    optionsPool: function (delta) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setOptionsPool(state, co, co.options.poolPct + delta) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    grantOptions: function (group) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? grantOptions(state, co, group) : { ok: false, error: 'Company not found.' };
+      }, 'Options granted!');
+    },
+    repriceOptions: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? repriceOptions(state, co) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    hireCeo: function (candId, mandate) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? hireCeo(state, co, candId, mandate) : { ok: false, error: 'Company not found.' };
+      }, 'CEO hired — passive mode on.');
+    },
+    fireCeo: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? fireCeo(state, co) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    ceoMandate: function (m) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setCeoMandate(state, co, m) : { ok: false, error: 'Company not found.' };
+      }, 'Mandate updated.');
+    },
+    ceoGuardrail: function (which) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co || !co.ceo) return { ok: false, error: 'No CEO hired.' };
+        if (which === 'cash') {
+          var days = [0, 15, 30, 60, 90];
+          var idx = days.indexOf(co.ceo.guardrails.minCashDays);
+          return setCeoGuardrails(state, co, { minCashDays: days[(idx + 1) % days.length] });
+        }
+        return setCeoGuardrails(state, co, { noLayoffs: !co.ceo.guardrails.noLayoffs });
+      });
+    },
+    ceoProposal: function (approve) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? respondCeoProposal(state, co, !!approve) : { ok: false, error: 'Company not found.' };
+      });
     }
   };
 
@@ -40843,7 +42487,31 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     expandLocation: expandLocation, starsFor: starsFor, satisfactionTarget: satisfactionTarget,
     updateSatisfaction: updateSatisfaction, rivalValuation: rivalValuation,
     offerBuyout: offerBuyout, respondPriceWar: respondPriceWar,
-    acceptRivalBid: acceptRivalBid, rejectRivalBid: rejectRivalBid, empireTick: empireTick
+    acceptRivalBid: acceptRivalBid, rejectRivalBid: rejectRivalBid, empireTick: empireTick,
+    CEO_PERSONALITIES: CEO_PERSONALITIES, CEO_MANDATES: CEO_MANDATES,
+    ensureCorpFin: ensureCorpFin, holdcoOf: holdcoOf, inHoldco: inHoldco,
+    franchiseEligibility: franchiseEligibility, franchiseUnitRev: franchiseUnitRev,
+    franchiseIncomeDaily: franchiseIncomeDaily, franchiseSupportDaily: franchiseSupportDaily,
+    franchiseAttractiveness: franchiseAttractiveness, setFranchiseTerms: setFranchiseTerms,
+    launchFranchising: launchFranchising, stopFranchising: stopFranchising,
+    terminateFranchisee: terminateFranchisee, buyBackFranchisee: buyBackFranchisee,
+    franchiseOffers: franchiseOffers, buyFranchise: buyFranchise,
+    holdcoSubs: holdcoSubs, conglomerateFactor: conglomerateFactor,
+    holdcoValuation: holdcoValuation, holdcoCreditScore: holdcoCreditScore,
+    formHoldco: formHoldco, addToHoldco: addToHoldco, spinOff: spinOff,
+    transferCash: transferCash, repayInterco: repayInterco,
+    holdcoBorrowLimit: holdcoBorrowLimit, holdcoApr: holdcoApr,
+    borrowHoldco: borrowHoldco, repayHoldco: repayHoldco,
+    consolidatedPnl: consolidatedPnl, holdcoIpoReadiness: holdcoIpoReadiness,
+    doHoldcoIpo: doHoldcoIpo, holdcoTick: holdcoTick,
+    goPrivate: goPrivate, covenantCheck: covenantCheck,
+    restructureCompany: restructureCompany, acceptPeBid: acceptPeBid, rejectPeBid: rejectPeBid,
+    estShares: estShares, sharePriceNow: sharePriceNow, grantVestedFrac: grantVestedFrac,
+    optionsSummary: optionsSummary, optionsExpenseDaily: optionsExpenseDaily,
+    setOptionsPool: setOptionsPool, grantOptions: grantOptions, repriceOptions: repriceOptions,
+    refreshCeoCandidates: refreshCeoCandidates, hireCeo: hireCeo, fireCeo: fireCeo,
+    setCeoMandate: setCeoMandate, setCeoGuardrails: setCeoGuardrails,
+    respondCeoProposal: respondCeoProposal, ceoManage: ceoManage, corpfinTick: corpfinTick
   };
   if (typeof window !== 'undefined') {
     window.__company = api;
