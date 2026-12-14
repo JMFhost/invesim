@@ -37156,7 +37156,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 <script>
 /* =========================================================================
    BUILD YOUR COMPANY -> IPO (Dec 12, 2026)
-   Jesse's feature: found a company in one of 47 categories, grow it from
+   Jesse's feature: found a company in one of 50 categories, grow it from
    one car / one store / one salon into a chain, then take it public.
    Engine + UI live here (injected by build.py after ph-shell.js); pristine
    carries only small guarded hooks (daily tick, net worth, stock-loop and
@@ -37217,7 +37217,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   var browserRng = makeRng((Date.now() % 2147483647) ^ 0x9E3779B9);
 
   /* =========================================================================
-     THE 47 CATEGORIES (Jesse's roster, Dec 12, 2026)
+     THE 50 CATEGORIES (Jesse's 47, Dec 12, 2026 + 3 courier industries, Dec 13)
      entry  = founding cost ($) — buys tier 0 + 15% working-capital treasury
      margin = base net margin at tier 0 (scale economy adds +1.2%/tier)
      vol    = daily revenue volatility (sigma)
@@ -37238,6 +37238,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     { id: 'courier', name: 'Courier & Logistics', icon: '🚚', group: 0, entry: 7000, margin: 0.16, vol: 0.10, mult: 6, roi: 0.209, emp: 1.4, sector: 'Transportation',
       tiers: ['1 Delivery Car', 'Small Van Fleet', 'Box Trucks', 'City Depot', 'Regional Warehouses', 'National Network', 'Global Logistics Giant'],
       good: 'You landed a big e-commerce delivery contract!', bad: 'Fuel prices spiked and a van broke down on route.' },
+    { id: 'medcourier', name: 'Medical Courier', icon: '🏥', group: 0, entry: 14000, margin: 0.24, vol: 0.12, mult: 7, roi: 0.217, emp: 1.1, sector: 'Healthcare',
+      tiers: ['1 Medical Courier Car', 'Certified Courier Team', 'Hospital Contracts', 'Regional Medical Routes', 'Cold-Chain Fleet', 'National Medical Network', 'Medical Logistics Empire'],
+      good: 'A hospital network signed you for all lab-sample runs!', bad: 'A time-critical sample arrived late — the contract is at risk.' },
+    { id: 'gigcourier', name: 'Gig Economy Courier', icon: '🛵', group: 0, entry: 5000, margin: 0.11, vol: 0.16, mult: 6, roi: 0.201, emp: 2.4, sector: 'Transportation', season: { amp: 0.20, peakDay: 350 },
+      tiers: ['1 Gig Driver', 'Gig Driver Pool', 'City Gig Fleet', 'Restaurant Partner Network', 'Regional Gig Network', 'Gig Platform', 'Gig Delivery Empire'],
+      good: 'Surge pricing weekend — your drivers could not keep up with orders!', bad: 'Half your gig drivers quit for a rival app.' },
+    { id: 'lastmile', name: 'Last-Mile Delivery', icon: '📦', group: 0, entry: 22000, margin: 0.14, vol: 0.11, mult: 7, roi: 0.209, emp: 1.5, sector: 'Transportation',
+      tiers: ['1 Delivery Van', 'Van Fleet', 'City Delivery Station', 'Route-Dense Network', 'Regional Stations', 'National Last-Mile Network', 'Last-Mile Empire'],
+      good: 'A giant retailer handed you their city delivery routes!', bad: 'A warehouse backlog left vans idle and drivers paid.' },
     { id: 'cleaning', name: 'Cleaning Services', icon: '🧹', group: 0, entry: 5000, margin: 0.24, vol: 0.07, mult: 5, roi: 0.217, emp: 4.5, sector: 'Consumer Services',
       tiers: ['1 Cleaning Crew', 'Residential Routes', 'Commercial Contracts', 'City Crews', 'Regional Offices', 'Cleaning Franchise', 'National Cleaning Empire'],
       good: 'A property manager signed you for 40 buildings!', bad: 'A client blamed your crew for damage and withheld payment.' },
@@ -37456,10 +37465,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   var INS_LEVELS = ['None', 'Basic', 'Standard', 'Premium'];
   var INS_COVER_FRAC = [0, 0.5, 0.75, 0.9];
   /* consumer-facing categories remit sales tax; food/health get inspections */
-  var SALES_TAX_CATS = { salon: 1, retail: 1, grocery: 1, pharmacy: 1, fitness: 1, restaurant: 1, coffee: 1, bakery: 1, brewery: 1, hotel: 1, dealership: 1, carrental: 1, taxi: 1, fashion: 1, jewelry: 1, sports: 1, casino: 1, petcare: 1, daycare: 1, tutoring: 1, autorepair: 1, cleaning: 1, landscaping: 1 };
-  var INSPECT_CATS = { restaurant: 1, coffee: 1, bakery: 1, grocery: 1, pharmacy: 1, clinics: 1, daycare: 1, salon: 1, fitness: 1, petcare: 1, brewery: 1, hotel: 1, casino: 1 };
-  var ELASTICITY = { salon: 1.0, courier: 1.0, cleaning: 1.1, landscaping: 1.0, autorepair: 0.9, retail: 1.3, grocery: 1.4, pharmacy: 0.6, fitness: 1.1, daycare: 0.8, tutoring: 1.0, petcare: 0.8, restaurant: 1.1, coffee: 1.1, bakery: 1.0, brewery: 1.0, farming: 0.6, fishing: 0.6, construction: 0.8, realestate: 0.9, propmgmt: 0.7, hotel: 1.1, dealership: 1.1, carrental: 1.1, taxi: 1.2, trucking: 0.8, lawfirm: 0.6, accounting: 0.7, insurance: 0.8, bank: 0.5, clinics: 0.6, tech: 1.4, gamestudio: 1.3, media: 1.1, movie: 1.0, music: 1.0, fashion: 1.2, jewelry: 0.7, manufacturing: 0.9, mining: 0.4, oilgas: 0.4, solar: 0.8, airlines: 1.2, shipping: 0.7, sports: 0.8, casino: 0.7, space: 0.5 };
-  var DISASTER_RISK = { manufacturing: 1.6, mining: 1.8, oilgas: 1.8, restaurant: 1.4, construction: 1.6, trucking: 1.4, fishing: 1.5, farming: 1.4, hotel: 1.2, casino: 1.2, airlines: 1.3, shipping: 1.3, space: 1.6, tech: 0.5, lawfirm: 0.4, accounting: 0.4, tutoring: 0.5, media: 0.6, bank: 0.6 };
+  var SALES_TAX_CATS = { salon: 1, retail: 1, grocery: 1, pharmacy: 1, fitness: 1, restaurant: 1, coffee: 1, bakery: 1, brewery: 1, hotel: 1, dealership: 1, carrental: 1, taxi: 1, fashion: 1, jewelry: 1, sports: 1, casino: 1, petcare: 1, daycare: 1, tutoring: 1, autorepair: 1, cleaning: 1, landscaping: 1, gigcourier: 1 };
+  var INSPECT_CATS = { restaurant: 1, coffee: 1, bakery: 1, grocery: 1, pharmacy: 1, clinics: 1, daycare: 1, salon: 1, fitness: 1, petcare: 1, brewery: 1, hotel: 1, casino: 1, medcourier: 1 };
+  var ELASTICITY = { salon: 1.0, courier: 1.0, cleaning: 1.1, landscaping: 1.0, autorepair: 0.9, retail: 1.3, grocery: 1.4, pharmacy: 0.6, fitness: 1.1, daycare: 0.8, tutoring: 1.0, petcare: 0.8, restaurant: 1.1, coffee: 1.1, bakery: 1.0, brewery: 1.0, farming: 0.6, fishing: 0.6, construction: 0.8, realestate: 0.9, propmgmt: 0.7, hotel: 1.1, dealership: 1.1, carrental: 1.1, taxi: 1.2, trucking: 0.8, lawfirm: 0.6, accounting: 0.7, insurance: 0.8, bank: 0.5, clinics: 0.6, tech: 1.4, gamestudio: 1.3, media: 1.1, movie: 1.0, music: 1.0, fashion: 1.2, jewelry: 0.7, manufacturing: 0.9, mining: 0.4, oilgas: 0.4, solar: 0.8, airlines: 1.2, shipping: 0.7, sports: 0.8, casino: 0.7, space: 0.5, medcourier: 0.55, gigcourier: 1.3, lastmile: 0.9 };
+  var DISASTER_RISK = { manufacturing: 1.6, mining: 1.8, oilgas: 1.8, restaurant: 1.4, construction: 1.6, trucking: 1.4, fishing: 1.5, farming: 1.4, hotel: 1.2, casino: 1.2, airlines: 1.3, shipping: 1.3, space: 1.6, tech: 0.5, lawfirm: 0.4, accounting: 0.4, tutoring: 0.5, media: 0.6, bank: 0.6, medcourier: 1.2, gigcourier: 1.1, lastmile: 1.15 };
   var FIRST_NAMES = ['Alex', 'Jordan', 'Taylor', 'Morgan', 'Casey', 'Riley', 'Jamie', 'Sam', 'Chris', 'Pat', 'Robin', 'Dana', 'Lee', 'Kim', 'Jo', 'Avery', 'Quinn', 'Skyler', 'Devon', 'Emerson'];
   var LAST_NAMES = ['Garcia', 'Nguyen', 'Smith', 'Johnson', 'Lee', 'Patel', 'Brown', 'Kim', 'Tran', 'Pham', 'Wilson', 'Davis', 'Lopez', 'Clark', 'Hall', 'Young', 'King', 'Wright', 'Scott', 'Green'];
 
@@ -37538,6 +37547,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.bonusUntilDay === undefined) co.bonusUntilDay = 0;
     if (co.caseSeq === undefined) co.caseSeq = 1;
     co._mgmt = true;
+    ensureEmpire(co, state);
     return co;
   }
   function entityOf(co) { return ENTITIES[co.entity] || ENTITIES.llc; }
@@ -37579,7 +37589,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function ensureCompanies(state) {
     if (!state) return [];
     if (!Array.isArray(state.companies)) state.companies = [];
-    state.companies.forEach(function (co) { ensureMgmt(co, state); });
+    state.companies.forEach(function (co) { ensureMgmt(co, state); ensureEmpire(co, state); });
     return state.companies;
   }
   function findCompany(state, id) {
@@ -37639,6 +37649,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
      sales/pricing/marketing/quality/supplier levers can earn them back. */
   function dailyEconomics(state, co) {
     ensureMgmt(co, state);
+    ensureEmpire(co, state);
     var cat = CAT_MAP[co.catId];
     var assets = assetValue(co);
     var boost = smallScaleBoost(assets);
@@ -37675,17 +37686,24 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var brandFactor = 1 + (co.brand / 100) * 0.25;
     var qualityFactor = 1 + (co.quality - 1) * 0.03;
     var repFactor = 0.86 + 0.20 * (co.rep / 100);
+    var satFactor = 1 + ((co.sat === undefined ? 70 : co.sat) - 70) * 0.002;
+    var mktFactor = marketFactor(state, co);
+    var syn = synergyFor(state, co);
+    var loc = locationFactor(state, co);
     var rev = baseRev * eff * econ * staffFactor * moraleFactor * salesBoost *
-      brandFactor * qualityFactor * repFactor * (1 + (co.mktBoost || 0)) * priceIdx * volume;
+      brandFactor * qualityFactor * repFactor * (1 + (co.mktBoost || 0)) * priceIdx * volume *
+      satFactor * mktFactor * (1 + syn.rev) * loc.factor;
     if (co.entity === 'partnership') rev *= 1.05;
     if (co.protest) rev *= (1 - co.protest.severity);
     if (co.strikeDays > 0) rev *= 0.15;
     if (co.closedDays > 0) rev = 0;
     /* costs */
-    var salesVol = clamp(staffFactor * moraleFactor * salesBoost * brandFactor * qualityFactor * repFactor * (1 + (co.mktBoost || 0)) * volume, 0.2, 2);
+    var salesVol = clamp(staffFactor * moraleFactor * salesBoost * brandFactor * qualityFactor * repFactor * (1 + (co.mktBoost || 0)) * volume * satFactor * mktFactor * loc.factor, 0.2, 2.6);
     var cogs = nonLabor * 0.65 * salesVol;
     if (co.supplier.discount > 0 && state && state.day <= co.supplier.untilDay) cogs *= (1 - co.supplier.discount);
-    var fixedOpex = nonLabor * 0.35;
+    cogs *= (1 - syn.cogs);
+    if (co.catId === 'lastmile') cogs *= (1 - Math.min(0.08, Math.max(0, loc.count - 1) * 0.02)); /* route density */
+    var fixedOpex = nonLabor * 0.35 + baseRev * loc.rentFrac;
     var payroll = 0;
     ['workers', 'sales', 'support'].forEach(function (role) {
       SKILL_IDS.forEach(function (sk) {
@@ -37694,6 +37712,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     });
     if (co.union && co.union.contract) payroll *= 1.04; /* union benefits */
     if (co.strikeDays > 0) payroll *= 0.3;
+    payroll *= loc.wageFactor;
     var mgrSalaries = managerSalaries(co);
     var ent = entityOf(co);
     var payrollTax = payroll * 0.04 * ent.payrollTaxFactor;
@@ -37728,7 +37747,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       accountantCost: accountantCost, legalCost: legalCost,
       insuranceCost: insuranceCost, incomeTaxAccr: incomeTaxAccr,
       staffFactor: staffFactor, ratio: ratio, salesBoost: salesBoost,
-      supportRatio: supportRatio, volume: volume
+      supportRatio: supportRatio, volume: volume,
+      satFactor: satFactor, marketFactor: mktFactor, synergyRev: syn.rev,
+      synergyCogs: syn.cogs, locFactor: loc.factor, share: marketShares(state, co).player
     };
   }
 
@@ -37991,6 +38012,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     logHuman(state, '💀 ' + co.name + ' went bankrupt. Equity wiped out.');
     co.treasury = 0; co.debt = 0; co.taxDebt = 0; co.tiers = [0, 0, 0, 0, 0, 0, 0];
     co.staff = emptyStaff(); co.lawsuits = []; co.union = null; co.protest = null; co.strikeDays = 0;
+    co.priceWar = null; co.rivalBid = null; co.locations = [{ id: 'houston', level: 1, sinceDay: state.day }];
     co.listed = false;
   }
 
@@ -38127,7 +38149,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     for (var i = 0; i < 6; i++) {
       var role = roles[i];
       var roll = rng.next();
-      var skill = roll < 0.4 ? 'junior' : roll < 0.85 ? 'standard' : 'expert';
+      var expertCut = 0.85 - clamp(((co.sat || 70) - 70) * 0.002 + ((co.rep || 70) - 70) * 0.001, -0.08, 0.1);
+      var skill = roll < 0.4 ? 'junior' : roll < expertCut ? 'standard' : 'expert';
       var ask = rng.range(0.85, 1.25);
       list.push({
         id: 'cand' + state.day + '_' + i + '_' + Math.floor(rng.next() * 1e6),
@@ -38695,6 +38718,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.treasury < 0) target -= 60;
     target -= Math.min(60, co.lawsuits.length * 15);
     target += clamp((co.rep - 70) * 0.8, -40, 40);
+    target += clamp(((co.sat === undefined ? 70 : co.sat) - 70) * 0.4, -20, 20);
     target = clamp(target, 320, 840);
     co.creditScore = Math.round(clamp(co.creditScore + (target - co.creditScore) * 0.02, 300, 850));
     return co.creditScore;
@@ -38764,6 +38788,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (d.close) co.closedDays = Math.max(co.closedDays, rng.int(2, 6));
     co.safety = clamp(co.safety - 8, 0, 100);
     co.rep = clamp(co.rep - 4, 0, 100);
+    co.sat = clamp((co.sat === undefined ? 70 : co.sat) - 5, 0, 100);
     pushEvent(state, co, d.text + ' Loss ' + fmtCompact(loss) + (payout > 0 ? ' — insurance paid ' + fmtCompact(payout) + '.' : ' — UNINSURED, you eat the whole loss.'), false, true);
     logHuman(state, '🚨 ' + co.name + ' disaster: -' + fmtMoney(loss - payout, 0) + ' net' + (payout ? ' (insurance covered ' + fmtMoney(payout, 0) + ')' : ' (no insurance)') + '.');
     return -(loss - payout);
@@ -38814,12 +38839,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var protestP = 0.0008;
       if (co.pricing > 1.15) protestP += 0.0015;
       if (co.quality === 0) protestP += 0.0012;
+      if ((co.sat === undefined ? 70 : co.sat) < 45) protestP += 0.0015;
       if (state.day - co.lastLayoffDay < 45) protestP += 0.0012;
       if (['oilgas', 'mining', 'fashion', 'manufacturing', 'bank', 'casino'].indexOf(co.catId) >= 0) protestP += 0.0008;
       if (rng.next() < protestP) {
         var causes = ['labor practices', 'environmental impact', 'high prices', 'a viral scandal', 'worker treatment'];
         co.protest = { severity: Number(rng.range(0.05, 0.20).toFixed(3)), daysLeft: rng.int(20, 60), cause: rng.pick(causes), ignored: false };
         co.rep = clamp(co.rep - 6, 0, 100);
+        co.sat = clamp((co.sat === undefined ? 70 : co.sat) - 6, 0, 100);
         pushEvent(state, co, '📢 PROTESTS outside ' + co.name + ' over ' + co.protest.cause + '! Revenue is taking a hit. Respond in the Legal tab.', false, true);
         logHuman(state, '📢 Protest at ' + co.name + ' over ' + co.protest.cause + '.');
       }
@@ -38841,6 +38868,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var mitigated = Math.round(fine * (1 - co.legal * 0.15));
       extra -= mitigated;
       co.rep = clamp(co.rep - 10, 0, 100);
+      co.sat = clamp((co.sat === undefined ? 70 : co.sat) - 8, 0, 100);
       pushEvent(state, co, '📰 Whistleblower scandal at ' + co.name + '! Regulators fined you ' + fmtCompact(mitigated) + (co.legal ? ' (legal team softened the blow)' : '') + '.', false, true);
     }
     if (val >= 25000000 && rng.next() < 0.0012) {
@@ -38911,6 +38939,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     co.lawsuits.slice().forEach(function (suit) { settleLawsuit(state, co, suit.id); });
     if (co.protest) { co.protest = null; }
+    co.rivalBid = null;
     if (co.strikeDays > 0) co.strikeDays = 0;
   }
   /* ---------- daily tick ---------- */
@@ -38938,8 +38967,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var cat = CAT_MAP[co.catId];
     if (!cat) return;
     ensureMgmt(co, state);
+    ensureEmpire(co, state);
     if (co.listed && !co.control) { aiManageCompany(state, co, rng); aiManageMgmt(state, co); }
+    var empireExtra = empireTick(state, co, rng);
     var eco = dailyEconomics(state, co);
+    updateSatisfaction(state, co, eco, rng);
     var noise = clamp(rng.normal(0, cat.vol), -0.85, 1.6);
     var rev = eco.rev * (1 + noise);
     var expNoiseF = 0.85 + 0.15 * (1 + noise);
@@ -38959,6 +38991,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       eventNet -= loss;
       pushEvent(state, co, (rng.next() < 0.6 ? cat.bad : rng.pick(GENERIC_BAD)) + ' (-' + fmtCompact(loss) + ')', false, loss > 50000);
     }
+    eventNet += empireExtra;
     eventNet += disasterRoll(state, co, rng, eco);
     eventNet += pressureTick(state, co, rng, eco);
     moraleAndTurnover(state, co, rng, eco);
@@ -38966,7 +38999,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.mktBoost = (co.mktBoost || 0) * 0.97;
     co.brand = clamp(co.brand * 0.999, 0, 100);
     co.safety = clamp(co.safety + (80 - co.safety) * 0.01, 0, 100);
-    var repTarget = clamp(52 + co.quality * 18, 40, 92);
+    var repTarget = clamp(34 + co.quality * 12 + (co.sat || 70) * 0.35, 35, 95);
     co.rep = clamp(co.rep + (repTarget - co.rep) * 0.005, 0, 100);
     if (co.strikeDays > 0) co.strikeDays -= 1;
     if (co.closedDays > 0) co.closedDays -= 1;
@@ -39164,6 +39197,533 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
 
   /* =========================================================================
+     EMPIRE CORE (Dec 13, 2026) — Jesse: "Build all" + customer satisfaction
+     + 3 courier industries. Rival AI companies + market share + price wars
+     + buyouts, synergies between owned companies, customer satisfaction /
+     reviews / reputation, cities & countries expansion, roster 47 -> 50.
+     Rivals are private this batch (listed rivals deferred — not half-built).
+     Migration defaults are neutral: satisfaction 70 (factor 1.0), rivals
+     spawn around the company with baseShare = current share (market factor
+     1.0), home city only, plateau grace 180 days. Empire effects bite only
+     through choices, neglect, or scale.
+     ========================================================================= */
+  var PLACES = [
+    { id: 'houston', name: 'Houston', country: 'USA', flag: '🇺🇸', market: 1.0, cost: 1.0, wage: 1.0, risk: 0 },
+    { id: 'dallas', name: 'Dallas', country: 'USA', flag: '🇺🇸', market: 1.05, cost: 1.05, wage: 1.02, risk: 0 },
+    { id: 'austin', name: 'Austin', country: 'USA', flag: '🇺🇸', market: 0.95, cost: 1.15, wage: 1.08, risk: 0 },
+    { id: 'sanantonio', name: 'San Antonio', country: 'USA', flag: '🇺🇸', market: 0.85, cost: 0.9, wage: 0.94, risk: 0 },
+    { id: 'chicago', name: 'Chicago', country: 'USA', flag: '🇺🇸', market: 1.25, cost: 1.25, wage: 1.15, risk: 0 },
+    { id: 'newyork', name: 'New York', country: 'USA', flag: '🇺🇸', market: 1.6, cost: 1.8, wage: 1.45, risk: 0 },
+    { id: 'losangeles', name: 'Los Angeles', country: 'USA', flag: '🇺🇸', market: 1.45, cost: 1.6, wage: 1.35, risk: 0 },
+    { id: 'miami', name: 'Miami', country: 'USA', flag: '🇺🇸', market: 1.1, cost: 1.2, wage: 1.1, risk: 0 },
+    { id: 'seattle', name: 'Seattle', country: 'USA', flag: '🇺🇸', market: 1.1, cost: 1.3, wage: 1.25, risk: 0 },
+    { id: 'denver', name: 'Denver', country: 'USA', flag: '🇺🇸', market: 0.95, cost: 1.05, wage: 1.05, risk: 0 },
+    { id: 'canada', name: 'Toronto', country: 'Canada', flag: '🇨🇦', market: 1.1, cost: 1.25, wage: 1.1, risk: 0.4 },
+    { id: 'mexico', name: 'Mexico City', country: 'Mexico', flag: '🇲🇽', market: 1.0, cost: 0.75, wage: 0.65, risk: 0.9 },
+    { id: 'uk', name: 'London', country: 'United Kingdom', flag: '🇬🇧', market: 1.4, cost: 1.65, wage: 1.3, risk: 0.5 },
+    { id: 'germany', name: 'Berlin', country: 'Germany', flag: '🇩🇪', market: 1.25, cost: 1.4, wage: 1.25, risk: 0.4 },
+    { id: 'japan', name: 'Tokyo', country: 'Japan', flag: '🇯🇵', market: 1.45, cost: 1.6, wage: 1.2, risk: 0.6 },
+    { id: 'australia', name: 'Sydney', country: 'Australia', flag: '🇦🇺', market: 1.0, cost: 1.3, wage: 1.2, risk: 0.5 }
+  ];
+  var PLACE_MAP = {};
+  PLACES.forEach(function (p) { PLACE_MAP[p.id] = p; });
+  /* synergy graph: [catA, catB, revenueBonus, cogsDiscount, label] — every
+     one of the 50 categories appears in at least one pair (test-verified) */
+  var SYNERGIES = [
+    ['salon', 'fitness', 0.012, 0.004, 'Beauty + wellness bundle'],
+    ['salon', 'daycare', 0.010, 0.004, 'Family bundle'],
+    ['salon', 'fashion', 0.012, 0.004, 'Look-good bundle'],
+    ['courier', 'retail', 0.013, 0.008, 'Delivery for your stores'],
+    ['courier', 'trucking', 0.012, 0.010, 'Freight + last leg'],
+    ['medcourier', 'pharmacy', 0.015, 0.008, 'Prescription delivery'],
+    ['medcourier', 'clinics', 0.017, 0.008, 'Lab-sample runs'],
+    ['gigcourier', 'restaurant', 0.017, 0.006, 'Food delivery fleet'],
+    ['gigcourier', 'coffee', 0.013, 0.006, 'Coffee runs'],
+    ['gigcourier', 'taxi', 0.012, 0.008, 'Shared driver pool'],
+    ['lastmile', 'retail', 0.017, 0.010, 'E-commerce delivery'],
+    ['lastmile', 'grocery', 0.015, 0.008, 'Grocery delivery'],
+    ['lastmile', 'pharmacy', 0.013, 0.008, 'Pharmacy delivery'],
+    ['cleaning', 'propmgmt', 0.013, 0.008, 'Turnover cleaning'],
+    ['cleaning', 'hotel', 0.012, 0.006, 'Hotel housekeeping'],
+    ['landscaping', 'construction', 0.012, 0.008, 'Build + grounds'],
+    ['landscaping', 'propmgmt', 0.012, 0.006, 'Grounds contracts'],
+    ['autorepair', 'dealership', 0.015, 0.008, 'Sales + service'],
+    ['autorepair', 'carrental', 0.013, 0.010, 'Fleet maintenance'],
+    ['autorepair', 'taxi', 0.012, 0.010, 'Taxi maintenance'],
+    ['retail', 'fashion', 0.013, 0.008, 'Fashion in your stores'],
+    ['retail', 'manufacturing', 0.015, 0.012, 'Factory-direct'],
+    ['grocery', 'farming', 0.015, 0.012, 'Farm to shelf'],
+    ['grocery', 'bakery', 0.012, 0.008, 'Bakery aisle'],
+    ['grocery', 'petcare', 0.010, 0.006, 'Pet aisle'],
+    ['pharmacy', 'clinics', 0.013, 0.006, 'Clinic + pharmacy'],
+    ['fitness', 'daycare', 0.010, 0.004, 'Parents + kids'],
+    ['daycare', 'tutoring', 0.013, 0.004, 'Education ladder'],
+    ['tutoring', 'tech', 0.013, 0.004, 'Learning platform'],
+    ['petcare', 'grocery', 0.008, 0.004, 'Pet supplies'],
+    ['restaurant', 'farming', 0.013, 0.012, 'Farm to table'],
+    ['restaurant', 'fishing', 0.013, 0.012, 'Seafood supply'],
+    ['restaurant', 'brewery', 0.013, 0.008, 'House brews'],
+    ['coffee', 'bakery', 0.013, 0.006, 'Coffee + pastries'],
+    ['farming', 'manufacturing', 0.012, 0.010, 'Food processing'],
+    ['construction', 'realestate', 0.013, 0.006, 'Build + sell'],
+    ['construction', 'solar', 0.012, 0.008, 'Solar builds'],
+    ['realestate', 'propmgmt', 0.013, 0.006, 'Sell + manage'],
+    ['realestate', 'bank', 0.013, 0.004, 'Mortgage pipeline'],
+    ['hotel', 'carrental', 0.012, 0.006, 'Guest cars'],
+    ['hotel', 'taxi', 0.010, 0.004, 'Guest rides'],
+    ['hotel', 'casino', 0.015, 0.006, 'Casino resort'],
+    ['dealership', 'carrental', 0.012, 0.008, 'Fleet supply'],
+    ['trucking', 'shipping', 0.013, 0.010, 'Port to door'],
+    ['lawfirm', 'accounting', 0.013, 0.004, 'Professional bundle'],
+    ['lawfirm', 'realestate', 0.010, 0.004, 'Closings'],
+    ['accounting', 'bank', 0.012, 0.004, 'Business banking'],
+    ['insurance', 'bank', 0.015, 0.006, 'Bank + insurance'],
+    ['insurance', 'clinics', 0.012, 0.004, 'Health plans'],
+    ['tech', 'media', 0.015, 0.004, 'Platform + content'],
+    ['tech', 'gamestudio', 0.013, 0.004, 'Engine + games'],
+    ['tech', 'space', 0.013, 0.006, 'Software for rockets'],
+    ['gamestudio', 'media', 0.012, 0.004, 'Games + streaming'],
+    ['media', 'movie', 0.013, 0.006, 'Studio + streaming'],
+    ['media', 'music', 0.012, 0.004, 'Soundtracks + promo'],
+    ['media', 'sports', 0.015, 0.004, 'Broadcast rights'],
+    ['media', 'fashion', 0.010, 0.004, 'Fashion media'],
+    ['movie', 'music', 0.010, 0.004, 'Film scores'],
+    ['fashion', 'jewelry', 0.012, 0.006, 'Luxury bundle'],
+    ['manufacturing', 'solar', 0.012, 0.010, 'Panel factory'],
+    ['manufacturing', 'space', 0.012, 0.008, 'Aerospace parts'],
+    ['mining', 'manufacturing', 0.013, 0.012, 'Raw materials'],
+    ['oilgas', 'trucking', 0.010, 0.008, 'Fuel fleet'],
+    ['airlines', 'hotel', 0.013, 0.006, 'Fly + stay'],
+    ['shipping', 'lastmile', 0.013, 0.010, 'Ship to doorstep'],
+    ['sports', 'casino', 0.012, 0.004, 'Sportsbook nights']
+  ];
+  var RIVAL_PREFIX = ['Apex', 'Summit', 'Prime', 'Metro', 'United', 'Pioneer', 'Crown', 'Liberty', 'Pacific', 'Atlas', 'Vanguard', 'Sterling', 'Harbor', 'Beacon', 'Ironclad'];
+  var RIVAL_SUFFIX = ['Group', 'Holdings', 'Enterprises', 'Partners', 'Industries', 'Co', 'Ventures', 'Alliance'];
+  var REVIEW_POS = [
+    'Best {cat} experience I have had in years. Five stars, easy.',
+    'Fast, friendly, and worth every penny. I tell everyone about this place.',
+    'They fixed my problem before I even finished explaining it.',
+    'Consistently great. This is my go-to now.',
+    'Quality you can actually feel. Rare these days.'
+  ];
+  var REVIEW_MID = [
+    'Decent {cat}. Nothing special, nothing terrible.',
+    'Good value, but the wait was long.',
+    'Fine overall. A few rough edges.',
+    'Prices are fair. Service could be sharper.'
+  ];
+  var REVIEW_NEG = [
+    'Waited forever and nobody seemed to care. Not coming back.',
+    'Quality has really slipped. Used to be good.',
+    'Overpriced for what you get. Shop around first.',
+    'Understaffed and it shows. Chaos.',
+    'One star. I would give zero if I could.'
+  ];
+  function hashSeed(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function compScore(assets, entry, price, quality, brand, sat, locs) {
+    var size = clamp(Math.sqrt(Math.max(assets, entry * 0.5) / entry), 0.7, 6);
+    return size * Math.pow(clamp(price, 0.7, 1.4), -1.1) *
+      (0.85 + clamp(quality, 0, 3) * 0.09) * (1 + clamp(brand, 0, 100) / 400) *
+      (0.75 + clamp(sat, 0, 100) / 200) * (1 + Math.min(0.3, Math.max(0, locs - 1) * 0.05));
+  }
+  function rivalName(rng, cat, taken) {
+    for (var i = 0; i < 30; i++) {
+      var core = cat.name.replace(/[^A-Za-z ]/g, '').split(' ')[0];
+      var n = rng.pick(RIVAL_PREFIX) + ' ' + core + ' ' + rng.pick(RIVAL_SUFFIX);
+      if (!taken[n]) { taken[n] = 1; return n; }
+    }
+    return 'Rival ' + cat.name + ' ' + rng.int(2, 99);
+  }
+  function spawnRival(state, co, rng, scaleMult, taken) {
+    var cat = CAT_MAP[co.catId];
+    var postures = ['price', 'quality', 'brand', 'balanced'];
+    var posture = rng.pick(postures);
+    var base = Math.max(cat.entry, assetValue(co));
+    var assets = Math.round(base * scaleMult * rng.range(0.8, 1.25));
+    return {
+      id: 'rv' + state.day + '_' + Math.floor(rng.next() * 1e9),
+      name: rivalName(rng, cat, taken || {}),
+      assets: assets,
+      price: posture === 'price' ? rng.range(0.85, 0.95) : posture === 'quality' ? rng.range(1.05, 1.2) : rng.range(0.95, 1.08),
+      quality: posture === 'quality' ? rng.range(1.8, 2.8) : posture === 'price' ? rng.range(0.2, 1.0) : rng.range(0.8, 1.8),
+      brand: posture === 'brand' ? rng.range(35, 70) : rng.range(5, 35),
+      sat: posture === 'quality' ? rng.range(72, 88) : posture === 'price' ? rng.range(45, 65) : rng.range(58, 78),
+      health: rng.range(45, 85),
+      posture: posture,
+      city: rng.pick(PLACES.slice(0, 10)).id,
+      bornDay: state.day, cooldownDay: 0
+    };
+  }
+  function ensureEmpire(co, state) {
+    if (!co) return co;
+    var day = state ? state.day : (co.foundedDay || 1);
+    if (co.sat === undefined) co.sat = 70;
+    if (!Array.isArray(co.reviews)) co.reviews = [];
+    if (co.lastReviewDay === undefined) co.lastReviewDay = day;
+    if (!Array.isArray(co.locations) || !co.locations.length) {
+      co.locations = [{ id: 'houston', level: 1, sinceDay: co.foundedDay || day }];
+    }
+    if (co.plateauGraceDay === undefined) co.plateauGraceDay = day + 180;
+    if (co.priceWar === undefined) co.priceWar = null;
+    if (co.rivalBid === undefined) co.rivalBid = null;
+    if (!Array.isArray(co.rivals)) {
+      var rng = makeRng(hashSeed(co.name + '|' + co.catId + '|' + co.foundedDay + '|' + co.totalInvested));
+      var taken = {}; taken[co.name] = 1;
+      var scales = [0.6, 1.0, 1.8, 3.2];
+      co.rivals = scales.map(function (s) { return spawnRival(state || { day: day }, co, rng, s, taken); });
+      var ms = marketShares(state, co);
+      co.baseShare = ms.player;
+      co.othersScore = ms.othersScore;
+    }
+    if (co.baseShare === undefined || !(co.baseShare > 0)) co.baseShare = marketShares(state, co).player;
+    if (co.othersScore === undefined) co.othersScore = marketShares(state, co).othersScore;
+    return co;
+  }
+  function marketShares(state, co) {
+    var cat = CAT_MAP[co.catId];
+    if (!cat) return { player: 1, rivals: [], others: 0, othersScore: 0 };
+    var pScore = compScore(assetValue(co), cat.entry, co.pricing || 1, co.quality || 0,
+      co.brand || 0, co.sat === undefined ? 70 : co.sat, (co.locations || []).length || 1);
+    var rScores = (co.rivals || []).map(function (r) {
+      return compScore(r.assets, cat.entry, r.price, r.quality, r.brand, r.sat, 2);
+    });
+    var othersScore = co.othersScore !== undefined ? co.othersScore :
+      (pScore + rScores.reduce(function (a, b) { return a + b; }, 0)) * 0.28;
+    var total = pScore + othersScore + rScores.reduce(function (a, b) { return a + b; }, 0);
+    return {
+      player: total > 0 ? pScore / total : 1,
+      rivals: rScores.map(function (s) { return total > 0 ? s / total : 0; }),
+      others: total > 0 ? othersScore / total : 0,
+      othersScore: othersScore
+    };
+  }
+  function marketFactor(state, co) {
+    if (!co.rivals || !co.baseShare) return 1;
+    var share = marketShares(state, co).player;
+    return clamp(Math.pow(Math.max(0.001, share) / co.baseShare, 0.25), 0.72, 1.35);
+  }
+  function synergyFor(state, co) {
+    var out = { rev: 0, cogs: 0, pairs: [], hints: [] };
+    if (!state || !Array.isArray(state.companies)) return out;
+    var owned = {};
+    state.companies.forEach(function (c) {
+      if (c !== co && !c.bankrupt) (owned[c.catId] = owned[c.catId] || []).push(c);
+    });
+    var active = [];
+    SYNERGIES.forEach(function (s) {
+      var other = null;
+      if (s[0] === co.catId && owned[s[1]]) other = owned[s[1]][0];
+      else if (s[1] === co.catId && owned[s[0]]) other = owned[s[0]][0];
+      else if (s[0] === co.catId) out.hints.push({ catId: s[1], rev: s[2], cogs: s[3], label: s[4] });
+      else if (s[1] === co.catId) out.hints.push({ catId: s[0], rev: s[2], cogs: s[3], label: s[4] });
+      if (other) active.push({ catId: other.catId, name: other.name, rev: s[2], cogs: s[3], label: s[4] });
+    });
+    active.sort(function (a, b) { return b.rev - a.rev; });
+    var factors = [1, 0.7, 0.5, 0.35, 0.25];
+    active.forEach(function (p, i) {
+      var f = factors[Math.min(i, factors.length - 1)];
+      p.effRev = p.rev * f; p.effCogs = p.cogs * f;
+      out.rev += p.effRev; out.cogs += p.effCogs;
+    });
+    out.rev = Math.min(0.08, out.rev);
+    out.cogs = Math.min(0.07, out.cogs);
+    out.pairs = active;
+    return out;
+  }
+  function locationFactor(state, co) {
+    var locs = co.locations || [{ id: 'houston', level: 1 }];
+    var boost = 0, rentFrac = 0, wageSum = 0, wageN = 0;
+    var sorted = locs.slice().sort(function (a, b) {
+      return (PLACE_MAP[b.id] ? PLACE_MAP[b.id].market : 1) - (PLACE_MAP[a.id] ? PLACE_MAP[a.id].market : 1);
+    });
+    var nonHome = 0;
+    sorted.forEach(function (l) {
+      var p = PLACE_MAP[l.id] || PLACES[0];
+      wageSum += p.wage * l.level; wageN += l.level;
+      if (l.id === 'houston' && l.level <= 1) return;
+      var levels = l.id === 'houston' ? l.level - 1 : l.level;
+      for (var i = 0; i < levels; i++) {
+        var f = [1, 0.75, 0.55, 0.4][Math.min(nonHome, 3)];
+        boost += 0.11 * p.market * f;
+        rentFrac += 0.028 * p.cost * f;
+        nonHome++;
+      }
+    });
+    var plateau = 1;
+    var cat = CAT_MAP[co.catId];
+    if (cat && locs.length <= 1 && assetValue(co) > cat.entry * 100 &&
+        state && state.day > (co.plateauGraceDay || 0)) {
+      plateau = 1 - Math.min(0.12, Math.log10(assetValue(co) / (cat.entry * 100)) * 0.08);
+    }
+    return {
+      factor: Math.min(1.55, 1 + boost) * plateau,
+      rentFrac: rentFrac,
+      wageFactor: wageN ? wageSum / wageN : 1,
+      plateau: plateau, count: locs.length
+    };
+  }
+  function expandCost(state, co, placeId) {
+    var cat = CAT_MAP[co.catId];
+    var p = PLACE_MAP[placeId];
+    if (!cat || !p) return 0;
+    var cur = null;
+    (co.locations || []).forEach(function (l) { if (l.id === placeId) cur = l; });
+    var level = cur ? cur.level : 0;
+    return Math.round((cat.entry * 0.25 + assetValue(co) * 0.02) * p.cost * (1 + level * 0.9));
+  }
+  function expandLocation(state, co, placeId) {
+    ensureEmpire(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var p = PLACE_MAP[placeId];
+    if (!p) return { ok: false, error: 'Unknown place.' };
+    var cur = null;
+    co.locations.forEach(function (l) { if (l.id === placeId) cur = l; });
+    if (cur && cur.level >= 3) return { ok: false, error: p.name + ' is already maxed (level 3).' };
+    var cost = expandCost(state, co, placeId);
+    if (co.treasury < cost) return { ok: false, error: 'Expansion to ' + p.name + ' needs ' + fmtMoney(cost, 0) + ' treasury (has ' + fmtMoney(co.treasury, 0) + ').' };
+    co.treasury = r2(co.treasury - cost);
+    if (cur) cur.level += 1;
+    else co.locations.push({ id: placeId, level: 1, sinceDay: state.day });
+    pushEvent(state, co, '🌎 ' + co.name + ' expanded into ' + p.name + (p.country !== 'USA' ? ', ' + p.country : '') + ' for ' + fmtCompact(cost) + '.', true, true);
+    logHuman(state, '🌎 ' + co.name + ' expanded to ' + p.name + ' (-' + fmtMoney(cost, 0) + ').');
+    return { ok: true, cost: cost, place: p };
+  }
+  function starsFor(co) {
+    return Math.round(clamp(1 + (co.sat || 70) / 25, 1, 5) * 10) / 10;
+  }
+  function satisfactionTarget(state, co, eco) {
+    var t = [40, 72, 84, 94][co.quality] || 72;
+    t += (1 - (co.pricing || 1)) * 45;
+    if (eco) {
+      if (eco.ratio < 0.9) t -= (0.9 - eco.ratio) * 55;
+      t += Math.min(10, eco.supportRatio * 60);
+    }
+    t += (co.compliance - 1) * 4;
+    t += (co.morale - 70) * 0.12;
+    if ((co.mktBoost || 0) > 0.12 && co.quality <= 1) t -= 8;
+    if (co.protest) t -= 10;
+    t -= Math.min(12, (co.lawsuits || []).length * 4);
+    if (co.strikeDays > 0) t -= 8;
+    return clamp(t, 3, 97);
+  }
+  function updateSatisfaction(state, co, eco, rng) {
+    ensureEmpire(co, state);
+    var target = satisfactionTarget(state, co, eco);
+    co.sat = clamp(co.sat + (target - co.sat) * 0.02, 0, 100);
+    co.rep = clamp(co.rep + ((co.sat * 0.8 + 14) - co.rep) * 0.004, 0, 100);
+    if (state.day - co.lastReviewDay >= 9 && rng.next() < 0.5) {
+      co.lastReviewDay = state.day;
+      var cat = CAT_MAP[co.catId];
+      var stars = clamp(Math.round(starsFor(co) + rng.range(-1.2, 1.2)), 1, 5);
+      var pool = stars >= 4 ? REVIEW_POS : stars === 3 ? REVIEW_MID : REVIEW_NEG;
+      var text = rng.pick(pool).replace('{cat}', cat ? cat.name.toLowerCase() : 'business');
+      co.reviews.unshift({ day: state.day, stars: stars, text: text });
+      if (co.reviews.length > 12) co.reviews.length = 12;
+    }
+    return co.sat;
+  }
+  function rivalValuation(r) {
+    return Math.round(r.assets * clamp(0.8 + r.health / 100, 0.9, 1.6));
+  }
+  function offerBuyout(state, co, rivalId, premiumPct, rng) {
+    ensureEmpire(co, state);
+    rng = rng || browserRng;
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var idx = -1;
+    co.rivals.forEach(function (r, i) { if (r.id === rivalId) idx = i; });
+    if (idx < 0) return { ok: false, error: 'That rival is gone.' };
+    var r = co.rivals[idx];
+    if (state.day < (r.cooldownDay || 0)) return { ok: false, error: r.name + ' will not talk until Day ' + r.cooldownDay + ' after your last offer.' };
+    var premium = clamp(num(premiumPct, 30), 0, 100);
+    var price = Math.round(rivalValuation(r) * (1 + premium / 100));
+    var integration = Math.round(price * 0.03);
+    var total = price + integration;
+    if (co.treasury < total) return { ok: false, error: 'Buyout needs ' + fmtMoney(total, 0) + ' (price ' + fmtMoney(price, 0) + ' + integration). Treasury has ' + fmtMoney(co.treasury, 0) + '.' };
+    var acceptProb = clamp(0.15 + (premium / 100) * 0.75 + (50 - r.health) / 100 * 0.3, 0.05, 0.95);
+    if (rng.next() >= acceptProb) {
+      r.cooldownDay = state.day + 30;
+      r.assets = Math.round(r.assets * 1.02);
+      pushEvent(state, co, '🤝 ' + r.name + ' REJECTED your ' + premium + '%-premium buyout offer (' + fmtCompact(price) + '). They feel stronger now.', false, true);
+      return { ok: true, accepted: false, price: price, acceptProb: acceptProb };
+    }
+    co.treasury = r2(co.treasury - total);
+    var cat = CAT_MAP[co.catId];
+    var topOwned = 0;
+    for (var k = 6; k >= 0; k--) if ((co.tiers[k] || 0) > 0) { topOwned = k; break; }
+    var remaining = r.assets;
+    var addedTiers = 0;
+    for (var kk = Math.min(6, topOwned + 1); kk >= 0 && remaining > 0; kk--) {
+      var cost = tierCost(cat, kk);
+      var n = Math.floor(remaining / cost);
+      if (n > 0) { co.tiers[kk] = (co.tiers[kk] || 0) + n; addedTiers += n; remaining -= n * cost; }
+    }
+    if (addedTiers === 0) { co.tiers[0] = (co.tiers[0] || 0) + 1; addedTiers = 1; }
+    var rivalStaff = Math.max(1, Math.round(r.assets / 10000 * cat.emp * 0.8));
+    co.staff.workers.standard += rivalStaff;
+    var hasCity = co.locations.some(function (l) { return l.id === r.city; });
+    if (!hasCity && PLACE_MAP[r.city]) co.locations.push({ id: r.city, level: 1, sinceDay: state.day });
+    co.rivals.splice(idx, 1);
+    var shareAfter = marketShares(state, co).player;
+    var fine = 0;
+    if (shareAfter > 0.45) {
+      co.antitrustStrikes += 1;
+      fine = Math.round(price * 0.02);
+      co.treasury = r2(co.treasury - fine);
+      pushEvent(state, co, '🏛️ Antitrust regulators fined the ' + r.name + ' acquisition ' + fmtCompact(fine) + ' — you now hold ' + Math.round(shareAfter * 100) + '% of the market (strike ' + co.antitrustStrikes + '/3).', false, true);
+    }
+    pushEvent(state, co, '🤝 ACQUIRED ' + r.name + ' for ' + fmtCompact(price) + ' (+' + premium + '% premium)! Their locations, staff and customers are yours. Market share now ' + Math.round(shareAfter * 100) + '%.', true, true);
+    logHuman(state, '🤝 ' + co.name + ' acquired rival ' + r.name + ' for ' + fmtMoney(total, 0) + ' all-in.');
+    return { ok: true, accepted: true, price: price, total: total, shareAfter: shareAfter, fine: fine, addedTiers: addedTiers, staffMerged: rivalStaff };
+  }
+  function respondPriceWar(state, co, choice) {
+    ensureEmpire(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (!co.priceWar) return { ok: false, error: 'No price war right now.' };
+    var war = co.priceWar;
+    if (choice === 'match') {
+      co.pricing = clamp(war.rivalPrice + 0.02, 0.7, 1.4);
+      war.responded = 'match';
+      pushEvent(state, co, '⚔️ You matched the price war — pricing cut to ' + Math.round(co.pricing * 100) + '% of market. Margins will bleed until someone blinks.', false, false);
+    } else if (choice === 'differentiate') {
+      var spend = clamp(Math.round(assetValue(co) * 0.01), 500, 50000);
+      if (co.treasury < spend) return { ok: false, error: 'Differentiation campaign needs ' + fmtMoney(spend, 0) + ' treasury.' };
+      co.treasury = r2(co.treasury - spend);
+      co._extraToday = (co._extraToday || 0) + spend;
+      co.brand = clamp(co.brand + 8, 0, 100);
+      if (co.quality < 3) co.quality += 1;
+      co.sat = clamp(co.sat + 3, 0, 100);
+      war.responded = 'differentiate';
+      pushEvent(state, co, '⚔️ You answered the price war with quality + brand (' + fmtCompact(spend) + ' campaign). Customers notice the difference.', true, false);
+    } else if (choice === 'ignore') {
+      war.responded = 'ignore';
+      co.sat = clamp(co.sat - 2, 0, 100);
+      pushEvent(state, co, '⚔️ You are ignoring the price war and holding your prices. Share will drift while it lasts.', false, false);
+    } else return { ok: false, error: 'Unknown response.' };
+    return { ok: true, choice: choice };
+  }
+  function acceptRivalBid(state, co) {
+    ensureEmpire(co, state);
+    if (!co.rivalBid) return { ok: false, error: 'No buyout offer on the table.' };
+    if (co.listed) return { ok: false, error: 'Public companies are sold on the market, not by private bid.' };
+    var amount = co.rivalBid.amount;
+    var buyer = co.rivalBid.rivalName;
+    state.human.cash = r2(state.human.cash + amount);
+    if (state.human.taxLedger) {
+      var gain = amount - (co.totalInvested || 0);
+      if (state.day - co.foundedDay >= 365) state.human.taxLedger.longTermGains = num(state.human.taxLedger.longTermGains) + gain;
+      else state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + gain;
+    }
+    var idx = state.companies.indexOf(co);
+    if (idx >= 0) state.companies.splice(idx, 1);
+    if (state.newsFeed) {
+      state.newsFeed.unshift({ day: state.day, cat: 'COMPANY', tag: '🤝 ' + co.name.toUpperCase() + ' SOLD', text: buyer + ' acquired ' + co.name + ' for ' + fmtCompact(amount) + '.' });
+      if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+    }
+    logHuman(state, '🤝 Sold ' + co.name + ' to ' + buyer + ' for ' + fmtMoney(amount, 0) + '.');
+    return { ok: true, amount: amount, buyer: buyer };
+  }
+  function rejectRivalBid(state, co) {
+    ensureEmpire(co, state);
+    if (!co.rivalBid) return { ok: false, error: 'No buyout offer on the table.' };
+    pushEvent(state, co, '🤝 You rejected ' + co.rivalBid.rivalName + "'s " + fmtCompact(co.rivalBid.amount) + ' offer for ' + co.name + '.', true, false);
+    co.rivalBid = null;
+    return { ok: true };
+  }
+  function empireTick(state, co, rng) {
+    ensureEmpire(co, state);
+    var extra = 0;
+    var cat = CAT_MAP[co.catId];
+    if (!cat || co.bankrupt) return 0;
+    var shares = marketShares(state, co);
+    /* rivals grow / shrink / exit / enter */
+    var taken = {}; taken[co.name] = 1;
+    co.rivals.forEach(function (r) { taken[r.name] = 1; });
+    co.rivals = co.rivals.filter(function (r) {
+      var inWar = co.priceWar && co.priceWar.rivalId === r.id;
+      var g = (r.health - 50) / 100 * 0.0006 + (r.posture === 'brand' ? 0.0002 : 0) - (inWar ? 0.0015 : 0);
+      r.assets = Math.max(Math.round(cat.entry * 0.2), Math.round(r.assets * (1 + g + rng.normal(0, 0.002))));
+      r.health = clamp(r.health + (55 - r.health) * 0.005 + rng.normal(0, 0.15) - (inWar ? 0.08 : 0), 0, 100);
+      r.brand = clamp(r.brand * 0.999 + (r.posture === 'brand' ? 0.02 : 0), 0, 100);
+      r.sat = clamp(r.sat + ((r.posture === 'quality' ? 80 : r.posture === 'price' ? 55 : 68) - r.sat) * 0.01, 0, 100);
+      if (!inWar) {
+        var targetPrice = r.posture === 'price' ? 0.9 : r.posture === 'quality' ? 1.12 : 1.0;
+        r.price = clamp(r.price + (targetPrice - r.price) * 0.01, 0.75, 1.3);
+      }
+      if (r.health < 18 && rng.next() < 0.01) {
+        pushEvent(state, co, '💀 Rival ' + r.name + ' went bankrupt and exited the ' + cat.name + ' market. Their customers are up for grabs!', true, true);
+        if (co.priceWar && co.priceWar.rivalId === r.id) co.priceWar = null;
+        return false;
+      }
+      return true;
+    });
+    while (co.rivals.length < 4 && rng.next() < 0.05) {
+      var entrant = spawnRival(state, co, rng, rng.range(0.4, 0.9), taken);
+      co.rivals.push(entrant);
+      pushEvent(state, co, '🆕 New competitor: ' + entrant.name + ' entered the ' + cat.name + ' market (' + entrant.posture + ' strategy).', false, false);
+    }
+    co.othersScore = Math.max(0.1, (co.othersScore || 1) * (1 + rng.normal(0, 0.0005)));
+    /* market equilibrium: the baseline share slowly adapts, so empire
+       effects reward active posture changes (quality, price, buyouts,
+       expansion) instead of permanently taxing a steady company */
+    co.baseShare = clamp(co.baseShare + (shares.player - co.baseShare) * 0.0015, 0.005, 0.9);
+    /* price war start / end */
+    if (co.priceWar && state.day >= co.priceWar.untilDay) {
+      var wr = null;
+      co.rivals.forEach(function (r) { if (r.id === co.priceWar.rivalId) wr = r; });
+      if (wr) { wr.price = 1.0; wr.health = clamp(wr.health - 8, 0, 100); }
+      pushEvent(state, co, '⚔️ The price war with ' + co.priceWar.rivalName + ' is over. Prices normalize.', true, true);
+      co.priceWar = null;
+    }
+    if (!co.priceWar && !(co.listed && !co.control)) {
+      var aggressor = null;
+      co.rivals.forEach(function (r, i) {
+        if (r.posture === 'price' && r.health > 55 && shares.player > (shares.rivals[i] || 0) * 0.8) aggressor = r;
+      });
+      if (aggressor && rng.next() < 0.002) {
+        aggressor.price = 0.82;
+        co.priceWar = { rivalId: aggressor.id, rivalName: aggressor.name, rivalPrice: 0.82, untilDay: state.day + rng.int(30, 90), responded: null };
+        pushEvent(state, co, '⚔️ PRICE WAR! ' + aggressor.name + ' slashed prices to 82% of market. Respond in the Market tab: match, differentiate, or ignore.', false, true);
+        logHuman(state, '⚔️ Price war: ' + aggressor.name + ' vs ' + co.name + '.');
+      }
+    }
+    /* rival bid for the player company */
+    if (co.rivalBid && state.day > co.rivalBid.expiresDay) {
+      pushEvent(state, co, '🤝 ' + co.rivalBid.rivalName + "'s buyout offer expired.", false, false);
+      co.rivalBid = null;
+    }
+    if (!co.rivalBid && !co.listed && co.control && state.day - co.foundedDay > 180 &&
+        valuation(state, co) > cat.entry * 8 && rng.next() < 0.001) {
+      var bidder = co.rivals.length ? rng.pick(co.rivals) : null;
+      if (bidder) {
+        var amount = Math.round(valuation(state, co) * rng.range(1.18, 1.45));
+        co.rivalBid = { rivalName: bidder.name, amount: amount, expiresDay: state.day + 30 };
+        pushEvent(state, co, '🤝 ' + bidder.name + ' offers ' + fmtCompact(amount) + ' to BUY ' + co.name + ' outright (expires Day ' + co.rivalBid.expiresDay + '). Accept or reject on the Overview tab.', true, true);
+        logHuman(state, '🤝 Buyout offer: ' + bidder.name + ' offers ' + fmtMoney(amount, 0) + ' for ' + co.name + '.');
+      }
+    }
+    /* country risk events */
+    (co.locations || []).forEach(function (l) {
+      var p = PLACE_MAP[l.id];
+      if (!p || !p.risk) return;
+      if (rng.next() < 0.0006 * p.risk * l.level) {
+        var swing = Math.round(Math.max(200, assetValue(co) * rng.range(0.002, 0.01)));
+        if (rng.next() < 0.45) {
+          extra += swing;
+          pushEvent(state, co, '🌎 Currency tailwind in ' + p.country + ': +' + fmtCompact(swing) + ' for ' + co.name + '.', true, false);
+        } else {
+          extra -= swing;
+          pushEvent(state, co, '🌎 Regulatory/currency hit in ' + p.country + ': -' + fmtCompact(swing) + ' for ' + co.name + '.', false, true);
+        }
+      }
+    });
+    return extra;
+  }
+
+  /* =========================================================================
      UI — tab-company mount. Structural rebuild only when the view signature
      changes; per-tick updates write live text spans, so inputs the player
      is typing in are never destroyed (select-kill lesson, Nov 17).
@@ -39211,7 +39771,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var totalEq = totalCompanyEquity(state);
     var h = '<div class="rh-card p-5 flex flex-col gap-2">' +
       '<h2 class="text-lg font-extrabold text-white">🏢 Build Your Company</h2>' +
-      '<p class="text-xs text-[#8A919E]">Start with one car, one store, one salon — grow it into a chain, then take it public on the stock market. 47 kinds of companies. Several at once if you can handle them.</p>' +
+      '<p class="text-xs text-[#8A919E]">Start with one car, one store, one salon — grow it into a chain, then take it public on the stock market. 50 kinds of companies. Several at once if you can handle them.</p>' +
       '<div class="flex items-center justify-between"><span class="text-[11px] text-[#8A919E] font-bold">YOUR COMPANY EQUITY</span><span class="text-base font-extrabold text-[#00C805]" data-co-live="totalEq">' + fmtMoney(totalEq, 0) + '</span></div>' +
       '<button type="button" onclick="__coAction.picker()" class="px-4 py-3 rounded-lg bg-[#00C805] hover:bg-[#00E006] text-black font-extrabold text-sm" style="min-height:44px">+ Found a Company</button></div>';
     if (!list.length) {
@@ -39228,16 +39788,25 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function pickerHtml(state) {
     var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Back</button>' +
       '<h2 class="text-lg font-extrabold text-white">Pick a Company Type</h2></div>' +
-      '<p class="text-xs text-[#8A919E]">47 categories. Cheap ones are steady; tech, media and space are wild rides. Every one can IPO at $1M valuation.</p>';
+      '<p class="text-xs text-[#8A919E]">50 categories. Cheap ones are steady; tech, media and space are wild rides. Every one can IPO at $1M valuation.</p>';
     GROUPS.forEach(function (gname, gi) {
       h += '<div class="text-[11px] text-[#8A919E] font-bold mt-2">' + esc(gname.toUpperCase()) + '</div><div class="grid grid-cols-1 gap-2">';
       CATS.filter(function (c) { return c.group === gi; }).forEach(function (cat) {
         var total = Math.round(cat.entry * 1.15);
         var afford = num(state.human.cash) >= total;
+        var synHint = '';
+        ensureCompanies(state).forEach(function (own) {
+          if (own.bankrupt) return;
+          SYNERGIES.forEach(function (sy) {
+            if ((sy[0] === cat.id && sy[1] === own.catId) || (sy[1] === cat.id && sy[0] === own.catId))
+              synHint = '🔗 Synergy with ' + own.name + ' (+' + (sy[2] * 100).toFixed(1) + '% revenue)';
+          });
+        });
         h += '<button type="button" onclick="__coAction.foundForm(\'' + cat.id + '\')" class="rh-card p-3 flex items-center justify-between gap-2 text-left w-full" style="min-height:44px;' + (afford ? '' : 'opacity:.55') + '">' +
           '<span class="flex flex-col"><span class="text-sm font-extrabold text-white">' + cat.icon + ' ' + esc(cat.name) + '</span>' +
           '<span class="text-[11px] text-[#8A919E]">' + esc(cat.tiers[0]) + ' → ' + esc(cat.tiers[6]) + '</span>' +
-          '<span class="text-[11px] text-[#8A919E]">' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk</span></span>' +
+          '<span class="text-[11px] text-[#8A919E]">' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk</span>' +
+          (synHint ? '<span class="text-[11px] text-[#00C805] font-bold">' + esc(synHint) + '</span>' : '') + '</span>' +
           '<span class="text-sm font-extrabold co-price ' + (afford ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + fmtCompact(total) + '</span></button>';
       });
       h += '</div>';
@@ -39297,6 +39866,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.bankrupt) {
       return h + '<div class="rh-card p-5 text-sm text-[#8A919E]">💀 This company went bankrupt. The assets were seized and the equity wiped out. Found a new one and run it tighter — watch the treasury and go easy on loans.</div>';
     }
+    if (ui.tab === 'market') return h + marketHtml(state, co);
+    if (ui.tab === 'places') return h + placesHtml(state, co);
+    if (ui.tab === 'empire') return h + empireHtml(state, co);
     if (ui.tab === 'staff') return h + staffHtml(state, co);
     if (ui.tab === 'ops') return h + opsHtml(state, co);
     if (ui.tab === 'finance') return h + financeHtml(state, co);
@@ -39314,9 +39886,18 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       statBox('ASSETS', fmtCompact(assetValue(co)), 'assets') +
       statBox('MORALE', Math.round(co.morale) + ' / 100', 'morale') +
       statBox('CREDIT', creditGrade(co.creditScore) + ' (' + co.creditScore + ')', 'credit') +
+      statBox('SATISFACTION', Math.round(co.sat === undefined ? 70 : co.sat) + ' / 100 · ' + starsHtml(co), 'sat') +
+      statBox('MARKET SHARE', Math.round(marketShares(state, co).player * 100) + '%', 'share') +
       '</div>' +
       '<canvas id="coValChart" width="640" height="160" style="width:100%;height:80px"></canvas>' +
       '<div class="text-[10px] text-[#8A919E]">Valuation history · peak ' + fmtCompact(co.peakValuation) + ' · invested ' + fmtCompact(co.totalInvested) + (co.totalDrawn ? ' · drawn ' + fmtCompact(co.totalDrawn) : '') + '</div></div>';
+    if (co.rivalBid) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #00C805"><div class="text-sm font-extrabold text-[#111111]">🤝 Buyout Offer — ' + fmtCompact(co.rivalBid.amount) + '</div>' +
+        '<p class="text-[11px] text-[#8A919E]">' + esc(co.rivalBid.rivalName) + ' wants to buy ' + esc(co.name) + ' outright for <b class="text-white">' + fmtMoney(co.rivalBid.amount, 0) + '</b> (expires Day ' + co.rivalBid.expiresDay + '). Accepting sells the company for good.</p>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" onclick="__coAction.acceptBid()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Sell for ' + fmtCompact(co.rivalBid.amount) + '</button>' +
+        '<button type="button" onclick="__coAction.rejectBid()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Reject Offer</button></div></div>';
+    }
     /* ladder */
     h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Expand</div>';
     cat.tiers.forEach(function (t, k) {
@@ -39390,7 +39971,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function tabBarHtml(co) {
     var tabs = [
-      ['overview', 'Overview'], ['staff', 'Staff'], ['ops', 'Ops'],
+      ['overview', 'Overview'], ['market', 'Market' + (co.priceWar ? ' ⚔️' : '')],
+      ['places', 'Places'], ['empire', 'Empire'], ['staff', 'Staff'], ['ops', 'Ops'],
       ['finance', 'Finance'], ['legal', 'Legal' + (co.lawsuits.length ? ' (' + co.lawsuits.length + ')' : '')],
       ['books', 'Books']
     ];
@@ -39624,6 +40206,122 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '<div class="flex justify-between text-xs"><span class="text-[#8A919E]">Credit rating</span><span class="co-price font-bold text-[#111111]">' + creditGrade(co.creditScore) + ' (' + co.creditScore + ')</span></div>' +
       '<p class="text-[11px] text-[#8A919E]">Invested ' + fmtCompact(co.totalInvested) + ' · drawn ' + fmtCompact(co.totalDrawn) + ' · peak valuation ' + fmtCompact(co.peakValuation) + '</p></div>';
   }
+  function starsHtml(co) {
+    var s = starsFor(co);
+    var full = Math.round(s);
+    var out = '';
+    for (var i = 1; i <= 5; i++) out += i <= full ? '★' : '☆';
+    return out + ' ' + s.toFixed(1);
+  }
+  function marketHtml(state, co) {
+    ensureEmpire(co, state);
+    var ms = marketShares(state, co);
+    var h = '';
+    if (co.priceWar) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #ff6b6b"><div class="text-sm font-extrabold text-[#111111]">⚔️ Price War — ' + esc(co.priceWar.rivalName) + '</div>' +
+        '<p class="text-[11px] text-[#8A919E]">They cut prices to 82% of market until Day ' + co.priceWar.untilDay + '. Your share is bleeding while it lasts.' +
+        (co.priceWar.responded ? ' You chose: <b class="text-white">' + esc(co.priceWar.responded) + '</b>.' : '') + '</p>' +
+        '<div class="grid grid-cols-3 gap-2">' +
+        '<button type="button" onclick="__coAction.war(\'match\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Match Price</button>' +
+        '<button type="button" onclick="__coAction.war(\'differentiate\')" class="px-2 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Differentiate</button>' +
+        '<button type="button" onclick="__coAction.war(\'ignore\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Ignore</button></div></div>';
+    }
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">📊 Market Share — ' + esc(CAT_MAP[co.catId].name) + '</div>' +
+      '<div class="flex items-center justify-between gap-2 bg-[#0d3a1a] rounded-lg px-3 py-2">' +
+      '<span class="text-xs font-extrabold text-white">⭐ ' + esc(co.name) + ' (you)</span>' +
+      '<span class="co-price text-sm font-extrabold text-[#00C805]">' + Math.round(ms.player * 100) + '%</span></div>';
+    co.rivals.forEach(function (r, i) {
+      var share = ms.rivals[i] || 0;
+      var val = rivalValuation(r);
+      var cd = state.day < (r.cooldownDay || 0);
+      h += '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1">' +
+        '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white">' + esc(r.name) + '</span>' +
+        '<span class="co-price text-sm font-extrabold text-white">' + Math.round(share * 100) + '%</span></div>' +
+        '<div class="text-[11px] text-[#8A919E]">' + esc(r.posture) + ' strategy · price ' + Math.round(r.price * 100) + '% · quality ' + r.quality.toFixed(1) + '/3 · ' +
+        '★ ' + (1 + r.sat / 25).toFixed(1) + ' · health ' + Math.round(r.health) + ' · HQ ' + esc(PLACE_MAP[r.city] ? PLACE_MAP[r.city].name : r.city) +
+        ' · value ~' + fmtCompact(val) + '</div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" ' + (cd ? 'disabled' : 'onclick="__coAction.buyout(\'' + r.id + '\',20)"') + ' class="px-2 py-2 rounded-lg font-extrabold text-xs ' + (cd ? 'bg-[#1C2024] text-[#5A616B]' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + (cd ? 'Won’t talk til Day ' + r.cooldownDay : 'Offer Buyout +20% · ' + fmtCompact(val * 1.2)) + '</button>' +
+        '<button type="button" ' + (cd ? 'disabled' : 'onclick="__coAction.buyout(\'' + r.id + '\',45)"') + ' class="px-2 py-2 rounded-lg font-extrabold text-xs ' + (cd ? 'bg-[#1C2024] text-[#5A616B]' : 'bg-[#00C805] text-black') + '" style="min-height:44px">Offer +45% · ' + fmtCompact(val * 1.45) + '</button></div></div>';
+    });
+    h += '<div class="flex items-center justify-between gap-2 px-3 py-1"><span class="text-[11px] text-[#8A919E]">Everyone else (small players)</span>' +
+      '<span class="co-price text-[11px] font-bold text-[#8A919E]">' + Math.round(ms.others * 100) + '%</span></div>' +
+      '<p class="text-[11px] text-[#8A919E]">Share follows price, quality, brand, satisfaction, locations and size. Buying a rival merges their tiers, staff, city and customers — past 45% share, antitrust fines apply. Weak rivals accept lower premiums.</p></div>';
+    return h;
+  }
+  function placesHtml(state, co) {
+    ensureEmpire(co, state);
+    var lf = locationFactor(state, co);
+    var h = '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🌎 Locations</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('LOCATIONS', String(lf.count), null) +
+      statBox('LOCATION BOOST', '+' + Math.round((lf.factor - 1) * 100) + '% rev', null, lf.factor >= 1 ? 'text-[#00C805]' : 'text-[#ff6b6b]') +
+      '</div>' +
+      (lf.plateau < 1 ? '<p class="text-[11px] text-[#fbbf24]">⚠️ Home-market plateau: this company has outgrown one city (revenue -' + Math.round((1 - lf.plateau) * 100) + '%). Expand to unlock growth.</p>' : '') +
+      '<p class="text-[11px] text-[#8A919E]">Each new city adds market, rent and local wages. Countries add currency/regulatory risk — and bigger markets. Level up a place (max 3) to deepen it.</p></div>';
+    h += '<div class="rh-card p-4 flex flex-col gap-2">';
+    PLACES.forEach(function (p) {
+      var cur = null;
+      co.locations.forEach(function (l) { if (l.id === p.id) cur = l; });
+      var level = cur ? cur.level : 0;
+      var cost = expandCost(state, co, p.id);
+      var afford = co.treasury >= cost;
+      var maxed = level >= 3;
+      h += '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
+        '<span class="text-xs font-bold text-white" style="flex:1 1 auto;min-width:0">' + p.flag + ' ' + esc(p.name) + (level ? ' <span class="text-[#00C805]">Lv ' + level + '</span>' : '') +
+        '<span class="block text-[10px] text-[#8A919E] font-normal">' + esc(p.country) + ' · market ×' + p.market.toFixed(2) + ' · wages ×' + p.wage.toFixed(2) + (p.risk ? ' · country risk' : '') + '</span></span>' +
+        '<button type="button" ' + (maxed || !afford ? 'disabled' : 'onclick="__coAction.expandLoc(\'' + p.id + '\')"') +
+        ' class="px-3 py-2 rounded-lg font-extrabold text-xs ' + (!maxed && afford ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-[#5A616B]') +
+        '" style="min-height:44px;min-width:64px">' + (maxed ? 'Max' : (level ? 'Level Up ' : 'Expand ') + fmtCompact(cost)) + '</button></div>';
+    });
+    h += '</div>';
+    return h;
+  }
+  function empireHtml(state, co) {
+    ensureEmpire(co, state);
+    var syn = synergyFor(state, co);
+    var h = '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">😊 Customer Satisfaction</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('SATISFACTION', Math.round(co.sat) + ' / 100', 'sat', co.sat >= 65 ? 'text-[#00C805]' : co.sat >= 45 ? 'text-[#fbbf24]' : 'text-[#ff6b6b]') +
+      statBox('REVIEW RATING', starsHtml(co), 'stars') +
+      '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Driven by quality, pricing, staffing, support and keeping marketing promises. Happy customers repeat, churn less, and pull market share. Neglect spirals: churn outruns new customers.</p>';
+    if (co.reviews.length) {
+      h += co.reviews.slice(0, 5).map(function (r) {
+        var st = '';
+        for (var i = 1; i <= 5; i++) st += i <= r.stars ? '★' : '☆';
+        return '<div class="bg-[#14181D] rounded-lg px-3 py-2"><div class="text-[11px] font-bold ' + (r.stars >= 4 ? 'text-[#00C805]' : r.stars === 3 ? 'text-[#fbbf24]' : 'text-[#ff6b6b]') + '">' + st + ' <span class="text-[#8A919E] font-normal">Day ' + r.day + '</span></div>' +
+          '<div class="text-[11px] text-white">' + esc(r.text) + '</div></div>';
+      }).join('');
+    } else {
+      h += '<p class="text-[11px] text-[#8A919E]">Reviews will appear here as customers weigh in.</p>';
+    }
+    h += '</div>';
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🔗 Synergies</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('REVENUE BONUS', '+' + (syn.rev * 100).toFixed(1) + '%', null, 'text-[#00C805]') +
+      statBox('SUPPLY DISCOUNT', '-' + (syn.cogs * 100).toFixed(1) + '%', null, 'text-[#00C805]') +
+      '</div>';
+    if (syn.pairs.length) {
+      h += syn.pairs.map(function (p) {
+        return '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
+          '<span class="text-xs font-bold text-white">' + esc(p.label) + '<span class="block text-[10px] text-[#8A919E] font-normal">with ' + esc(p.name) + ' (' + esc(CAT_MAP[p.catId].name) + ')</span></span>' +
+          '<span class="co-price text-xs font-extrabold text-[#00C805]">+' + (p.effRev * 100).toFixed(1) + '%</span></div>';
+      }).join('');
+    } else {
+      h += '<p class="text-[11px] text-[#8A919E]">No active synergies yet. Own a related company and both earn more.</p>';
+    }
+    if (syn.hints.length) {
+      h += '<div class="text-[11px] text-[#8A919E] font-bold">PAIRS WELL WITH</div>' +
+        syn.hints.slice(0, 6).map(function (hint) {
+          var c = CAT_MAP[hint.catId];
+          return '<div class="flex items-center justify-between gap-2 px-1 py-1"><span class="text-[11px] font-bold" style="color:#111111">' + c.icon + ' ' + esc(c.name) + ' — ' + esc(hint.label) + '</span>' +
+            '<span class="co-price text-[11px] font-bold text-[#00C805]">+' + (hint.rev * 100).toFixed(1) + '%</span></div>';
+        }).join('');
+    }
+    h += '<p class="text-[11px] text-[#8A919E]">Stacked synergies diminish (100% / 70% / 50% / 35%…) and cap at +8% revenue, -7% supply costs.</p></div>';
+    return h;
+  }
   function drawChart(co) {
     var cv = document.getElementById('coValChart');
     if (!cv || !cv.getContext) return;
@@ -39672,7 +40370,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '|' + (co.protest ? 'PR' : '-') + (co.strikeDays > 0 ? 'ST' : '') +
         '|' + co.candidates.map(function (c) { return c.id; }).join(',') +
         '|' + co.supplier.discount + '/' + (co.supplier.offer || 0) +
-        '|' + co.trainQueue.length + '|' + (co.taxDebt > 0 ? 'TD' : '-');
+        '|' + co.trainQueue.length + '|' + (co.taxDebt > 0 ? 'TD' : '-') +
+        '|' + Math.round((co.sat || 70) / 5) + '|' + (co.reviews || []).length +
+        '|' + (co.locations || []).map(function (l) { return l.id + l.level; }).join(',') +
+        '|' + (co.rivals || []).map(function (r) { return r.id + Math.round(r.health / 10); }).join(',') +
+        '|' + (co.priceWar ? 'PW' + (co.priceWar.responded || '') : '-') +
+        '|' + (co.rivalBid ? 'BID' : '-') +
+        '|' + synergyFor(state, co).pairs.length;
     }
     return base;
   }
@@ -39767,6 +40471,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         vals.demand = Math.round(eco.demandEff).toLocaleString();
         vals.payroll = fmtCompact(eco.payroll + eco.mgrSalaries);
         vals.rep = Math.round(co2.rep) + ' / 100';
+        vals.sat = Math.round(co2.sat === undefined ? 70 : co2.sat) + ' / 100 · ' + starsHtml(co2);
+        vals.share = Math.round(marketShares(state, co2).player * 100) + '%';
         vals.brand = Math.round(co2.brand) + ' / 100';
         vals.taxDebt = fmtCompact(co2.taxDebt);
         vals.nextTax = 'Day ' + co2.nextTaxDay;
@@ -40051,6 +40757,42 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         return co ? protestRespond(state, co, choice, browserRng) : { ok: false, error: 'Company not found.' };
       });
     },
+    buyout: function (rivalId, premium) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var res = offerBuyout(state, co, rivalId, premium, browserRng);
+        if (res.ok) toast('🤝 Buyout', res.accepted ? 'Acquisition complete!' : 'Offer rejected.', res.accepted);
+        return res;
+      });
+    },
+    war: function (choice) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? respondPriceWar(state, co, choice) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    expandLoc: function (placeId) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? expandLocation(state, co, placeId) : { ok: false, error: 'Company not found.' };
+      }, 'Expansion complete!');
+    },
+    acceptBid: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var res = acceptRivalBid(state, co);
+        if (res.ok) { ui.mode = 'list'; ui.coId = null; }
+        return res;
+      }, 'Company sold!');
+    },
+    rejectBid: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? rejectRivalBid(state, co) : { ok: false, error: 'Company not found.' };
+      }, 'Offer rejected.');
+    },
     payTaxDebt: function () {
       act(function (state) {
         var co = findCompany(state, ui.coId);
@@ -40094,7 +40836,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     unionRespond: unionRespond, settleStrike: settleStrike, protestRespond: protestRespond,
     computeTaxBill: computeTaxBill, settleTaxBill: settleTaxBill, fileTaxes: fileTaxes,
     payTaxDebt: payTaxDebt, pnlSummary: pnlSummary, creditGrade: creditGrade,
-    insurancePremiumDaily: insurancePremiumDaily, payFromCompany: payFromCompany
+    insurancePremiumDaily: insurancePremiumDaily, payFromCompany: payFromCompany,
+    PLACES: PLACES, PLACE_MAP: PLACE_MAP, SYNERGIES: SYNERGIES,
+    ensureEmpire: ensureEmpire, marketShares: marketShares, marketFactor: marketFactor,
+    synergyFor: synergyFor, locationFactor: locationFactor, expandCost: expandCost,
+    expandLocation: expandLocation, starsFor: starsFor, satisfactionTarget: satisfactionTarget,
+    updateSatisfaction: updateSatisfaction, rivalValuation: rivalValuation,
+    offerBuyout: offerBuyout, respondPriceWar: respondPriceWar,
+    acceptRivalBid: acceptRivalBid, rejectRivalBid: rejectRivalBid, empireTick: empireTick
   };
   if (typeof window !== 'undefined') {
     window.__company = api;
