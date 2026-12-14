@@ -37406,6 +37406,160 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   ];
 
   /* =========================================================================
+     REAL COMPANY MANAGEMENT (Dec 13, 2026) — Jesse: "Build it all" +
+     lawsuits/legal teams/LLC & company types + big-company pressure
+     (unions, protests). Staff hiring/firing, morale, taxes, insurance,
+     operations (pricing/marketing/quality/suppliers/compliance), entity
+     structures, lawsuits, unions/protests/antitrust, P&L books, credit
+     rating. All state lives on the company record; ensureMgmt() migrates
+     pre-management companies losslessly (LLC, staff = tier demand at
+     market wage, insurance off, no pending cases) so baseline economics
+     are unchanged until the player makes management choices.
+     ========================================================================= */
+  var ENTITIES = {
+    sole:        { name: 'Sole Proprietorship', formCost: 0,    shield: false, passThrough: true,  compliance: 0,    payrollTaxFactor: 1,    ipo: false, blurb: 'Simplest start. Profits taxed on your personal return. NO liability shield — lawsuits and bankruptcy can reach your own cash.' },
+    partnership: { name: 'Partnership',         formCost: 500,  shield: false, passThrough: true,  compliance: 2,    payrollTaxFactor: 1,    ipo: false, blurb: 'A partner helps run things (+5% efficiency). Pass-through taxes. Still no liability shield.' },
+    llc:         { name: 'LLC',                 formCost: 1500, shield: true,  passThrough: true,  compliance: 3,    payrollTaxFactor: 1,    ipo: false, blurb: 'Liability shield + pass-through taxes with 20% QBI deduction. The small-business sweet spot.' },
+    scorp:       { name: 'S-Corp',              formCost: 2500, shield: true,  passThrough: true,  compliance: 6,   payrollTaxFactor: 0.8,  ipo: false, blurb: 'Shield + pass-through + 20% payroll-tax saving. More paperwork. Cannot IPO.' },
+    ccorp:       { name: 'C-Corp',              formCost: 5000, shield: true,  passThrough: false, compliance: 10,   payrollTaxFactor: 1,    ipo: true,  blurb: 'Pays 21% corporate tax; dividends taxed again personally. Required to IPO.' }
+  };
+  var ENTITY_IDS = ['sole', 'partnership', 'llc', 'scorp', 'ccorp'];
+  var STAFF_ROLES = {
+    workers: { name: 'Workers', wageFactor: 1.0, blurb: 'Produce the revenue. Tiers need a set crew.' },
+    sales:   { name: 'Sales',   wageFactor: 1.15, blurb: 'Boost revenue up to +15%.' },
+    support: { name: 'Support', wageFactor: 0.95, blurb: 'Fewer complaints, disasters and lawsuits.' }
+  };
+  var SKILLS = {
+    junior:   { name: 'Junior',   wageMult: 0.7, prodMult: 0.75 },
+    standard: { name: 'Standard', wageMult: 1.0, prodMult: 1.0 },
+    expert:   { name: 'Expert',   wageMult: 1.6, prodMult: 1.35 }
+  };
+  var SKILL_IDS = ['junior', 'standard', 'expert'];
+  var ACCOUNTANT_TIERS = [
+    { name: 'None', daily: 0, taxFactor: 1, auditFactor: 1 },
+    { name: 'Basic Bookkeeper', daily: 15, taxFactor: 0.95, auditFactor: 0.8 },
+    { name: 'CPA Firm', daily: 50, taxFactor: 0.88, auditFactor: 0.55 },
+    { name: 'Elite Tax Team', daily: 160, taxFactor: 0.80, auditFactor: 0.35 }
+  ];
+  var LEGAL_TIERS = [
+    { name: 'None', daily: 0, settleFactor: 1, winBonus: 0 },
+    { name: 'Local Attorney', daily: 25, settleFactor: 0.85, winBonus: 0.08 },
+    { name: 'Law Firm Retainer', daily: 90, settleFactor: 0.70, winBonus: 0.16 },
+    { name: 'Elite Legal Team', daily: 300, settleFactor: 0.55, winBonus: 0.25 }
+  ];
+  var INSURANCE_LINES = {
+    liability: { name: 'Liability', blurb: 'Customer injuries & claims' },
+    property:  { name: 'Property', blurb: 'Fire, theft, damage to assets' },
+    workers:   { name: "Workers' Comp", blurb: 'Employee injuries' },
+    interrupt: { name: 'Business Interruption', blurb: 'Forced closures & shutdowns' }
+  };
+  var INS_LEVELS = ['None', 'Basic', 'Standard', 'Premium'];
+  var INS_COVER_FRAC = [0, 0.5, 0.75, 0.9];
+  /* consumer-facing categories remit sales tax; food/health get inspections */
+  var SALES_TAX_CATS = { salon: 1, retail: 1, grocery: 1, pharmacy: 1, fitness: 1, restaurant: 1, coffee: 1, bakery: 1, brewery: 1, hotel: 1, dealership: 1, carrental: 1, taxi: 1, fashion: 1, jewelry: 1, sports: 1, casino: 1, petcare: 1, daycare: 1, tutoring: 1, autorepair: 1, cleaning: 1, landscaping: 1 };
+  var INSPECT_CATS = { restaurant: 1, coffee: 1, bakery: 1, grocery: 1, pharmacy: 1, clinics: 1, daycare: 1, salon: 1, fitness: 1, petcare: 1, brewery: 1, hotel: 1, casino: 1 };
+  var ELASTICITY = { salon: 1.0, courier: 1.0, cleaning: 1.1, landscaping: 1.0, autorepair: 0.9, retail: 1.3, grocery: 1.4, pharmacy: 0.6, fitness: 1.1, daycare: 0.8, tutoring: 1.0, petcare: 0.8, restaurant: 1.1, coffee: 1.1, bakery: 1.0, brewery: 1.0, farming: 0.6, fishing: 0.6, construction: 0.8, realestate: 0.9, propmgmt: 0.7, hotel: 1.1, dealership: 1.1, carrental: 1.1, taxi: 1.2, trucking: 0.8, lawfirm: 0.6, accounting: 0.7, insurance: 0.8, bank: 0.5, clinics: 0.6, tech: 1.4, gamestudio: 1.3, media: 1.1, movie: 1.0, music: 1.0, fashion: 1.2, jewelry: 0.7, manufacturing: 0.9, mining: 0.4, oilgas: 0.4, solar: 0.8, airlines: 1.2, shipping: 0.7, sports: 0.8, casino: 0.7, space: 0.5 };
+  var DISASTER_RISK = { manufacturing: 1.6, mining: 1.8, oilgas: 1.8, restaurant: 1.4, construction: 1.6, trucking: 1.4, fishing: 1.5, farming: 1.4, hotel: 1.2, casino: 1.2, airlines: 1.3, shipping: 1.3, space: 1.6, tech: 0.5, lawfirm: 0.4, accounting: 0.4, tutoring: 0.5, media: 0.6, bank: 0.6 };
+  var FIRST_NAMES = ['Alex', 'Jordan', 'Taylor', 'Morgan', 'Casey', 'Riley', 'Jamie', 'Sam', 'Chris', 'Pat', 'Robin', 'Dana', 'Lee', 'Kim', 'Jo', 'Avery', 'Quinn', 'Skyler', 'Devon', 'Emerson'];
+  var LAST_NAMES = ['Garcia', 'Nguyen', 'Smith', 'Johnson', 'Lee', 'Patel', 'Brown', 'Kim', 'Tran', 'Pham', 'Wilson', 'Davis', 'Lopez', 'Clark', 'Hall', 'Young', 'King', 'Wright', 'Scott', 'Green'];
+
+  function laborShare(cat) { return clamp(0.72 - cat.margin * 1.1, 0.35, 0.62); }
+  function sizeScale(co) { return clamp(Math.sqrt(assetValue(co) / 400000), 0.25, 2.5); }
+  function demandEmployees(co) {
+    var cat = CAT_MAP[co.catId]; if (!cat) return 0;
+    var n = 0;
+    for (var k = 0; k < 7; k++) n += (co.tiers[k] || 0) * tierEmployees(cat, k);
+    return n;
+  }
+  function emptyStaff() {
+    return { workers: { junior: 0, standard: 0, expert: 0 }, sales: { junior: 0, standard: 0, expert: 0 }, support: { junior: 0, standard: 0, expert: 0 } };
+  }
+  function staffCount(co, role) {
+    if (!co.staff) return 0;
+    var s = 0;
+    var roles = role ? [role] : ['workers', 'sales', 'support'];
+    roles.forEach(function (r) { SKILL_IDS.forEach(function (sk) { s += (co.staff[r] && co.staff[r][sk]) || 0; }); });
+    return s;
+  }
+  function staffProd(co, role) {
+    if (!co.staff || !co.staff[role]) return 0;
+    var s = 0;
+    SKILL_IDS.forEach(function (sk) { s += ((co.staff[role][sk]) || 0) * SKILLS[sk].prodMult; });
+    return s;
+  }
+  function headcount(co) {
+    var mgrs = 0;
+    MANAGER_TIERS.forEach(function (m) { mgrs += co.managers[m.id] || 0; });
+    return staffCount(co) + mgrs;
+  }
+  function ensureMgmt(co, state) {
+    if (!co || co._mgmt) return co;
+    var day = state ? state.day : (co.foundedDay || 1);
+    if (!co.entity) co.entity = 'llc';
+    if (!co.entitySince) co.entitySince = co.foundedDay || day;
+    if (co.lastConvertDay === undefined) co.lastConvertDay = 0;
+    if (!co.staff) {
+      co.staff = emptyStaff();
+      co.staff.workers.standard = demandEmployees(co);
+    }
+    if (co.wageAdj === undefined) co.wageAdj = 1;
+    if (co.morale === undefined) co.morale = 70;
+    if (co.rep === undefined) co.rep = 70;
+    if (co.pricing === undefined) co.pricing = 1;
+    if (co.brand === undefined) co.brand = 0;
+    if (co.mktBoost === undefined) co.mktBoost = 0;
+    if (co.quality === undefined) co.quality = 1;
+    if (co.compliance === undefined) co.compliance = 1;
+    if (co.safety === undefined) co.safety = 80;
+    if (!co.supplier) co.supplier = { discount: 0, untilDay: 0, offer: 0, offerDay: 0 };
+    if (!co.insurance) co.insurance = { liability: 0, property: 0, workers: 0, interrupt: 0 };
+    if (co.claimsHist === undefined) co.claimsHist = 0;
+    if (co.accountant === undefined) co.accountant = 0;
+    if (co.legal === undefined) co.legal = 0;
+    if (!co.taxStance) co.taxStance = 'normal';
+    if (!co.taxAccr) co.taxAccr = { payroll: 0, sales: 0, property: 0, income: 0 };
+    if (co.qPreTaxProfit === undefined) co.qPreTaxProfit = 0;
+    if (!co.nextTaxDay) co.nextTaxDay = day + 90;
+    if (co.taxDebt === undefined) co.taxDebt = 0;
+    if (co.taxDebtDays === undefined) co.taxDebtDays = 0;
+    if (co.lastTaxBill === undefined) co.lastTaxBill = null;
+    if (!Array.isArray(co.lawsuits)) co.lawsuits = [];
+    if (!Array.isArray(co.candidates)) co.candidates = [];
+    if (co.candDay === undefined) co.candDay = 0;
+    if (!Array.isArray(co.trainQueue)) co.trainQueue = [];
+    if (co.union === undefined) co.union = null;
+    if (co.protest === undefined) co.protest = null;
+    if (co.strikeDays === undefined) co.strikeDays = 0;
+    if (co.closedDays === undefined) co.closedDays = 0;
+    if (co.antitrustStrikes === undefined) co.antitrustStrikes = 0;
+    if (co.creditScore === undefined) co.creditScore = 650;
+    if (!Array.isArray(co.books)) co.books = [];
+    if (co.lastLayoffDay === undefined) co.lastLayoffDay = 0;
+    if (co.bonusUntilDay === undefined) co.bonusUntilDay = 0;
+    if (co.caseSeq === undefined) co.caseSeq = 1;
+    co._mgmt = true;
+    return co;
+  }
+  function entityOf(co) { return ENTITIES[co.entity] || ENTITIES.llc; }
+  function retainerDaily(co, tiers, tierIdx) {
+    return tiers[tierIdx].daily * sizeScale(co);
+  }
+  function insurancePremiumDaily(state, co, eco) {
+    ensureMgmt(co, state);
+    var mult = 1 + Math.min(1, (co.claimsHist || 0) * 0.1);
+    var assets = assetValue(co);
+    var p = 0;
+    p += assets * [0, 0.004, 0.007, 0.011][co.insurance.property] / 365;
+    p += eco.rev * [0, 0.003, 0.005, 0.008][co.insurance.liability];
+    p += eco.payroll * [0, 0.02, 0.035, 0.05][co.insurance.workers];
+    p += eco.rev * [0, 0.002, 0.0035, 0.005][co.insurance.interrupt];
+    return p * mult;
+  }
+  function creditGrade(score) {
+    return score >= 780 ? 'AAA' : score >= 720 ? 'AA' : score >= 670 ? 'A' : score >= 620 ? 'BBB' : score >= 570 ? 'BB' : score >= 520 ? 'B' : 'CCC';
+  }
+
+  /* =========================================================================
      CORE ENGINE
      Company record:
      { id, catId, name, foundedDay, tiers:[counts x7], treasury, debt,
@@ -37425,6 +37579,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function ensureCompanies(state) {
     if (!state) return [];
     if (!Array.isArray(state.companies)) state.companies = [];
+    state.companies.forEach(function (co) { ensureMgmt(co, state); });
     return state.companies;
   }
   function findCompany(state, id) {
@@ -37439,10 +37594,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return v;
   }
   function employeeCount(co) {
-    var cat = CAT_MAP[co.catId]; if (!cat) return 0;
-    var n = 0;
-    for (var k = 0; k < 7; k++) n += (co.tiers[k] || 0) * tierEmployees(cat, k);
-    return n;
+    ensureMgmt(co, null);
+    return headcount(co);
   }
   function managerCoverage(co) {
     var cov = 0;
@@ -37477,31 +37630,108 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var phase = ((doy - cat.season.peakDay) / 365) * Math.PI * 2;
     return 1 + cat.season.amp * 0.5 * Math.cos(phase);
   }
-  /* Expected daily revenue/expense at current scale (before noise). */
+  /* Expected daily economics with full management decomposition.
+     Baseline identity: staffed exactly at tier demand, standard skill,
+     market wage, morale 70, pricing 1.0, quality 1, no extras ->
+     revenue/expenses match the pre-management model (payroll carved out
+     of tier expenses, never double-counted); only the new tax accruals
+     (payroll/sales/property) and entity compliance are new costs, and
+     sales/pricing/marketing/quality/supplier levers can earn them back. */
   function dailyEconomics(state, co) {
+    ensureMgmt(co, state);
     var cat = CAT_MAP[co.catId];
     var assets = assetValue(co);
     var boost = smallScaleBoost(assets);
     var eff = efficiency(co);
     var econ = economyFactor(state, cat) * seasonalFactor(state, cat);
-    var rev = 0, exp = 0;
+    var baseRev = 0, baseExp = 0;
     for (var k = 0; k < 7; k++) {
       var count = co.tiers[k] || 0;
       if (!count) continue;
       var cost = tierCost(cat, k);
       var margin = tierMargin(cat, k);
-      /* profit/day target = cost * roi/365 * boost; rev = profit / margin */
       var unitRev = cost * (catRoi(cat) * (1 + k * 0.06) / 365) * boost / margin;
-      rev += count * unitRev;
-      exp += count * unitRev * (1 - margin);
+      baseRev += count * unitRev;
+      baseExp += count * unitRev * (1 - margin);
     }
-    rev *= eff * econ;
-    /* expenses only partly follow efficiency/economy (fixed costs) */
-    exp *= (0.75 + 0.25 * eff) * (0.9 + 0.1 * econ);
-    exp += managerSalaries(co);
+    var expScaled = baseExp * (0.75 + 0.25 * eff) * (0.9 + 0.1 * econ);
+    var demand = demandEmployees(co);
+    var baselinePayroll = expScaled * laborShare(cat);
+    var marketWage = demand > 0 ? baselinePayroll / demand : 0;
+    var nonLabor = expScaled - baselinePayroll;
+    /* pricing: volume responds with category elasticity */
+    var elast = ELASTICITY[co.catId] || 1.0;
+    var priceIdx = clamp(co.pricing || 1, 0.7, 1.4);
+    var volume = Math.pow(priceIdx, -elast);
+    var demandEff = Math.max(1, demand * clamp(volume, 0.6, 1.6));
+    /* staffing */
+    var workerProd = staffProd(co, 'workers');
+    var ratio = workerProd / demandEff;
+    var staffFactor = clamp(0.25 + 0.75 * Math.min(ratio, 1) + 0.02 * Math.min(Math.max(ratio - 1, 0), 1), 0.25, 1.02);
+    var moraleFactor = 0.82 + 0.26 * (co.morale / 100);
+    var salesRatio = staffProd(co, 'sales') / Math.max(1, demand);
+    var salesBoost = 1 + Math.min(0.20, salesRatio * 0.8);
+    var supportRatio = staffProd(co, 'support') / Math.max(1, demand);
+    var brandFactor = 1 + (co.brand / 100) * 0.25;
+    var qualityFactor = 1 + (co.quality - 1) * 0.03;
+    var repFactor = 0.86 + 0.20 * (co.rep / 100);
+    var rev = baseRev * eff * econ * staffFactor * moraleFactor * salesBoost *
+      brandFactor * qualityFactor * repFactor * (1 + (co.mktBoost || 0)) * priceIdx * volume;
+    if (co.entity === 'partnership') rev *= 1.05;
+    if (co.protest) rev *= (1 - co.protest.severity);
+    if (co.strikeDays > 0) rev *= 0.15;
+    if (co.closedDays > 0) rev = 0;
+    /* costs */
+    var salesVol = clamp(staffFactor * moraleFactor * salesBoost * brandFactor * qualityFactor * repFactor * (1 + (co.mktBoost || 0)) * volume, 0.2, 2);
+    var cogs = nonLabor * 0.65 * salesVol;
+    if (co.supplier.discount > 0 && state && state.day <= co.supplier.untilDay) cogs *= (1 - co.supplier.discount);
+    var fixedOpex = nonLabor * 0.35;
+    var payroll = 0;
+    ['workers', 'sales', 'support'].forEach(function (role) {
+      SKILL_IDS.forEach(function (sk) {
+        payroll += ((co.staff[role][sk]) || 0) * marketWage * co.wageAdj * SKILLS[sk].wageMult * STAFF_ROLES[role].wageFactor;
+      });
+    });
+    if (co.union && co.union.contract) payroll *= 1.04; /* union benefits */
+    if (co.strikeDays > 0) payroll *= 0.3;
+    var mgrSalaries = managerSalaries(co);
+    var ent = entityOf(co);
+    var payrollTax = payroll * 0.04 * ent.payrollTaxFactor;
+    var salesTax = SALES_TAX_CATS[co.catId] ? rev * 0.006 : 0;
+    var propertyTax = assets * 0.0015 / 90;
+    var qualityCost = rev * [0, 0.004, 0.012, 0.025][co.quality];
+    var complianceCost = [0, 0.002, 0.006][co.compliance] * Math.max(rev, assets / 365);
+    var entityCost = ent.compliance * sizeScale(co);
+    var accountantCost = retainerDaily(co, ACCOUNTANT_TIERS, co.accountant);
+    var legalCost = retainerDaily(co, LEGAL_TIERS, co.legal);
+    var eco0 = { rev: rev, payroll: payroll };
+    var insuranceCost = insurancePremiumDaily(state, co, eco0);
     var interest = co.debt * loanApr(state, co) / 100 / 365;
-    return { rev: rev, exp: exp, interest: interest, profit: rev - exp - interest, assets: assets, eff: eff, boost: boost };
+    var preTax = rev - cogs - fixedOpex - payroll - mgrSalaries - payrollTax - salesTax -
+      propertyTax - qualityCost - complianceCost - entityCost - accountantCost -
+      legalCost - insuranceCost - interest;
+    var incomeTaxAccr = 0;
+    if (!ent.passThrough && preTax > 0) {
+      incomeTaxAccr = preTax * 0.21 * ACCOUNTANT_TIERS[co.accountant].taxFactor *
+        (co.taxStance === 'aggressive' ? 0.85 : 1);
+    }
+    var exp = cogs + fixedOpex + payroll + mgrSalaries + payrollTax + salesTax + propertyTax +
+      qualityCost + complianceCost + entityCost + accountantCost + legalCost + insuranceCost + incomeTaxAccr;
+    return {
+      rev: rev, exp: exp, interest: interest, profit: preTax - incomeTaxAccr,
+      preTaxProfit: preTax, assets: assets, eff: eff, boost: boost,
+      demand: demand, demandEff: demandEff, marketWage: marketWage,
+      baselinePayroll: baselinePayroll, payroll: payroll, cogs: cogs,
+      fixedOpex: fixedOpex, mgrSalaries: mgrSalaries, payrollTax: payrollTax,
+      salesTax: salesTax, propertyTax: propertyTax, qualityCost: qualityCost,
+      complianceCost: complianceCost, entityCost: entityCost,
+      accountantCost: accountantCost, legalCost: legalCost,
+      insuranceCost: insuranceCost, incomeTaxAccr: incomeTaxAccr,
+      staffFactor: staffFactor, ratio: ratio, salesBoost: salesBoost,
+      supportRatio: supportRatio, volume: volume
+    };
   }
+
   function trailingAvgDailyProfit(co, days) {
     var h = co.profitHist || [];
     if (!h.length) return 0;
@@ -37526,14 +37756,18 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return Math.max(0, r2(equity));
   }
   function loanApr(state, co) {
+    ensureMgmt(co, state);
     var cat = CAT_MAP[co.catId];
     var fed = num(state && state.macro && state.macro.fedRate, 4.5);
-    return clamp(fed + 2.5 + (cat ? cat.vol * 12 : 3), 5, 18);
+    var creditAdj = clamp((650 - co.creditScore) / 100 * 0.8, -2.5, 3.5);
+    return clamp(fed + 2.5 + (cat ? cat.vol * 12 : 3) + creditAdj, 4, 20);
   }
   function loanLimit(state, co) {
+    ensureMgmt(co, state);
     var assets = assetValue(co);
     var annProfit = Math.max(0, trailingAvgDailyProfit(co, 30)) * 365;
-    return Math.max(0, Math.round(Math.max(assets * 0.6 + Math.max(0, co.treasury) * 0.5, annProfit * 1.5)));
+    var creditFactor = clamp(0.7 + (co.creditScore - 500) / 500, 0.6, 1.35);
+    return Math.max(0, Math.round(Math.max(assets * 0.6 + Math.max(0, co.treasury) * 0.5, annProfit * 1.5) * creditFactor));
   }
   function pushEvent(state, co, text, good, loud) {
     co.events.unshift({ day: state.day, text: text, good: !!good });
@@ -37557,14 +37791,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
 
   var nextCompanySeq = 1;
-  function foundCompany(state, catId, name) {
+  function foundCompany(state, catId, name, entityType) {
     var cat = CAT_MAP[catId];
     if (!cat) return { ok: false, error: 'Unknown category.' };
+    var ent = ENTITIES[entityType] ? entityType : 'llc';
     var clean = String(name || '').trim().replace(/\s+/g, ' ');
     if (clean.length < 2) return { ok: false, error: 'Give your company a name (at least 2 characters).' };
     if (clean.length > 40) clean = clean.slice(0, 40);
-    var total = Math.round(cat.entry * 1.15);
-    if (num(state.human.cash) < total) return { ok: false, error: 'You need ' + fmtMoney(total, 0) + ' cash to found a ' + cat.name + ' company (' + fmtMoney(cat.entry, 0) + ' setup + working capital).' };
+    /* LLC formation is included in setup; other types adjust the total */
+    var total = Math.round(cat.entry * 1.15) + ENTITIES[ent].formCost - ENTITIES.llc.formCost;
+    if (num(state.human.cash) < total) return { ok: false, error: 'You need ' + fmtMoney(total, 0) + ' cash to found a ' + cat.name + ' company as a ' + ENTITIES[ent].name + ' (' + fmtMoney(cat.entry, 0) + ' setup + working capital' + (ENTITIES[ent].formCost !== ENTITIES.llc.formCost ? ' + formation adjustment' : '') + ').' };
     state.human.cash = r2(state.human.cash - total);
     var co = {
       id: 'co' + (nextCompanySeq++) + '_' + state.day + '_' + Math.floor(Math.random() * 1e6),
@@ -37576,12 +37812,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       totalInvested: total, totalDrawn: 0, peakValuation: 0, negDays: 0,
       bankrupt: false, listed: false, ticker: null, sharesOut: 0, ipoDay: 0,
       divPayoutPct: 25, lastEarningsDay: 0, qProfitAccum: 0, qDays: 0,
-      control: true, priceHist: [], lastDividendDay: 0
+      control: true, priceHist: [], lastDividendDay: 0,
+      entity: ent, entitySince: state.day
     };
+    ensureMgmt(co, state);
+    co.staff.workers.standard = demandEmployees(co);
     ensureCompanies(state).push(co);
     achFlag(state, 'founder');
-    pushEvent(state, co, 'You founded ' + clean + ' (' + cat.name + ') with a ' + cat.tiers[0] + '.', true, true);
-    logHuman(state, '🏢 Founded ' + clean + ' (' + cat.name + ') for ' + fmtMoney(total, 0) + '.');
+    pushEvent(state, co, 'You founded ' + clean + ' (' + cat.name + ', ' + ENTITIES[ent].name + ') with a ' + cat.tiers[0] + '.', true, true);
+    logHuman(state, '🏢 Founded ' + clean + ' (' + cat.name + ', ' + ENTITIES[ent].name + ') for ' + fmtMoney(total, 0) + '.');
     return { ok: true, company: co };
   }
   function tierUnlocked(co, k) { return k === 0 || (co.tiers[k - 1] || 0) >= 1; }
@@ -37606,11 +37845,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     state.human.cash = r2(state.human.cash - amount);
     co.treasury = r2(co.treasury + amount);
     co.totalInvested += amount;
-    if (co.treasury >= 0) co.negDays = 0;
+    if (co.treasury - (co.taxDebt || 0) >= 0) co.negDays = 0;
     logHuman(state, '🏢 Injected ' + fmtMoney(amount, 0) + ' into ' + co.name + '.');
     return { ok: true };
   }
   function ownerDraw(state, co, amount) {
+    ensureMgmt(co, state);
     amount = Math.floor(num(amount));
     if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
     if (co.listed) return { ok: false, error: 'Public companies pay dividends, not owner draws.' };
@@ -37618,8 +37858,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.treasury = r2(co.treasury - amount);
     state.human.cash = r2(state.human.cash + amount);
     co.totalDrawn += amount;
-    if (state.human.taxLedger) state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + amount;
-    logHuman(state, '🏢 Drew ' + fmtMoney(amount, 0) + ' from ' + co.name + ' (taxed as income).');
+    if (!entityOf(co).passThrough && state.human.taxLedger) {
+      /* C-Corp draw = dividend, taxed personally (pass-through profit was
+         already taxed quarterly, so draws are tax-free) */
+      state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + amount;
+    }
+    logHuman(state, '🏢 Drew ' + fmtMoney(amount, 0) + ' from ' + co.name + (entityOf(co).passThrough ? ' (profit already taxed quarterly).' : ' (dividend, taxed as income).'));
     return { ok: true };
   }
   function takeLoan(state, co, amount) {
@@ -37630,7 +37874,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.debt + amount > limit) return { ok: false, error: 'Loan limit is ' + fmtMoney(limit, 0) + ' (current debt ' + fmtMoney(co.debt, 0) + ').' };
     co.debt = r2(co.debt + amount);
     co.treasury = r2(co.treasury + amount);
-    if (co.treasury >= 0) co.negDays = 0;
+    if (co.treasury - (co.taxDebt || 0) >= 0) co.negDays = 0;
     logHuman(state, '🏢 ' + co.name + ' borrowed ' + fmtMoney(amount, 0) + ' at ' + loanApr(state, co).toFixed(1) + '% APR.');
     return { ok: true };
   }
@@ -37725,8 +37969,19 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     pushEvent(state, co, co.name + ' (' + (co.ticker || '') + ') was delisted: ' + reason, false, true);
   }
   function bankruptCompany(state, co) {
+    ensureMgmt(co, state);
     var wasListed = co.listed;
     var equityLost = Math.max(0, valuation(state, co));
+    /* unshielded entities: creditor shortfall reaches player cash */
+    if (!entityOf(co).shield && !wasListed) {
+      var shortfall = Math.max(0, (co.debt || 0) + (co.taxDebt || 0) - Math.max(0, co.treasury) - assetValue(co) * 0.5);
+      var seized = Math.min(Math.max(0, num(state.human.cash)), Math.round(shortfall));
+      if (seized > 0) {
+        state.human.cash = r2(state.human.cash - seized);
+        pushEvent(state, co, '💸 No liability shield: creditors seized ' + fmtCompact(seized) + ' from YOUR personal cash!', false, true);
+        logHuman(state, '💸 ' + co.name + ' bankruptcy seized ' + fmtMoney(seized, 0) + ' from your cash (no liability shield).');
+      }
+    }
     co.bankrupt = true;
     if (wasListed) delistCompany(state, co, 'the company went bankrupt and shares are worthless.');
     if (state.human.taxLedger && equityLost > 0) {
@@ -37734,23 +37989,27 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     pushEvent(state, co, co.name + ' went BANKRUPT. The treasury ran dry and creditors seized the assets.', false, true);
     logHuman(state, '💀 ' + co.name + ' went bankrupt. Equity wiped out.');
-    co.treasury = 0; co.debt = 0; co.tiers = [0, 0, 0, 0, 0, 0, 0];
+    co.treasury = 0; co.debt = 0; co.taxDebt = 0; co.tiers = [0, 0, 0, 0, 0, 0, 0];
+    co.staff = emptyStaff(); co.lawsuits = []; co.union = null; co.protest = null; co.strikeDays = 0;
     co.listed = false;
   }
 
   /* ---------- IPO / buyback / secondary ---------- */
   function ipoReadiness(state, co) {
+    ensureMgmt(co, state);
     var val = valuation(state, co);
     var age = state.day - co.foundedDay;
     var trail30 = trailingAvgDailyProfit(co, 30) * 30;
+    var isCCorp = co.entity === 'ccorp';
     return {
       valuation: val, ageDays: age, trail30Profit: trail30,
       checks: [
         { label: 'Valuation at least $1,000,000', ok: val >= 1000000, now: fmtCompact(val) },
         { label: 'Company at least 90 days old', ok: age >= 90, now: age + ' days' },
-        { label: 'Profitable over the last 30 days', ok: trail30 > 0 && (co.profitHist || []).length >= 30, now: fmtCompact(trail30) }
+        { label: 'Profitable over the last 30 days', ok: trail30 > 0 && (co.profitHist || []).length >= 30, now: fmtCompact(trail30) },
+        { label: 'Incorporated as a C-Corp', ok: isCCorp, now: ENTITIES[co.entity].name }
       ],
-      ready: val >= 1000000 && age >= 90 && trail30 > 0 && (co.profitHist || []).length >= 30 && !co.listed && !co.bankrupt
+      ready: val >= 1000000 && age >= 90 && trail30 > 0 && (co.profitHist || []).length >= 30 && isCCorp && !co.listed && !co.bankrupt
     };
   }
   function tickerTaken(state, ticker, selfCo) {
@@ -37858,10 +38117,807 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return { ok: true, pct: pct };
   }
 
+  /* ---------- staff actions ---------- */
+  function refreshCandidates(state, co, rng) {
+    rng = rng || browserRng;
+    if (co.candidates.length && state.day - co.candDay < 7) return co.candidates;
+    var eco = dailyEconomics(state, co);
+    var list = [];
+    var roles = ['workers', 'workers', 'workers', 'sales', 'support', 'workers'];
+    for (var i = 0; i < 6; i++) {
+      var role = roles[i];
+      var roll = rng.next();
+      var skill = roll < 0.4 ? 'junior' : roll < 0.85 ? 'standard' : 'expert';
+      var ask = rng.range(0.85, 1.25);
+      list.push({
+        id: 'cand' + state.day + '_' + i + '_' + Math.floor(rng.next() * 1e6),
+        name: rng.pick(FIRST_NAMES) + ' ' + rng.pick(LAST_NAMES),
+        role: role, skill: skill, askAdj: Number(ask.toFixed(2)),
+        wageDay: Math.max(1, Math.round(eco.marketWage * ask * SKILLS[skill].wageMult * STAFF_ROLES[role].wageFactor))
+      });
+    }
+    co.candidates = list;
+    co.candDay = state.day;
+    return list;
+  }
+  function controlBlock(co) {
+    if (co.bankrupt) return 'This company is bankrupt.';
+    if (co.listed && !co.control) return 'You no longer control this company — the board runs it now.';
+    return null;
+  }
+  function hireCandidate(state, co, candId) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var idx = -1;
+    co.candidates.forEach(function (c, i) { if (c.id === candId) idx = i; });
+    if (idx < 0) return { ok: false, error: 'That candidate is gone. Refresh the pool.' };
+    var cand = co.candidates[idx];
+    var signing = Math.round(cand.wageDay * 7);
+    if (co.treasury < signing) return { ok: false, error: 'Signing cost ' + fmtMoney(signing, 0) + ' exceeds treasury.' };
+    co.treasury = r2(co.treasury - signing);
+    co._extraToday = (co._extraToday || 0) + signing;
+    co.staff[cand.role][cand.skill] += 1;
+    co.candidates.splice(idx, 1);
+    logHuman(state, '🏢 ' + co.name + ' hired ' + cand.name + ' (' + STAFF_ROLES[cand.role].name + ', ' + SKILLS[cand.skill].name + ') at ' + fmtMoney(cand.wageDay, 0) + '/day.');
+    return { ok: true, candidate: cand };
+  }
+  function hireBulk(state, co, role, skill, count) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    count = clamp(Math.floor(num(count)), 1, 500);
+    if (!STAFF_ROLES[role] || !SKILLS[skill]) return { ok: false, error: 'Unknown role or skill.' };
+    var eco = dailyEconomics(state, co);
+    var wage = eco.marketWage * co.wageAdj * SKILLS[skill].wageMult * STAFF_ROLES[role].wageFactor;
+    var signing = Math.round(wage * 7 * count);
+    if (co.treasury < signing) return { ok: false, error: 'Signing cost ' + fmtMoney(signing, 0) + ' exceeds treasury ' + fmtMoney(co.treasury, 0) + '.' };
+    co.treasury = r2(co.treasury - signing);
+    co._extraToday = (co._extraToday || 0) + signing;
+    co.staff[role][skill] += count;
+    logHuman(state, '🏢 ' + co.name + ' hired ' + count + ' ' + SKILLS[skill].name + ' ' + STAFF_ROLES[role].name + '.');
+    return { ok: true, count: count, signing: signing };
+  }
+  function fireStaff(state, co, role, skill, count, rng) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    rng = rng || browserRng;
+    count = clamp(Math.floor(num(count)), 1, 1000);
+    var have = (co.staff[role] && co.staff[role][skill]) || 0;
+    count = Math.min(count, have);
+    if (count <= 0) return { ok: false, error: 'Nobody to fire in that group.' };
+    var eco = dailyEconomics(state, co);
+    var wage = eco.marketWage * co.wageAdj * SKILLS[skill].wageMult * STAFF_ROLES[role].wageFactor;
+    var severance = Math.round(wage * 7 * count);
+    co.treasury = r2(co.treasury - severance);
+    co._extraToday = (co._extraToday || 0) + severance;
+    co.staff[role][skill] -= count;
+    co.lastLayoffDay = state.day;
+    var total = Math.max(1, staffCount(co) + count);
+    co.morale = clamp(co.morale - Math.min(25, (count / total) * 120), 0, 100);
+    logHuman(state, '🏢 ' + co.name + ' laid off ' + count + ' ' + STAFF_ROLES[role].name + ' (severance ' + fmtMoney(severance, 0) + '). Morale took a hit.');
+    /* wrongful-termination risk on mass layoffs */
+    if (count >= 10 && rng.next() < 0.35) {
+      spawnLawsuit(state, co, 'wrongful', rng);
+    }
+    return { ok: true, count: count, severance: severance };
+  }
+  function setWageAdj(state, co, adj) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    adj = clamp(num(adj, 1), 0.7, 1.5);
+    if (co.union && co.union.contract && adj < co.union.wageFloor) {
+      return { ok: false, error: 'Union contract sets a wage floor of ' + Math.round(co.union.wageFloor * 100) + '% of market until Day ' + co.union.contractUntil + '.' };
+    }
+    co.wageAdj = Number(adj.toFixed(2));
+    return { ok: true, wageAdj: co.wageAdj };
+  }
+  function giveBonus(state, co, amount) {
+    ensureMgmt(co, state);
+    if (headcount(co) === 0) return { ok: false, error: 'No staff to bonus — hire someone first.' };
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    amount = Math.floor(num(amount));
+    if (amount <= 0) return { ok: false, error: 'Enter a bonus amount above $0.' };
+    if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtMoney(co.treasury, 0) + '.' };
+    co.treasury = r2(co.treasury - amount);
+    co._extraToday = (co._extraToday || 0) + amount;
+    var perHead = amount / Math.max(1, staffCount(co));
+    var eco = dailyEconomics(state, co);
+    var lift = clamp(perHead / Math.max(1, eco.marketWage) * 2, 2, 20);
+    co.morale = clamp(co.morale + lift, 0, 100);
+    co.bonusUntilDay = state.day + 60;
+    pushEvent(state, co, 'Staff bonuses paid (' + fmtCompact(amount) + ') — morale is up!', true, false);
+    logHuman(state, '🏢 ' + co.name + ' paid staff bonuses of ' + fmtMoney(amount, 0) + '.');
+    return { ok: true, morale: Math.round(co.morale) };
+  }
+  function startTraining(state, co, role, count) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    count = clamp(Math.floor(num(count)), 1, 200);
+    var juniors = co.staff[role] ? co.staff[role].junior : 0;
+    var standards = co.staff[role] ? co.staff[role].standard : 0;
+    var from = juniors >= count ? 'junior' : (standards >= count ? 'standard' : null);
+    if (!from) return { ok: false, error: 'Not enough ' + STAFF_ROLES[role].name + ' at one skill level to train ' + count + '.' };
+    var eco = dailyEconomics(state, co);
+    var cost = Math.round(eco.marketWage * 20 * count);
+    if (co.treasury < cost) return { ok: false, error: 'Training costs ' + fmtMoney(cost, 0) + ' — treasury is short.' };
+    co.treasury = r2(co.treasury - cost);
+    co._extraToday = (co._extraToday || 0) + cost;
+    co.trainQueue.push({ role: role, from: from, to: from === 'junior' ? 'standard' : 'expert', count: count, daysLeft: 30 });
+    logHuman(state, '🏢 ' + co.name + ' started training ' + count + ' ' + STAFF_ROLES[role].name + ' (' + from + ' → ' + (from === 'junior' ? 'standard' : 'expert') + ', 30 days).');
+    return { ok: true, cost: cost };
+  }
+
+  /* ---------- operations actions ---------- */
+  function setPricing(state, co, idx) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    co.pricing = Number(clamp(num(idx, 1), 0.7, 1.4).toFixed(2));
+    return { ok: true, pricing: co.pricing };
+  }
+  function launchMarketing(state, co, amount) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    amount = Math.floor(num(amount));
+    if (amount <= 0) return { ok: false, error: 'Enter a campaign budget above $0.' };
+    if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtMoney(co.treasury, 0) + '.' };
+    co.treasury = r2(co.treasury - amount);
+    var scale = Math.max(1000, assetValue(co) * 0.05);
+    var boost = clamp(amount / scale, 0, 1) * 0.30;
+    co.mktBoost = Math.min(0.45, (co.mktBoost || 0) + boost);
+    co.brand = clamp(co.brand + boost * 40, 0, 100);
+    co._mktSpendToday = (co._mktSpendToday || 0) + amount;
+    pushEvent(state, co, 'Marketing campaign launched (' + fmtCompact(amount) + ') — sales should jump.', true, false);
+    logHuman(state, '🏢 ' + co.name + ' launched a ' + fmtMoney(amount, 0) + ' marketing campaign.');
+    return { ok: true, boost: co.mktBoost, brand: Math.round(co.brand) };
+  }
+  function setQuality(state, co, level) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    co.quality = clamp(Math.round(num(level)), 0, 3);
+    return { ok: true, quality: co.quality };
+  }
+  function setCompliance(state, co, level) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    co.compliance = clamp(Math.round(num(level)), 0, 2);
+    return { ok: true, compliance: co.compliance };
+  }
+  function negotiateSupplier(state, co, rng) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    rng = rng || browserRng;
+    if (co.supplier.discount > 0 && state.day <= co.supplier.untilDay) {
+      return { ok: false, error: 'A supplier contract is already active until Day ' + co.supplier.untilDay + '.' };
+    }
+    var offer = Number(rng.range(0.03, 0.08).toFixed(3));
+    co.supplier.offer = offer;
+    co.supplier.offerDay = state.day;
+    return { ok: true, offer: offer };
+  }
+  function acceptSupplier(state, co) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (!co.supplier.offer) return { ok: false, error: 'Negotiate first to get an offer.' };
+    co.supplier.discount = co.supplier.offer;
+    co.supplier.untilDay = state.day + 180;
+    co.supplier.offer = 0;
+    pushEvent(state, co, 'Supplier contract signed: ' + (co.supplier.discount * 100).toFixed(1) + '% off costs for 180 days.', true, false);
+    return { ok: true, discount: co.supplier.discount, untilDay: co.supplier.untilDay };
+  }
+  function breakSupplier(state, co) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (!co.supplier.discount) return { ok: false, error: 'No active supplier contract.' };
+    var eco = dailyEconomics(state, co);
+    var fee = Math.round(co.supplier.discount * eco.cogs * 30);
+    co.treasury = r2(co.treasury - fee);
+    co._extraToday = (co._extraToday || 0) + fee;
+    co.supplier.discount = 0;
+    co.supplier.untilDay = 0;
+    logHuman(state, '🏢 ' + co.name + ' broke its supplier contract (fee ' + fmtMoney(fee, 0) + ').');
+    return { ok: true, fee: fee };
+  }
+
+  /* ---------- insurance / accountant / legal / tax stance ---------- */
+  function setInsurance(state, co, line, level) {
+    ensureMgmt(co, state);
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (!INSURANCE_LINES[line]) return { ok: false, error: 'Unknown insurance line.' };
+    co.insurance[line] = clamp(Math.round(num(level)), 0, 3);
+    return { ok: true, line: line, level: co.insurance[line] };
+  }
+  function setAccountant(state, co, tier) {
+    ensureMgmt(co, state);
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    co.accountant = clamp(Math.round(num(tier)), 0, 3);
+    return { ok: true, tier: co.accountant };
+  }
+  function setLegal(state, co, tier) {
+    ensureMgmt(co, state);
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    co.legal = clamp(Math.round(num(tier)), 0, 3);
+    return { ok: true, tier: co.legal };
+  }
+  function setTaxStance(state, co, stance) {
+    ensureMgmt(co, state);
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    co.taxStance = stance === 'aggressive' ? 'aggressive' : 'normal';
+    return { ok: true, stance: co.taxStance };
+  }
+  function convertEntity(state, co, type) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (!ENTITIES[type]) return { ok: false, error: 'Unknown company type.' };
+    if (co.entity === type) return { ok: false, error: 'Already a ' + ENTITIES[type].name + '.' };
+    if (co.listed && type !== 'ccorp') return { ok: false, error: 'Public companies must stay C-Corps.' };
+    if (state.day - (co.lastConvertDay || 0) < 30 && co.lastConvertDay) {
+      return { ok: false, error: 'Conversion cooldown: wait until Day ' + (co.lastConvertDay + 30) + '.' };
+    }
+    var cost = ENTITIES[type].formCost + Math.round(500 * sizeScale(co));
+    if (co.treasury < cost) return { ok: false, error: 'Conversion costs ' + fmtMoney(cost, 0) + ' — treasury is short.' };
+    co.treasury = r2(co.treasury - cost);
+    co._extraToday = (co._extraToday || 0) + cost;
+    var from = ENTITIES[co.entity].name;
+    co.entity = type;
+    co.entitySince = state.day;
+    co.lastConvertDay = state.day;
+    pushEvent(state, co, co.name + ' converted from ' + from + ' to ' + ENTITIES[type].name + '.', true, false);
+    logHuman(state, '🏢 ' + co.name + ' converted to ' + ENTITIES[type].name + ' (-' + fmtMoney(cost, 0) + ').');
+    return { ok: true, entity: type, cost: cost };
+  }
+  /* ---------- lawsuits ---------- */
+  var LAWSUIT_TYPES = {
+    injury:    { name: 'Customer Injury Claim', line: 'liability' },
+    wrongful:  { name: 'Wrongful Termination Suit', line: null },
+    patent:    { name: 'Patent Infringement Suit', line: null },
+    contract:  { name: 'Contract Breach Suit', line: null },
+    employee:  { name: 'Employee Injury Claim', line: 'workers' },
+    regulator: { name: 'Regulatory Enforcement', line: null }
+  };
+  function spawnLawsuit(state, co, type, rng, plaintiff) {
+    rng = rng || browserRng;
+    var eco = dailyEconomics(state, co);
+    var base = Math.max(400, eco.rev * rng.range(8, 30), assetValue(co) * rng.range(0.005, 0.025));
+    base = Math.min(base, Math.max(2500, Math.max(0, eco.profit) * 120));
+    var claim = Math.round(base);
+    var suit = {
+      id: 'case' + (co.caseSeq++), type: type, plaintiff: !!plaintiff,
+      claim: claim, merit: Number(rng.range(0.25, 0.8).toFixed(2)),
+      filedDay: state.day, resolveDay: state.day + rng.int(30, 90),
+      settleOffer: Math.round(claim * rng.range(0.35, 0.6) * LEGAL_TIERS[co.legal].settleFactor)
+    };
+    co.lawsuits.push(suit);
+    var label = LAWSUIT_TYPES[type] ? LAWSUIT_TYPES[type].name : 'Lawsuit';
+    pushEvent(state, co, (plaintiff ? '⚖️ You sued: ' : '⚖️ Lawsuit filed against ' + co.name + ': ') + label + ' — claim ' + fmtCompact(claim) + '. Settle for ' + fmtCompact(suit.settleOffer) + ' or fight it in court.', false, claim > 50000);
+    logHuman(state, '⚖️ ' + co.name + ': ' + label + ' (' + fmtCompact(claim) + ' claim).');
+    return suit;
+  }
+  function payFromCompany(state, co, amount, what) {
+    /* pay from treasury; unshielded entities expose player cash on shortfall */
+    amount = Math.max(0, Math.round(amount));
+    var fromTreasury = Math.min(Math.max(0, co.treasury), amount);
+    co.treasury = r2(co.treasury - fromTreasury);
+    var shortfall = amount - fromTreasury;
+    var fromPlayer = 0;
+    if (shortfall > 0) {
+      if (!entityOf(co).shield && !co.listed) {
+        fromPlayer = Math.min(Math.max(0, num(state.human.cash)), shortfall);
+        state.human.cash = r2(state.human.cash - fromPlayer);
+        shortfall -= fromPlayer;
+        if (fromPlayer > 0) {
+          pushEvent(state, co, '💸 No liability shield: ' + fmtCompact(fromPlayer) + ' of ' + what + ' came out of YOUR personal cash!', false, true);
+          logHuman(state, '💸 ' + co.name + ' (' + entityOf(co).name + ') shortfall: ' + fmtMoney(fromPlayer, 0) + ' seized from your cash for ' + what + '.');
+        }
+      }
+      if (shortfall > 0) co.treasury = r2(co.treasury - shortfall); /* debt to creditors; negDays clock runs */
+    }
+    return { fromTreasury: fromTreasury, fromPlayer: fromPlayer, unpaid: shortfall };
+  }
+  function insurancePayout(co, line, loss) {
+    if (!line || !co.insurance[line]) return 0;
+    var frac = INS_COVER_FRAC[co.insurance[line]];
+    var deductible = Math.max(250, loss * 0.05);
+    return Math.max(0, Math.round(loss * frac - deductible));
+  }
+  function settleLawsuit(state, co, caseId) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var idx = -1;
+    co.lawsuits.forEach(function (s, i) { if (s.id === caseId) idx = i; });
+    if (idx < 0) return { ok: false, error: 'Case not found.' };
+    var suit = co.lawsuits[idx];
+    co.lawsuits.splice(idx, 1);
+    if (suit.plaintiff) {
+      co._legalToday = (co._legalToday || 0) - suit.settleOffer;
+      co.treasury = r2(co.treasury + suit.settleOffer);
+      pushEvent(state, co, '⚖️ Settled your case for ' + fmtCompact(suit.settleOffer) + ' paid to ' + co.name + '.', true, false);
+      return { ok: true, received: suit.settleOffer };
+    }
+    var line = LAWSUIT_TYPES[suit.type] ? LAWSUIT_TYPES[suit.type].line : null;
+    var payout = insurancePayout(co, line, suit.settleOffer);
+    if (payout > 0) co.claimsHist += 1;
+    var net = suit.settleOffer - payout;
+    co._legalToday = (co._legalToday || 0) + net;
+    payFromCompany(state, co, net, 'a lawsuit settlement');
+    co.rep = clamp(co.rep - 2, 0, 100);
+    pushEvent(state, co, '⚖️ Settled ' + LAWSUIT_TYPES[suit.type].name + ' for ' + fmtCompact(suit.settleOffer) + (payout ? ' (insurance covered ' + fmtCompact(payout) + ')' : '') + '.', false, false);
+    logHuman(state, '⚖️ ' + co.name + ' settled a lawsuit for ' + fmtMoney(suit.settleOffer, 0) + (payout ? ', insurance paid ' + fmtMoney(payout, 0) : '') + '.');
+    return { ok: true, paid: net, payout: payout };
+  }
+  function fightLawsuit(state, co, caseId, rng) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    rng = rng || browserRng;
+    var idx = -1;
+    co.lawsuits.forEach(function (s, i) { if (s.id === caseId) idx = i; });
+    if (idx < 0) return { ok: false, error: 'Case not found.' };
+    var suit = co.lawsuits[idx];
+    /* fighting fast-forwards to verdict (legal fees either way) */
+    var fees = Math.round(suit.claim * 0.08 * (1 + co.legal * 0.3));
+    var winChance = suit.plaintiff
+      ? clamp(suit.merit + LEGAL_TIERS[co.legal].winBonus, 0.05, 0.95)
+      : clamp(1 - suit.merit + LEGAL_TIERS[co.legal].winBonus, 0.05, 0.95);
+    var won = rng.next() < winChance;
+    co.lawsuits.splice(idx, 1);
+    if (suit.plaintiff) {
+      if (won) {
+        var award = Math.round(suit.claim * rng.range(0.7, 1.1));
+        co._legalToday = (co._legalToday || 0) + fees - award;
+        co.treasury = r2(co.treasury + award - fees);
+        co.rep = clamp(co.rep + 3, 0, 100);
+        pushEvent(state, co, '⚖️ You WON your case! Awarded ' + fmtCompact(award) + ' (legal fees ' + fmtCompact(fees) + ').', true, award > 50000);
+        return { ok: true, won: true, award: award, fees: fees };
+      }
+      co._legalToday = (co._legalToday || 0) + fees;
+      payFromCompany(state, co, fees, 'legal fees');
+      pushEvent(state, co, '⚖️ You lost your case. Legal fees ' + fmtCompact(fees) + ' down the drain.', false, false);
+      return { ok: true, won: false, fees: fees };
+    }
+    if (won) {
+      co._legalToday = (co._legalToday || 0) + fees;
+      payFromCompany(state, co, fees, 'legal fees');
+      co.rep = clamp(co.rep + 2, 0, 100);
+      pushEvent(state, co, '⚖️ ' + co.name + ' WON in court! Only legal fees of ' + fmtCompact(fees) + ' to pay.', true, suit.claim > 50000);
+      logHuman(state, '⚖️ ' + co.name + ' won its lawsuit (fees ' + fmtMoney(fees, 0) + ').');
+      return { ok: true, won: true, fees: fees };
+    }
+    var damages = Math.round(suit.claim * rng.range(0.8, 1.3));
+    var line = LAWSUIT_TYPES[suit.type] ? LAWSUIT_TYPES[suit.type].line : null;
+    var payout = insurancePayout(co, line, damages);
+    if (payout > 0) co.claimsHist += 1;
+    co._legalToday = (co._legalToday || 0) + damages + fees - payout;
+    payFromCompany(state, co, damages + fees - payout, 'court damages');
+    co.rep = clamp(co.rep - 6, 0, 100);
+    pushEvent(state, co, '⚖️ ' + co.name + ' LOST in court: ' + fmtCompact(damages) + ' damages + ' + fmtCompact(fees) + ' fees' + (payout ? ' (insurance covered ' + fmtCompact(payout) + ')' : '') + '.', false, true);
+    logHuman(state, '⚖️ ' + co.name + ' lost its lawsuit: ' + fmtMoney(damages + fees - payout, 0) + ' net cost.');
+    return { ok: true, won: false, damages: damages, fees: fees, payout: payout };
+  }
+
+  /* ---------- union / protest responses ---------- */
+  function unionRespond(state, co, choice, rng) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    rng = rng || browserRng;
+    if (!co.union || !co.union.demanding) return { ok: false, error: 'No union demands on the table.' };
+    var u = co.union;
+    if (choice === 'accept') {
+      co.wageAdj = Math.max(co.wageAdj, u.wageFloor);
+      u.contract = true; u.demanding = false; u.contractUntil = state.day + 365;
+      co.morale = clamp(co.morale + 15, 0, 100);
+      pushEvent(state, co, '🤝 Union contract signed: wages at ' + Math.round(u.wageFloor * 100) + '% of market + benefits for a year. Morale soars.', true, true);
+      logHuman(state, '🤝 ' + co.name + ' signed a union contract (wage floor ' + Math.round(u.wageFloor * 100) + '%).');
+      return { ok: true, result: 'contract' };
+    }
+    if (choice === 'counter') {
+      var mid = Number(((co.wageAdj + u.wageFloor) / 2).toFixed(2));
+      if (rng.next() < 0.6) {
+        co.wageAdj = Math.max(co.wageAdj, mid);
+        u.wageFloor = mid;
+        u.contract = true; u.demanding = false; u.contractUntil = state.day + 365;
+        co.morale = clamp(co.morale + 8, 0, 100);
+        pushEvent(state, co, '🤝 Union accepted your counter-offer: wages at ' + Math.round(mid * 100) + '% of market for a year.', true, true);
+        return { ok: true, result: 'contract' };
+      }
+      u.demanding = false; u.nextDemandDay = state.day + 45;
+      co.morale = clamp(co.morale - 8, 0, 100);
+      pushEvent(state, co, '✊ The union rejected your counter-offer and walked out. They will be back — angrier.', false, true);
+      return { ok: true, result: 'rejected' };
+    }
+    /* refuse */
+    u.demanding = false; u.nextDemandDay = state.day + 90;
+    co.morale = clamp(co.morale - 12, 0, 100);
+    if (rng.next() < 0.55) {
+      co.strikeDays = Math.max(co.strikeDays, rng.int(5, 15));
+      pushEvent(state, co, '✊ Workers are ON STRIKE at ' + co.name + '! Revenue is crippled until it ends.', false, true);
+      logHuman(state, '✊ Strike at ' + co.name + ' after refusing union demands.');
+      return { ok: true, result: 'strike', days: co.strikeDays };
+    }
+    pushEvent(state, co, '✊ You refused the union demands. Workers grumble but stay on the job — for now.', false, true);
+    return { ok: true, result: 'refused' };
+  }
+  function settleStrike(state, co) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    if (co.strikeDays <= 0) return { ok: false, error: 'No strike in progress.' };
+    var eco = dailyEconomics(state, co);
+    var cost = Math.round(eco.payroll * 14);
+    if (co.treasury < cost) return { ok: false, error: 'Settling costs ' + fmtMoney(cost, 0) + ' (two weeks payroll) — treasury is short.' };
+    co.treasury = r2(co.treasury - cost);
+    co._extraToday = (co._extraToday || 0) + cost;
+    co.strikeDays = 0;
+    co.morale = Math.max(co.morale, 55);
+    if (co.union) { co.union.contract = true; co.union.demanding = false; co.union.contractUntil = state.day + 365; co.wageAdj = Math.max(co.wageAdj, co.union.wageFloor); }
+    pushEvent(state, co, '🤝 Strike settled for ' + fmtCompact(cost) + '. Everyone is back to work.', true, true);
+    return { ok: true, cost: cost };
+  }
+  function protestRespond(state, co, choice, rng) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    rng = rng || browserRng;
+    if (!co.protest) return { ok: false, error: 'No protest in progress.' };
+    var val = Math.max(valuation(state, co), assetValue(co));
+    if (choice === 'pr') {
+      var cost1 = Math.round(Math.max(5000, val * 0.005));
+      if (co.treasury < cost1) return { ok: false, error: 'PR campaign costs ' + fmtMoney(cost1, 0) + ' — treasury is short.' };
+      co.treasury = r2(co.treasury - cost1);
+      co._extraToday = (co._extraToday || 0) + cost1;
+      co.protest.severity *= 0.5;
+      co.protest.daysLeft = Math.min(co.protest.daysLeft, 7);
+      co.rep = clamp(co.rep + 3, 0, 100);
+      pushEvent(state, co, '📣 PR campaign launched (' + fmtCompact(cost1) + ') — the protest is losing steam.', true, false);
+      return { ok: true, cost: cost1 };
+    }
+    if (choice === 'concede') {
+      var cost2 = Math.round(Math.max(10000, val * 0.01));
+      if (co.treasury < cost2) return { ok: false, error: 'Concessions cost ' + fmtMoney(cost2, 0) + ' — treasury is short.' };
+      co.treasury = r2(co.treasury - cost2);
+      co._extraToday = (co._extraToday || 0) + cost2;
+      co.protest = null;
+      co.rep = clamp(co.rep + 8, 0, 100);
+      co.morale = clamp(co.morale + 6, 0, 100);
+      pushEvent(state, co, '🕊️ You listened and made concessions (' + fmtCompact(cost2) + '). Protest over, goodwill restored.', true, true);
+      return { ok: true, cost: cost2 };
+    }
+    if (choice === 'crackdown') {
+      co.protest = null;
+      co.rep = clamp(co.rep - 25, 0, 100);
+      co.morale = clamp(co.morale - 15, 0, 100);
+      pushEvent(state, co, '🚨 Security cleared the protesters. The footage is everywhere — reputation tanks.', false, true);
+      if (rng.next() < 0.4) spawnLawsuit(state, co, 'injury', rng);
+      return { ok: true, cost: 0 };
+    }
+    /* ignore */
+    co.protest.ignored = true;
+    pushEvent(state, co, '🙈 You are ignoring the protest and hoping it blows over.', false, false);
+    return { ok: true, cost: 0 };
+  }
+
+  /* ---------- taxes ---------- */
+  function computeTaxBill(state, co, rng) {
+    rng = rng || browserRng;
+    var ent = entityOf(co);
+    var assets = assetValue(co);
+    var depreciation = assets * 0.025;
+    var acct = ACCOUNTANT_TIERS[co.accountant];
+    var stanceFactor = co.taxStance === 'aggressive' ? 0.85 : 1;
+    var bill = { day: state.day, payroll: r2(co.taxAccr.payroll), sales: r2(co.taxAccr.sales), property: r2(co.taxAccr.property), income: 0, passThroughIncome: 0, depreciation: r2(depreciation), audit: false, auditCost: 0 };
+    var taxableProfit = co.qPreTaxProfit - depreciation;
+    if (!ent.passThrough) {
+      bill.income = r2(Math.max(0, taxableProfit) * 0.21 * acct.taxFactor * stanceFactor);
+    } else {
+      /* pass-through: profit (after depreciation, 20% QBI deduction) flows
+         to the player's personal return; losses offset other income */
+      var flow = taxableProfit * 0.8 * stanceFactor;
+      bill.passThroughIncome = r2(flow);
+      if (state.human.taxLedger) {
+        state.human.taxLedger.ordinaryIncome = r2(num(state.human.taxLedger.ordinaryIncome) + flow);
+        if (typeof window !== 'undefined' && typeof window.recomputeTaxLiability === 'function') {
+          try { window.recomputeTaxLiability(state.human.taxLedger); } catch (e) {}
+        }
+      }
+    }
+    var totalDue = bill.payroll + bill.sales + bill.property + bill.income;
+    if (co.taxStance === 'aggressive') {
+      var auditChance = 0.14 * acct.auditFactor * (assets > 1000000 ? 1.5 : 1);
+      if (rng.next() < auditChance) {
+        bill.audit = true;
+        var baseTax = ent.passThrough ? Math.max(0, taxableProfit) * 0.8 * 0.30 : Math.max(0, taxableProfit) * 0.21;
+        var savedByStance = baseTax * 0.15;
+        bill.auditCost = r2(savedByStance * 3 + Math.max(1000, assets * 0.004));
+        co.rep = clamp(co.rep - 8, 0, 100);
+        co.creditScore = clamp(co.creditScore - 40, 300, 850);
+        pushEvent(state, co, '🧾 TAX AUDIT! Aggressive deductions were disallowed — back taxes and fines of ' + fmtCompact(bill.auditCost) + '.', false, true);
+        logHuman(state, '🧾 ' + co.name + ' was audited: ' + fmtMoney(bill.auditCost, 0) + ' in back taxes and fines.');
+      }
+    }
+    bill.totalDue = r2(totalDue + bill.auditCost);
+    return bill;
+  }
+  function settleTaxBill(state, co, bill) {
+    var ent = entityOf(co);
+    var totalDue = bill.totalDue;
+    var paid = Math.min(Math.max(0, co.treasury), totalDue);
+    co.treasury = r2(co.treasury - paid);
+    var shortfall = r2(totalDue - paid);
+    if (shortfall > 0) {
+      co.taxDebt = r2(co.taxDebt + shortfall);
+      pushEvent(state, co, '🧾 Quarterly taxes due: ' + fmtCompact(totalDue) + ' — treasury covered ' + fmtCompact(paid) + ', ' + fmtCompact(shortfall) + ' is now TAX DEBT accruing penalties!', false, true);
+    } else if (totalDue > 0 || bill.passThroughIncome !== 0) {
+      pushEvent(state, co, '🧾 Quarterly taxes filed: ' + fmtCompact(totalDue) + ' paid' +
+        (ent.passThrough ? ' · ' + fmtCompact(bill.passThroughIncome) + ' profit flowed to your personal return' : ' (income tax ' + fmtCompact(bill.income) + ')') + '.', true, false);
+    }
+    logHuman(state, '🧾 ' + co.name + ' quarterly taxes: ' + fmtMoney(totalDue, 0) + ' due, ' + fmtMoney(paid, 0) + ' paid' + (shortfall > 0 ? ', ' + fmtMoney(shortfall, 0) + ' tax debt' : '') + '.');
+    co.lastTaxBill = bill;
+    co.taxAccr = { payroll: 0, sales: 0, property: 0, income: 0 };
+    co.qPreTaxProfit = 0;
+    co.nextTaxDay = state.day + 90;
+    return bill;
+  }
+  function fileTaxes(state, co, rng) {
+    ensureMgmt(co, state);
+    return settleTaxBill(state, co, computeTaxBill(state, co, rng));
+  }
+  function payTaxDebt(state, co, amount) {
+    ensureMgmt(co, state);
+    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    amount = r2(Math.min(num(amount), co.taxDebt, Math.max(0, co.treasury)));
+    if (amount <= 0) return { ok: false, error: 'No tax debt payable from treasury.' };
+    co.taxDebt = r2(co.taxDebt - amount);
+    co.treasury = r2(co.treasury - amount);
+    if (co.taxDebt <= 0) { co.taxDebt = 0; co.taxDebtDays = 0; }
+    logHuman(state, '🧾 ' + co.name + ' paid ' + fmtMoney(amount, 0) + ' of tax debt.');
+    return { ok: true, amount: amount };
+  }
+
+  /* ---------- books / P&L / credit ---------- */
+  function pnlSummary(co, days) {
+    var rows = (co.books || []).slice(-days);
+    var s = { days: rows.length, rev: 0, cogs: 0, payroll: 0, opex: 0, marketing: 0, quality: 0, insurance: 0, legal: 0, tax: 0, interest: 0, events: 0, net: 0 };
+    rows.forEach(function (r) {
+      s.rev += r[1]; s.cogs += r[2]; s.payroll += r[3]; s.opex += r[4];
+      s.marketing += r[5]; s.quality += r[6]; s.insurance += r[7]; s.legal += r[8];
+      s.tax += r[9]; s.interest += r[10]; s.events += r[11]; s.net += r[12];
+    });
+    Object.keys(s).forEach(function (k) { if (k !== 'days') s[k] = r2(s[k]); });
+    return s;
+  }
+  function updateCreditScore(state, co) {
+    var assets = Math.max(1, assetValue(co));
+    var leverage = co.debt / assets;
+    var target = 650;
+    target += trailingAvgDailyProfit(co, 30) > 0 ? 60 : -60;
+    target -= clamp(leverage, 0, 1.5) * 90;
+    if (co.taxDebt > 0) target -= 70;
+    if (co.treasury < 0) target -= 60;
+    target -= Math.min(60, co.lawsuits.length * 15);
+    target += clamp((co.rep - 70) * 0.8, -40, 40);
+    target = clamp(target, 320, 840);
+    co.creditScore = Math.round(clamp(co.creditScore + (target - co.creditScore) * 0.02, 300, 850));
+    return co.creditScore;
+  }
+  /* ---------- management daily processes ---------- */
+  function moraleAndTurnover(state, co, rng, eco) {
+    var total = staffCount(co);
+    if (total <= 0) { co.morale = clamp(co.morale + (70 - co.morale) * 0.02, 0, 100); return; }
+    var target = 65 + (co.wageAdj - 1) * 100;
+    if (eco.ratio < 0.8) target -= 20 * (0.8 - eco.ratio) / 0.8;
+    if (state.day - co.lastLayoffDay < 60) target -= 10;
+    if (state.day <= co.bonusUntilDay) target += 8;
+    if (co.union && co.union.contract) target += 8;
+    if (co.strikeDays > 0) target -= 15;
+    target = clamp(target, 5, 97);
+    co.morale = clamp(co.morale + (target - co.morale) * 0.03, 0, 100);
+    /* turnover */
+    var quitRate = 0.0005 + Math.max(0, 50 - co.morale) * 0.0004 + Math.max(0, 0.95 - co.wageAdj) * 0.02;
+    var quits = 0;
+    ['workers', 'sales', 'support'].forEach(function (role) {
+      SKILL_IDS.forEach(function (sk) {
+        var n = co.staff[role][sk] || 0;
+        if (!n) return;
+        var expected = n * quitRate;
+        var q = Math.floor(expected) + (rng.next() < (expected % 1) ? 1 : 0);
+        q = Math.min(n, q);
+        if (q > 0) { co.staff[role][sk] -= q; quits += q; }
+      });
+    });
+    if (quits >= 3) {
+      pushEvent(state, co, '👋 ' + quits + ' employees quit ' + co.name + ' (morale ' + Math.round(co.morale) + '). Hire replacements or raise pay.', false, quits >= 10);
+    }
+    /* wildcat strike on miserable morale */
+    if (co.morale < 25 && total > 20 && co.strikeDays <= 0 && rng.next() < 0.02) {
+      co.strikeDays = rng.int(3, 10);
+      pushEvent(state, co, '✊ Workers walked out at ' + co.name + ' — morale is in the gutter. Settle the strike or wait it out.', false, true);
+      logHuman(state, '✊ Wildcat strike at ' + co.name + ' (morale ' + Math.round(co.morale) + ').');
+    }
+    /* training progress */
+    co.trainQueue = co.trainQueue.filter(function (t) {
+      t.daysLeft -= 1;
+      if (t.daysLeft > 0) return true;
+      var move = Math.min(t.count, co.staff[t.role][t.from] || 0);
+      co.staff[t.role][t.from] -= move;
+      co.staff[t.role][t.to] += move;
+      if (move > 0) pushEvent(state, co, '🎓 Training complete: ' + move + ' ' + STAFF_ROLES[t.role].name + ' are now ' + SKILLS[t.to].name + '.', true, false);
+      return false;
+    });
+  }
+  function disasterRoll(state, co, rng, eco) {
+    var risk = DISASTER_RISK[co.catId] || 1;
+    var supportShield = clamp(1 - eco.supportRatio * 1.2, 0.5, 1);
+    var qualityShield = [1.3, 1, 0.8, 0.6][co.quality];
+    var complianceShield = [1.25, 1, 0.8][co.compliance];
+    var p = 0.0012 * risk * supportShield * qualityShield * complianceShield;
+    if (rng.next() >= p) return 0;
+    var kinds = [
+      { line: 'property', text: '🔥 Fire damaged ' + co.name + ' facilities!', scale: function () { return assetValue(co) * rng.range(0.02, 0.12); } },
+      { line: 'workers', text: '🚑 A workplace accident injured employees at ' + co.name + '.', scale: function () { return Math.max(200, eco.payroll * rng.range(10, 50)); } },
+      { line: 'liability', text: '⚠️ A customer was hurt at ' + co.name + ' and is claiming damages.', scale: function () { return Math.max(200, eco.rev * rng.range(10, 40)); } },
+      { line: 'interrupt', text: '⛔ ' + co.name + ' was forced to close temporarily (utility failure / emergency order).', scale: function () { return Math.max(150, eco.rev * rng.range(6, 25)); }, close: true }
+    ];
+    var d = rng.pick(kinds);
+    var loss = Math.round(d.scale());
+    var payout = insurancePayout(co, d.line, loss);
+    if (payout > 0) co.claimsHist += 1;
+    if (d.close) co.closedDays = Math.max(co.closedDays, rng.int(2, 6));
+    co.safety = clamp(co.safety - 8, 0, 100);
+    co.rep = clamp(co.rep - 4, 0, 100);
+    pushEvent(state, co, d.text + ' Loss ' + fmtCompact(loss) + (payout > 0 ? ' — insurance paid ' + fmtCompact(payout) + '.' : ' — UNINSURED, you eat the whole loss.'), false, true);
+    logHuman(state, '🚨 ' + co.name + ' disaster: -' + fmtMoney(loss - payout, 0) + ' net' + (payout ? ' (insurance covered ' + fmtMoney(payout, 0) + ')' : ' (no insurance)') + '.');
+    return -(loss - payout);
+  }
+  function pressureTick(state, co, rng, eco) {
+    var extra = 0;
+    var head = headcount(co);
+    var val = valuation(state, co);
+    /* lawsuit spawns */
+    var suitP = 0.0008 + Math.min(0.004, head / 50000) + (co.quality === 0 ? 0.0015 : 0) - Math.min(0.001, eco.supportRatio * 0.004);
+    if (rng.next() < Math.max(0.0002, suitP)) {
+      var types = ['injury', 'contract', 'employee'];
+      if (['tech', 'gamestudio', 'media', 'movie', 'music', 'manufacturing', 'fashion', 'space'].indexOf(co.catId) >= 0) types.push('patent');
+      spawnLawsuit(state, co, rng.pick(types), rng);
+    }
+    /* plaintiff opportunity */
+    if (rng.next() < 0.0006 && co.lawsuits.length < 4) {
+      spawnLawsuit(state, co, 'contract', rng, true);
+    }
+    /* unresolved cases go to verdict at resolveDay */
+    co.lawsuits.slice().forEach(function (suit) {
+      if (state.day >= suit.resolveDay) {
+        fightLawsuit(state, co, suit.id, rng); /* books via _legalToday */
+      }
+    });
+    /* union formation + demands */
+    if (!co.union && head >= 100) {
+      var formP = 0.002 + Math.max(0, 55 - co.morale) * 0.0004 + Math.max(0, 1 - co.wageAdj) * 0.01;
+      if (rng.next() < formP) {
+        co.union = { demanding: true, contract: false, wageFloor: Number((co.wageAdj + 0.08).toFixed(2)), contractUntil: 0, nextDemandDay: 0 };
+        pushEvent(state, co, '✊ Workers at ' + co.name + ' have UNIONIZED (' + head + ' staff). They demand wages at ' + Math.round(co.union.wageFloor * 100) + '% of market + benefits. Accept, counter, or refuse in the Staff tab.', false, true);
+        logHuman(state, '✊ Union formed at ' + co.name + ' — demands on the table.');
+      }
+    } else if (co.union) {
+      if (co.union.contract && state.day >= co.union.contractUntil) {
+        co.union.contract = false;
+        co.union.demanding = true;
+        co.union.wageFloor = Number((Math.max(co.wageAdj, co.union.wageFloor) + 0.05).toFixed(2));
+        pushEvent(state, co, '✊ The union contract at ' + co.name + ' expired. New demands: wages at ' + Math.round(co.union.wageFloor * 100) + '% of market.', false, true);
+      } else if (!co.union.contract && !co.union.demanding && state.day >= (co.union.nextDemandDay || 0) && head >= 80) {
+        co.union.demanding = true;
+        co.union.wageFloor = Number((co.wageAdj + 0.08).toFixed(2));
+        pushEvent(state, co, '✊ The union at ' + co.name + ' is back with demands: wages at ' + Math.round(co.union.wageFloor * 100) + '% of market + benefits.', false, true);
+      }
+    }
+    /* protests / boycotts (big companies only) */
+    if (!co.protest && (val >= 2000000 || head >= 200)) {
+      var protestP = 0.0008;
+      if (co.pricing > 1.15) protestP += 0.0015;
+      if (co.quality === 0) protestP += 0.0012;
+      if (state.day - co.lastLayoffDay < 45) protestP += 0.0012;
+      if (['oilgas', 'mining', 'fashion', 'manufacturing', 'bank', 'casino'].indexOf(co.catId) >= 0) protestP += 0.0008;
+      if (rng.next() < protestP) {
+        var causes = ['labor practices', 'environmental impact', 'high prices', 'a viral scandal', 'worker treatment'];
+        co.protest = { severity: Number(rng.range(0.05, 0.20).toFixed(3)), daysLeft: rng.int(20, 60), cause: rng.pick(causes), ignored: false };
+        co.rep = clamp(co.rep - 6, 0, 100);
+        pushEvent(state, co, '📢 PROTESTS outside ' + co.name + ' over ' + co.protest.cause + '! Revenue is taking a hit. Respond in the Legal tab.', false, true);
+        logHuman(state, '📢 Protest at ' + co.name + ' over ' + co.protest.cause + '.');
+      }
+    } else if (co.protest) {
+      co.protest.daysLeft -= 1;
+      if (co.protest.ignored && rng.next() < 0.01) {
+        co.protest.severity = Math.min(0.35, co.protest.severity * 1.5);
+        co.protest.daysLeft += 20;
+        pushEvent(state, co, '📢 The protest against ' + co.name + ' escalated into a BOYCOTT. It is getting worse.', false, true);
+      }
+      if (co.protest.daysLeft <= 0) {
+        co.protest = null;
+        pushEvent(state, co, '📢 The protest against ' + co.name + ' fizzled out.', true, false);
+      }
+    }
+    /* whistleblower / scandal / antitrust (big only) */
+    if (val >= 5000000 && rng.next() < 0.0007) {
+      var fine = Math.round(val * rng.range(0.002, 0.01));
+      var mitigated = Math.round(fine * (1 - co.legal * 0.15));
+      extra -= mitigated;
+      co.rep = clamp(co.rep - 10, 0, 100);
+      pushEvent(state, co, '📰 Whistleblower scandal at ' + co.name + '! Regulators fined you ' + fmtCompact(mitigated) + (co.legal ? ' (legal team softened the blow)' : '') + '.', false, true);
+    }
+    if (val >= 25000000 && rng.next() < 0.0012) {
+      co.antitrustStrikes += 1;
+      var afine = Math.round(Math.max(10000, trailingAvgDailyProfit(co, 30) * 90 * rng.range(0.01, 0.03)));
+      extra -= afine;
+      pushEvent(state, co, '🏛️ Antitrust scrutiny: regulators fined ' + co.name + ' ' + fmtCompact(afine) + ' for dominating its market (strike ' + co.antitrustStrikes + '/3).', false, true);
+      if (co.antitrustStrikes >= 3) {
+        co.antitrustStrikes = 0;
+        var cat = CAT_MAP[co.catId];
+        for (var k = 6; k >= 0; k--) {
+          if ((co.tiers[k] || 0) > 0 && assetValue(co) > tierCost(cat, k)) {
+            co.tiers[k] -= 1;
+            var proceeds = Math.round(tierCost(cat, k) * 0.7);
+            co.treasury = r2(co.treasury + proceeds);
+            /* staff tied to the divested unit leave with it */
+            var leaving = Math.min(staffCount(co, 'workers'), tierEmployees(cat, k));
+            var left = leaving;
+            ['standard', 'junior', 'expert'].forEach(function (sk) {
+              var take = Math.min(left, co.staff.workers[sk] || 0);
+              co.staff.workers[sk] -= take; left -= take;
+            });
+            pushEvent(state, co, '🏛️ FORCED DIVESTITURE: regulators made ' + co.name + ' sell a ' + cat.tiers[k] + ' for ' + fmtCompact(proceeds) + ' (70% of value).', false, true);
+            logHuman(state, '🏛️ ' + co.name + ' forced to divest a ' + cat.tiers[k] + '.');
+            break;
+          }
+        }
+      }
+    }
+    /* inspections for food/health categories */
+    if (INSPECT_CATS[co.catId] && rng.next() < 1 / 180) {
+      var passScore = co.quality * 25 + co.compliance * 25 + Math.min(25, eco.supportRatio * 200) + (co.safety - 50) * 0.3;
+      if (passScore >= 55) {
+        co.rep = clamp(co.rep + 3, 0, 100);
+        co.safety = clamp(co.safety + 5, 0, 100);
+        pushEvent(state, co, '✅ Health & safety inspection PASSED at ' + co.name + '. Customers noticed.', true, false);
+      } else {
+        var ifine = Math.round(Math.max(500, eco.rev * rng.range(5, 15)));
+        extra -= ifine;
+        co.closedDays = Math.max(co.closedDays, rng.int(2, 5));
+        co.rep = clamp(co.rep - 8, 0, 100);
+        co.safety = clamp(co.safety - 10, 0, 100);
+        pushEvent(state, co, '🚫 FAILED inspection at ' + co.name + '! Fine ' + fmtCompact(ifine) + ' and forced closure for ' + co.closedDays + ' days. Raise quality/compliance/support.', false, true);
+      }
+    }
+    return extra;
+  }
+  function aiManageMgmt(state, co) {
+    /* board-run company keeps itself staffed, insured and compliant */
+    var demand = demandEmployees(co);
+    var have = staffCount(co, 'workers');
+    if (have < demand) co.staff.workers.standard += (demand - have);
+    var salesTarget = Math.round(demand * 0.1);
+    if (staffCount(co, 'sales') < salesTarget) co.staff.sales.standard += (salesTarget - staffCount(co, 'sales'));
+    var supportTarget = Math.round(demand * 0.1);
+    if (staffCount(co, 'support') < supportTarget) co.staff.support.standard += (supportTarget - staffCount(co, 'support'));
+    if (assetValue(co) > 500000) {
+      co.insurance = { liability: 2, property: 2, workers: 2, interrupt: 2 };
+      co.accountant = Math.max(co.accountant, 2);
+      co.legal = Math.max(co.legal, 2);
+    }
+    co.quality = Math.max(co.quality, 1);
+    co.compliance = Math.max(co.compliance, 1);
+    co.pricing = 1;
+    if (co.union && co.union.demanding) {
+      co.wageAdj = Math.max(co.wageAdj, co.union.wageFloor);
+      co.union.contract = true; co.union.demanding = false; co.union.contractUntil = state.day + 365;
+    }
+    co.lawsuits.slice().forEach(function (suit) { settleLawsuit(state, co, suit.id); });
+    if (co.protest) { co.protest = null; }
+    if (co.strikeDays > 0) co.strikeDays = 0;
+  }
   /* ---------- daily tick ---------- */
+  /* ---------- daily tick (management-integrated) ---------- */
   function aiManageCompany(state, co, rng) {
     /* board-run company: keep managers covered, expand when flush */
-    var emp = employeeCount(co);
+    var emp = headcount(co);
     var cov = managerCoverage(co);
     if (cov < emp) {
       if (emp > 400 && co.treasury > 200000) co.managers.executive = (co.managers.executive || 0) + 1;
@@ -37881,36 +38937,100 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.bankrupt) return;
     var cat = CAT_MAP[co.catId];
     if (!cat) return;
-    if (co.listed && !co.control) aiManageCompany(state, co, rng);
+    ensureMgmt(co, state);
+    if (co.listed && !co.control) { aiManageCompany(state, co, rng); aiManageMgmt(state, co); }
     var eco = dailyEconomics(state, co);
     var noise = clamp(rng.normal(0, cat.vol), -0.85, 1.6);
     var rev = eco.rev * (1 + noise);
-    var exp = eco.exp * (0.85 + 0.15 * (1 + noise));
-    var profit = rev - exp - eco.interest;
-    /* random events */
+    var expNoiseF = 0.85 + 0.15 * (1 + noise);
+    var cogs = eco.cogs * expNoiseF;
+    var fixed = eco.fixedOpex * expNoiseF;
+    /* random events (support/quality shield the bad ones) */
+    var eventNet = 0;
     var pEvent = 0.010 + cat.vol * 0.03;
+    var badP = pEvent * clamp(1 - eco.supportRatio * 1.2, 0.5, 1) * [1.3, 1, 0.8, 0.6][co.quality];
     var roll = rng.next();
     if (roll < pEvent) {
       var gain = Math.max(50, eco.rev * rng.range(2, 6));
-      profit += gain;
+      eventNet += gain;
       pushEvent(state, co, (rng.next() < 0.6 ? cat.good : rng.pick(GENERIC_GOOD)) + ' (+' + fmtCompact(gain) + ')', true, gain > 50000);
-    } else if (roll < pEvent * 2) {
+    } else if (roll < pEvent + badP) {
       var loss = Math.min(Math.max(50, eco.rev * rng.range(2, 6)), Math.max(100, co.treasury * 0.5 + eco.rev * 3));
-      profit -= loss;
+      eventNet -= loss;
       pushEvent(state, co, (rng.next() < 0.6 ? cat.bad : rng.pick(GENERIC_BAD)) + ' (-' + fmtCompact(loss) + ')', false, loss > 50000);
     }
-    co.treasury = r2(co.treasury + profit);
-    co.profitHist.push(r2(profit));
+    eventNet += disasterRoll(state, co, rng, eco);
+    eventNet += pressureTick(state, co, rng, eco);
+    moraleAndTurnover(state, co, rng, eco);
+    /* decays */
+    co.mktBoost = (co.mktBoost || 0) * 0.97;
+    co.brand = clamp(co.brand * 0.999, 0, 100);
+    co.safety = clamp(co.safety + (80 - co.safety) * 0.01, 0, 100);
+    var repTarget = clamp(52 + co.quality * 18, 40, 92);
+    co.rep = clamp(co.rep + (repTarget - co.rep) * 0.005, 0, 100);
+    if (co.strikeDays > 0) co.strikeDays -= 1;
+    if (co.closedDays > 0) co.closedDays -= 1;
+    /* P&L lines (books identity: rev - lines + events = net) */
+    var payrollLine = eco.payroll + eco.mgrSalaries;
+    var opexLine = fixed + eco.complianceCost + eco.entityCost + eco.accountantCost;
+    var taxLine = eco.payrollTax + eco.salesTax + eco.propertyTax + eco.incomeTaxAccr;
+    var extra = co._extraToday || 0;
+    var legalToday = co._legalToday || 0;
+    var mktToday = co._mktSpendToday || 0;
+    var legalLine = eco.legalCost + legalToday;
+    var preTax = rev - cogs - payrollLine - opexLine - mktToday - eco.qualityCost -
+      eco.insuranceCost - legalLine - (eco.payrollTax + eco.salesTax + eco.propertyTax) -
+      eco.interest + eventNet - extra;
+    co.qPreTaxProfit += preTax;
+    co.taxAccr.payroll += eco.payrollTax;
+    co.taxAccr.sales += eco.salesTax;
+    co.taxAccr.property += eco.propertyTax;
+    co.taxAccr.income += eco.incomeTaxAccr;
+    var net = preTax - eco.incomeTaxAccr;
+    /* quarterly tax filing */
+    var bill = null;
+    if (state.day >= co.nextTaxDay) {
+      bill = computeTaxBill(state, co, rng);
+      var adj = (bill.income - co.taxAccr.income) + bill.auditCost;
+      net -= adj;
+      taxLine += adj;
+    }
+    var row = [state.day, r2(rev), r2(cogs), r2(payrollLine), r2(opexLine), r2(mktToday),
+      r2(eco.qualityCost), r2(eco.insuranceCost), r2(legalLine), r2(taxLine),
+      r2(eco.interest), r2(eventNet - extra), 0];
+    row[12] = r2(row[1] - row[2] - row[3] - row[4] - row[5] - row[6] - row[7] - row[8] - row[9] - row[10] + row[11]);
+    net = row[12];
+    co.books.push(row);
+    if (co.books.length > 365) co.books.shift();
+    /* settle treasury: add back P&L costs already paid via actions, and
+       the tax accrual (non-cash until the quarterly filing pays it) */
+    co.treasury = r2(co.treasury + net + extra + legalToday + mktToday + taxLine);
+    co._extraToday = 0; co._legalToday = 0; co._mktSpendToday = 0;
+    if (bill) settleTaxBill(state, co, bill);
+    /* tax debt: penalties + gentle auto-pay from positive treasury */
+    if (co.taxDebt > 0) {
+      co.taxDebtDays += 1;
+      co.taxDebt = r2(co.taxDebt * 1.001);
+      if (co.treasury > 0) {
+        var sweep = Math.min(co.treasury * 0.25, co.taxDebt);
+        co.treasury = r2(co.treasury - sweep);
+        co.taxDebt = r2(co.taxDebt - sweep);
+        if (co.taxDebt <= 0.01) { co.taxDebt = 0; co.taxDebtDays = 0; pushEvent(state, co, '🧾 Tax debt fully paid off.', true, false); }
+      }
+    }
+    co.profitHist.push(net);
     if (co.profitHist.length > 120) co.profitHist.shift();
     co.revHist.push(r2(rev));
     if (co.revHist.length > 120) co.revHist.shift();
-    co.qProfitAccum += profit;
+    co.qProfitAccum += net;
     co.qDays += 1;
-    /* bankruptcy grace */
-    if (co.treasury < 0) {
+    updateCreditScore(state, co);
+    /* bankruptcy grace (tax debt counts against the treasury) */
+    var effective = co.treasury - co.taxDebt;
+    if (effective < 0) {
       co.negDays += 1;
       if (co.negDays === 1 || co.negDays === 15 || co.negDays === 25) {
-        pushEvent(state, co, '⚠️ ' + co.name + ' treasury is negative (' + fmtCompact(co.treasury) + '). Inject cash within ' + (30 - co.negDays) + ' days or it goes bankrupt!', false, true);
+        pushEvent(state, co, '⚠️ ' + co.name + ' is underwater (' + fmtCompact(effective) + (co.taxDebt > 0 ? ' incl. tax debt' : '') + '). Inject cash within ' + (30 - co.negDays) + ' days or it goes bankrupt!', false, true);
       }
       if (co.negDays >= 30) { bankruptCompany(state, co); return; }
     } else {
@@ -38048,7 +39168,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
      changes; per-tick updates write live text spans, so inputs the player
      is typing in are never destroyed (select-kill lesson, Nov 17).
      ========================================================================= */
-  var ui = { mode: 'list', catId: null, coId: null, sig: '' };
+  var ui = { mode: 'list', catId: null, coId: null, sig: '', tab: 'overview', entity: 'llc' };
   function G() { return (typeof window !== 'undefined' && window.G) || null; }
   function toast(title, msg, good) {
     if (typeof window !== 'undefined' && typeof window.showToast === 'function') window.showToast(title, msg, good !== false);
@@ -38133,9 +39253,18 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function foundHtml(state) {
     var cat = CAT_MAP[ui.catId];
     if (!cat) return listHtml(state);
-    var total = Math.round(cat.entry * 1.15);
+    var ent = ENTITIES[ui.entity] ? ui.entity : 'llc';
+    var total = Math.round(cat.entry * 1.15) + ENTITIES[ent].formCost - ENTITIES.llc.formCost;
     var ladder = cat.tiers.map(function (t, k) {
       return '<div class="flex justify-between text-[11px]"><span class="text-[#8A919E]">' + (k + 1) + '. ' + esc(t) + '</span><span class="co-price" style="color:#fff;font-weight:700">' + fmtCompact(tierCost(cat, k)) + '</span></div>';
+    }).join('');
+    var entityButtons = ENTITY_IDS.map(function (id) {
+      var e = ENTITIES[id];
+      var active = ent === id;
+      var adj = e.formCost - ENTITIES.llc.formCost;
+      return '<button type="button" onclick="__coAction.entityPick(\'' + id + '\')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+        (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + e.name +
+        (adj === 0 ? '' : (adj > 0 ? ' +' + fmtCompact(adj) : ' −' + fmtCompact(-adj))) + '</button>';
     }).join('');
     return '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.picker()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Back</button>' +
       '<h2 class="text-lg font-extrabold text-white">' + cat.icon + ' Found a ' + esc(cat.name) + ' Company</h2></div>' +
@@ -38143,7 +39272,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">COMPANY NAME' +
       '<span class="flex gap-2"><input id="coFoundName" type="text" maxlength="40" value="' + esc(suggestName(cat).trim()) + '" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" />' +
       '<button type="button" onclick="__coAction.randomName()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">🎲</button></span></label>' +
-      '<div class="text-xs text-[#8A919E]">You start with a <b class="text-white">' + esc(cat.tiers[0]) + '</b>. Founding cost <b class="text-white">' + fmtMoney(total, 0) + '</b> (' + fmtMoney(cat.entry, 0) + ' setup + ' + fmtMoney(total - cat.entry, 0) + ' working capital in the treasury). ' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk · your cash: <span data-co-live="cash">' + fmtMoney(state.human.cash, 0) + '</span></div>' +
+      '<div class="flex flex-col gap-1"><span class="text-[11px] text-[#8A919E] font-bold">COMPANY TYPE</span>' +
+      '<div class="flex gap-1 flex-wrap">' + entityButtons + '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">' + ENTITIES[ent].blurb + '</p></div>' +
+      '<div class="text-xs text-[#8A919E]">You start with a <b class="text-white">' + esc(cat.tiers[0]) + '</b> and a full crew. Founding cost <b class="text-white">' + fmtMoney(total, 0) + '</b> (' + fmtMoney(cat.entry, 0) + ' setup + working capital' + (ENTITIES[ent].formCost !== ENTITIES.llc.formCost ? ' + formation adjustment' : '') + '). ' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk · your cash: <span data-co-live="cash">' + fmtMoney(state.human.cash, 0) + '</span></div>' +
       '<div class="flex flex-col gap-1"><div class="text-[11px] text-[#8A919E] font-bold">GROWTH LADDER</div>' + ladder + '</div>' +
       '<button type="button" onclick="__coAction.found()" class="px-4 py-3 rounded-lg bg-[#00C805] hover:bg-[#00E006] text-black font-extrabold text-sm" style="min-height:44px">Found Company — ' + fmtMoney(total, 0) + '</button></div>';
   }
@@ -38160,11 +39292,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var eff = Math.round(efficiency(co) * 100);
     var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
       '<div class="flex flex-col"><span class="text-lg font-extrabold text-white">' + cat.icon + ' ' + esc(co.name) + '</span>' +
-      '<span class="text-[11px] text-[#8A919E]">' + esc(cat.name) + ' · founded Day ' + co.foundedDay + ' (' + (state.day - co.foundedDay) + ' days old)</span></div></div>' +
-      '<div class="flex gap-1 flex-wrap">' + statusBadges(state, co) + '</div>';
+      '<span class="text-[11px] text-[#8A919E]">' + esc(cat.name) + ' · ' + esc(entityOf(co).name) + ' · founded Day ' + co.foundedDay + ' (' + (state.day - co.foundedDay) + ' days old)</span></div></div>' +
+      '<div class="flex gap-1 flex-wrap">' + statusBadges(state, co) + '</div>' + tabBarHtml(co);
     if (co.bankrupt) {
       return h + '<div class="rh-card p-5 text-sm text-[#8A919E]">💀 This company went bankrupt. The assets were seized and the equity wiped out. Found a new one and run it tighter — watch the treasury and go easy on loans.</div>';
     }
+    if (ui.tab === 'staff') return h + staffHtml(state, co);
+    if (ui.tab === 'ops') return h + opsHtml(state, co);
+    if (ui.tab === 'finance') return h + financeHtml(state, co);
+    if (ui.tab === 'legal') return h + legalHtml(state, co);
+    if (ui.tab === 'books') return h + booksHtml(state, co);
     h += '<div class="rh-card p-4 flex flex-col gap-3">' +
       '<div class="grid grid-cols-2 gap-2">' +
       statBox(co.listed ? 'MARKET CAP' : 'VALUATION', fmtCompact(co.listed && findStock(state, co.ticker) ? findStock(state, co.ticker).mktCap : val), 'val', 'text-[#00C805]') +
@@ -38175,6 +39312,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       statBox('EFFICIENCY', eff + '%', 'eff', eff >= 95 ? 'text-[#00C805]' : eff >= 80 ? 'text-[#fbbf24]' : 'text-[#ff6b6b]') +
       statBox('DEBT', fmtCompact(co.debt) + (co.debt > 0 ? ' @ ' + loanApr(state, co).toFixed(1) + '%' : ''), 'debt') +
       statBox('ASSETS', fmtCompact(assetValue(co)), 'assets') +
+      statBox('MORALE', Math.round(co.morale) + ' / 100', 'morale') +
+      statBox('CREDIT', creditGrade(co.creditScore) + ' (' + co.creditScore + ')', 'credit') +
       '</div>' +
       '<canvas id="coValChart" width="640" height="160" style="width:100%;height:80px"></canvas>' +
       '<div class="text-[10px] text-[#8A919E]">Valuation history · peak ' + fmtCompact(co.peakValuation) + ' · invested ' + fmtCompact(co.totalInvested) + (co.totalDrawn ? ' · drawn ' + fmtCompact(co.totalDrawn) : '') + '</div></div>';
@@ -38189,16 +39328,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '<span class="flex flex-col"><span class="text-xs font-bold text-white">' + esc(t) + (co.tiers[k] ? ' <span class="text-[#00C805]">×' + co.tiers[k] + '</span>' : '') + '</span>' +
         '<span class="text-[10px] text-[#8A919E]">' + (unlocked ? fmtCompact(cost) + ' · +' + tierEmployees(cat, k) + ' employees' : '🔒 Own ' + esc(cat.tiers[k - 1]) + ' first') + '</span></span>' +
         '<button type="button" ' + (canBuy ? 'onclick="__coAction.buy(' + k + ')"' : 'disabled') + ' class="px-3 py-2 rounded-lg font-extrabold text-xs ' + (canBuy ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-[#5A616B]') + '" style="min-height:44px;min-width:64px">Buy</button></div>';
-    });
-    h += '</div>';
-    /* managers */
-    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Managers</div>' +
-      '<p class="text-[11px] text-[#8A919E]">Big teams lose efficiency without managers. Coverage: ' + managerCoverage(co).toLocaleString() + ' / ' + emp.toLocaleString() + ' employees · salaries ' + fmtCompact(managerSalaries(co)) + '/day.</p>';
-    MANAGER_TIERS.forEach(function (m) {
-      h += '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
-        '<span class="text-xs font-bold text-white">' + m.name + ' <span class="text-[#00C805]">×' + (co.managers[m.id] || 0) + '</span><span class="block text-[10px] text-[#8A919E] font-normal">covers ' + m.cover + ' · ' + fmtMoney(m.salary, 0) + '/day</span></span>' +
-        '<span class="flex gap-1"><button type="button" onclick="__coAction.mgr(\'' + m.id + '\',-1)" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-sm" style="min-height:44px;min-width:44px">−</button>' +
-        '<button type="button" onclick="__coAction.mgr(\'' + m.id + '\',1)" class="px-3 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-sm" style="min-height:44px;min-width:44px">+</button></span></div>';
     });
     h += '</div>';
     /* treasury actions */
@@ -38227,7 +39356,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           '<div class="text-[11px] text-[#8A919E]">Valuation ' + fmtCompact(ready.valuation) + ' · 5% underwriting fee · lists in the Stocks app; robot traders will trade it.</div>' +
           '<button type="button" onclick="__coAction.ipo()" class="px-4 py-3 rounded-lg bg-[#38bdf8] text-black font-extrabold text-sm" style="min-height:44px">🔔 Launch IPO</button>';
       } else {
-        h += '<p class="text-[11px] text-[#8A919E]">Grow the valuation past $1M, stay profitable, and the IPO unlocks. You choose the float and ticker; keep over 50% to stay in control.</p>';
+        h += '<p class="text-[11px] text-[#8A919E]">Grow the valuation past $1M, stay profitable, and convert to a C-Corp (Finance tab) — then the IPO unlocks. You choose the float and ticker; keep over 50% to stay in control.</p>';
       }
       h += '</div>';
     } else {
@@ -38259,6 +39388,242 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     return h;
   }
+  function tabBarHtml(co) {
+    var tabs = [
+      ['overview', 'Overview'], ['staff', 'Staff'], ['ops', 'Ops'],
+      ['finance', 'Finance'], ['legal', 'Legal' + (co.lawsuits.length ? ' (' + co.lawsuits.length + ')' : '')],
+      ['books', 'Books']
+    ];
+    var alert = (co.union && co.union.demanding) || co.protest || co.strikeDays > 0;
+    return '<div class="flex gap-1 flex-wrap">' + tabs.map(function (t) {
+      var active = ui.tab === t[0];
+      var badge = (t[0] === 'legal' && alert) ? ' ⚠️' : '';
+      return '<button type="button" onclick="__coAction.tab(\'' + t[0] + '\')" class="px-3 py-2 rounded-lg font-extrabold text-xs ' +
+        (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + t[1] + badge + '</button>';
+    }).join('') + '</div>';
+  }
+  function stepperRow(label, sub, valueHtml, minusFn, plusFn) {
+    return '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2" style="min-width:0;max-width:100%">' +
+      '<span class="text-xs font-bold text-white" style="flex:1 1 auto;min-width:0;overflow-wrap:break-word">' + label + (sub ? '<span class="block text-[10px] text-[#8A919E] font-normal">' + sub + '</span>' : '') + '</span>' +
+      '<span class="flex items-center gap-1" style="flex:0 0 auto"><span class="text-xs font-extrabold text-white co-price">' + valueHtml + '</span>' +
+      '<button type="button" onclick="' + minusFn + '" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-sm" style="min-height:44px;min-width:44px">−</button>' +
+      '<button type="button" onclick="' + plusFn + '" class="px-3 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-sm" style="min-height:44px;min-width:44px">+</button></span></div>';
+  }
+  function levelButtons(current, labels, fnName, arg) {
+    return '<div class="flex gap-1 flex-wrap">' + labels.map(function (lab, i) {
+      var active = current === i;
+      return '<button type="button" onclick="__coAction.' + fnName + '(' + (arg !== null && arg !== undefined ? "'" + arg + "'," : '') + i + ')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+        (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + lab + '</button>';
+    }).join('') + '</div>';
+  }
+  function staffHtml(state, co) {
+    var eco = dailyEconomics(state, co);
+    var demand = Math.round(eco.demandEff);
+    var workers = staffCount(co, 'workers');
+    var h = '';
+    if (co.union && co.union.demanding) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #fbbf24"><div class="text-sm font-extrabold text-[#111111]">✊ Union Demands</div>' +
+        '<p class="text-[11px] text-[#8A919E]">The union demands wages at <b class="text-white">' + Math.round(co.union.wageFloor * 100) + '% of market</b> plus benefits (+4% payroll) on a 1-year contract. Refusing risks a strike.</p>' +
+        '<div class="grid grid-cols-3 gap-2">' +
+        '<button type="button" onclick="__coAction.union(\'accept\')" class="px-2 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Accept</button>' +
+        '<button type="button" onclick="__coAction.union(\'counter\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Counter</button>' +
+        '<button type="button" onclick="__coAction.union(\'refuse\')" class="px-2 py-3 rounded-lg bg-[#3a0d0d] text-[#ff6b6b] font-extrabold text-xs" style="min-height:44px">Refuse</button></div></div>';
+    }
+    if (co.strikeDays > 0) {
+      var settleCost = Math.round(eco.payroll * 14);
+      h += '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #ff6b6b"><div class="text-sm font-extrabold text-[#111111]">✊ ON STRIKE — ' + co.strikeDays + ' days left</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Revenue is crippled. Settle now for two weeks payroll (' + fmtCompact(settleCost) + ') or wait it out.</p>' +
+        '<button type="button" onclick="__coAction.settleStrike()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Settle Strike — ' + fmtCompact(settleCost) + '</button></div>';
+    }
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">👥 Staff</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('HEADCOUNT', headcount(co).toLocaleString(), 'staffN') +
+      statBox('WORKERS NEEDED', demand.toLocaleString(), 'demand') +
+      statBox('MORALE', Math.round(co.morale) + ' / 100', 'morale', co.morale >= 60 ? 'text-[#00C805]' : co.morale >= 40 ? 'text-[#fbbf24]' : 'text-[#ff6b6b]') +
+      statBox('PAYROLL / DAY', fmtCompact(eco.payroll + eco.mgrSalaries), 'payroll') +
+      '</div>' +
+      (workers < demand * 0.9 ? '<p class="text-[11px] text-[#fbbf24]">⚠️ Understaffed: ' + workers + ' workers for ' + demand + ' needed — revenue is suffering. Hire below.</p>' : '') +
+      stepperRow('Pay level', Math.round(co.wageAdj * 100) + '% of market wage (' + fmtMoney(eco.marketWage, 0) + '/day avg)' + (co.union && co.union.contract ? ' · union floor ' + Math.round(co.union.wageFloor * 100) + '%' : ''),
+        Math.round(co.wageAdj * 100) + '%', "__coAction.wage(-0.05)", "__coAction.wage(0.05)") +
+      '<div class="grid grid-cols-2 gap-2">' +
+      '<button type="button" onclick="__coAction.bonus()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Pay Bonuses (amount in Overview)</button>' +
+      '<button type="button" onclick="__coAction.candidates()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Refresh Candidates</button></div>';
+    ['workers', 'sales', 'support'].forEach(function (role) {
+      h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">' + STAFF_ROLES[role].name.toUpperCase() + ' — ' + STAFF_ROLES[role].blurb + '</div>';
+      SKILL_IDS.forEach(function (sk) {
+        var n = co.staff[role][sk] || 0;
+        var wage = eco.marketWage * co.wageAdj * SKILLS[sk].wageMult * STAFF_ROLES[role].wageFactor;
+        h += stepperRow(SKILLS[sk].name + ' ' + STAFF_ROLES[role].name, fmtMoney(wage, 0) + '/day each',
+          '×' + n, "__coAction.fire('" + role + "','" + sk + "')", "__coAction.hireBulk('" + role + "','" + sk + "')");
+      });
+      h += '<button type="button" onclick="__coAction.train(\'' + role + '\')" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-[11px]" style="min-height:44px">🎓 Train 5 ' + STAFF_ROLES[role].name + ' (skill up, 30 days)</button>';
+    });
+    if (co.trainQueue.length) {
+      h += '<p class="text-[11px] text-[#8A919E]">Training: ' + co.trainQueue.map(function (t) {
+        return t.count + ' ' + STAFF_ROLES[t.role].name + ' ' + t.from + '→' + t.to + ' (' + t.daysLeft + 'd)';
+      }).join(' · ') + '</p>';
+    }
+    h += '</div>';
+    /* candidates */
+    var cands = refreshCandidates(state, co, browserRng);
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🧑‍💼 Candidates</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Signing cost = 1 week of their wage. New pool every 7 days.</p>' +
+      cands.map(function (c) {
+        return '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
+          '<span class="text-xs font-bold text-white">' + esc(c.name) + '<span class="block text-[10px] text-[#8A919E] font-normal">' + SKILLS[c.skill].name + ' ' + STAFF_ROLES[c.role].name + ' · asks ' + fmtMoney(c.wageDay, 0) + '/day</span></span>' +
+          '<button type="button" onclick="__coAction.hireCand(\'' + c.id + '\')" class="px-3 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px;min-width:64px">Hire</button></div>';
+      }).join('') + '</div>';
+    /* managers (moved from overview) */
+    var emp = headcount(co);
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">Managers</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Big teams lose efficiency without managers. Coverage: ' + managerCoverage(co).toLocaleString() + ' / ' + emp.toLocaleString() + ' employees · salaries ' + fmtCompact(managerSalaries(co)) + '/day.</p>';
+    MANAGER_TIERS.forEach(function (m) {
+      h += stepperRow(m.name, 'covers ' + m.cover + ' · ' + fmtMoney(m.salary, 0) + '/day',
+        '×' + (co.managers[m.id] || 0), "__coAction.mgr('" + m.id + "',-1)", "__coAction.mgr('" + m.id + "',1)");
+    });
+    h += '</div>';
+    return h;
+  }
+  function opsHtml(state, co) {
+    var eco = dailyEconomics(state, co);
+    var h = '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">⚙️ Operations</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('REPUTATION', Math.round(co.rep) + ' / 100', 'rep') +
+      statBox('BRAND', Math.round(co.brand) + ' / 100', 'brand') +
+      statBox('SAFETY', Math.round(co.safety) + ' / 100', null) +
+      statBox('MARKETING BOOST', '+' + Math.round((co.mktBoost || 0) * 100) + '%', null) +
+      '</div>' +
+      stepperRow('Pricing', 'Cheaper = more volume, pricier = more margin. Now ' + Math.round(co.pricing * 100) + '% of market price.',
+        Math.round(co.pricing * 100) + '%', '__coAction.price(-0.05)', '__coAction.price(0.05)') +
+      '<div class="text-[11px] text-[#8A919E] font-bold">QUALITY LEVEL (costs % of revenue, fewer disasters/complaints)</div>' +
+      levelButtons(co.quality, ['Cheap Out', 'Standard', 'High', 'Premium'], 'quality', null) +
+      '<div class="text-[11px] text-[#8A919E] font-bold">COMPLIANCE & LICENSES (inspections, safety, fines)</div>' +
+      levelButtons(co.compliance, ['Neglect', 'Compliant', 'Gold Standard'], 'compliance', null) +
+      '<div class="flex gap-2 co-amt-row"><input id="coMktAmount" type="number" min="0" step="1000" value="10000" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" aria-label="Marketing budget" />' +
+      '<button type="button" onclick="__coAction.marketing()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Launch Marketing</button></div>' +
+      '<p class="text-[11px] text-[#8A919E]">Campaigns spike revenue for ~a month and build permanent brand value (+20% revenue at 100 brand).</p></div>';
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🚚 Supplier Contract</div>';
+    if (co.supplier.discount > 0 && state.day <= co.supplier.untilDay) {
+      h += '<p class="text-[11px] text-[#8A919E]">Active: <b class="text-white">' + (co.supplier.discount * 100).toFixed(1) + '% off</b> supply costs until Day ' + co.supplier.untilDay + '.</p>' +
+        '<button type="button" onclick="__coAction.breakSupplier()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Break Contract (fee applies)</button>';
+    } else if (co.supplier.offer > 0) {
+      h += '<p class="text-[11px] text-[#8A919E]">Offer on the table: <b class="text-white">' + (co.supplier.offer * 100).toFixed(1) + '% off</b> supply costs for 180 days.</p>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" onclick="__coAction.acceptSupplier()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Sign Contract</button>' +
+        '<button type="button" onclick="__coAction.negotiate()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Negotiate Again</button></div>';
+    } else {
+      h += '<p class="text-[11px] text-[#8A919E]">Negotiate a bulk discount on supply costs (3–8% for 180 days).</p>' +
+        '<button type="button" onclick="__coAction.negotiate()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Negotiate</button>';
+    }
+    h += '</div>';
+    return h;
+  }
+  function financeHtml(state, co) {
+    var eco = dailyEconomics(state, co);
+    var ent = entityOf(co);
+    var h = '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🏛️ Company Type</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Now: <b class="text-white">' + ent.name + '</b> — ' + ent.blurb + '</p>' +
+      '<div class="flex gap-1 flex-wrap">' + ENTITY_IDS.map(function (id) {
+        var e = ENTITIES[id];
+        var active = co.entity === id;
+        return '<button type="button" onclick="__coAction.entity(\'' + id + '\')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+          (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + e.name + (active ? '' : ' · ' + fmtCompact(e.formCost + Math.round(500 * sizeScale(co)))) + '</button>';
+      }).join('') + '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Converting costs the formation fee + legal. 30-day cooldown. Only C-Corps can IPO.</p></div>';
+    /* taxes */
+    var accrTotal = co.taxAccr.payroll + co.taxAccr.sales + co.taxAccr.property + co.taxAccr.income;
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🧾 Taxes</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('NEXT FILING', 'Day ' + co.nextTaxDay, 'nextTax') +
+      statBox('ACCRUED SO FAR', fmtCompact(accrTotal), null) +
+      statBox('TAX DEBT', fmtCompact(co.taxDebt), 'taxDebt', co.taxDebt > 0 ? 'text-[#ff6b6b]' : 'text-white') +
+      statBox('CREDIT RATING', creditGrade(co.creditScore) + ' (' + co.creditScore + ')', 'credit') +
+      '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Quarterly filing: payroll tax 7.65% of wages' + (ent.payrollTaxFactor < 1 ? ' (S-Corp saves 20%)' : '') +
+      (SALES_TAX_CATS[co.catId] ? ', sales tax on revenue' : '') + ', property tax on assets' +
+      (ent.passThrough ? ', and profit flows to your personal return (20% QBI deduction).' : ', and 21% corporate income tax after depreciation.') +
+      ' Loan APR now ' + loanApr(state, co).toFixed(1) + '% (credit rating moves it).</p>';
+    if (co.lastTaxBill) {
+      var b = co.lastTaxBill;
+      h += '<p class="text-[11px] text-[#8A919E]">Last bill (Day ' + b.day + '): ' + fmtCompact(b.totalDue) + ' — payroll ' + fmtCompact(b.payroll) + ', sales ' + fmtCompact(b.sales) + ', property ' + fmtCompact(b.property) + ', income ' + fmtCompact(b.income) +
+        (b.passThroughIncome ? ', ' + fmtCompact(b.passThroughIncome) + ' to your personal return' : '') + (b.audit ? ' · AUDITED +' + fmtCompact(b.auditCost) : '') + '.</p>';
+    }
+    if (co.taxDebt > 0) {
+      h += '<button type="button" onclick="__coAction.payTaxDebt()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Pay Tax Debt from Treasury</button>';
+    }
+    h += '<div class="text-[11px] text-[#8A919E] font-bold">ACCOUNTANT (cuts tax bill legally)</div>' +
+      levelButtons(co.accountant, ACCOUNTANT_TIERS.map(function (t) { return t.name; }), 'accountant', null) +
+      '<p class="text-[11px] text-[#8A919E]">Cost now: ' + fmtMoney(retainerDaily(co, ACCOUNTANT_TIERS, co.accountant), 0) + '/day · tax factor ×' + ACCOUNTANT_TIERS[co.accountant].taxFactor + '</p>' +
+      '<div class="text-[11px] text-[#8A919E] font-bold">TAX STANCE</div>' +
+      '<div class="flex gap-1 flex-wrap">' +
+      '<button type="button" onclick="__coAction.stance(\'normal\')" class="px-3 py-2 rounded-lg font-bold text-[11px] ' + (co.taxStance === 'normal' ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">Normal</button>' +
+      '<button type="button" onclick="__coAction.stance(\'aggressive\')" class="px-3 py-2 rounded-lg font-bold text-[11px] ' + (co.taxStance === 'aggressive' ? 'bg-[#fbbf24] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">Aggressive (-15% tax, audit risk!)</button></div></div>';
+    /* insurance */
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🛡️ Insurance</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Premiums now ' + fmtMoney(eco.insuranceCost, 0) + '/day. Coverage pays 50/75/90% of a covered loss (5% deductible). Claims raise premiums.</p>';
+    Object.keys(INSURANCE_LINES).forEach(function (line) {
+      h += '<div class="text-[11px] text-[#8A919E] font-bold">' + INSURANCE_LINES[line].name.toUpperCase() + ' — ' + INSURANCE_LINES[line].blurb + '</div>' +
+        levelButtons(co.insurance[line], INS_LEVELS, 'insurance', line);
+    });
+    h += '</div>';
+    return h;
+  }
+  function legalHtml(state, co) {
+    var h = '';
+    if (co.protest) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #fbbf24"><div class="text-sm font-extrabold text-[#111111]">📢 Protest / Boycott</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Protesting your ' + esc(co.protest.cause) + ' — revenue -' + Math.round(co.protest.severity * 100) + '%, ' + co.protest.daysLeft + ' days left if ignored.</p>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" onclick="__coAction.protest(\'pr\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">PR Campaign</button>' +
+        '<button type="button" onclick="__coAction.protest(\'concede\')" class="px-2 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Make Concessions</button>' +
+        '<button type="button" onclick="__coAction.protest(\'ignore\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Ignore It</button>' +
+        '<button type="button" onclick="__coAction.protest(\'crackdown\')" class="px-2 py-3 rounded-lg bg-[#3a0d0d] text-[#ff6b6b] font-extrabold text-xs" style="min-height:44px">Crack Down</button></div></div>';
+    }
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">⚖️ Legal Team</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Better lawyers settle cheaper and win more. Cost now: ' + fmtMoney(retainerDaily(co, LEGAL_TIERS, co.legal), 0) + '/day.</p>' +
+      levelButtons(co.legal, LEGAL_TIERS.map(function (t) { return t.name; }), 'legal', null) + '</div>';
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">⚖️ Lawsuits</div>';
+    if (!co.lawsuits.length) {
+      h += '<p class="text-[11px] text-[#8A919E]">No active cases. Big companies attract lawsuits — quality, support staff and insurance keep them cheap.</p>';
+    } else {
+      co.lawsuits.forEach(function (suit) {
+        var label = LAWSUIT_TYPES[suit.type] ? LAWSUIT_TYPES[suit.type].name : 'Lawsuit';
+        h += '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1">' +
+          '<span class="text-xs font-bold text-white">' + (suit.plaintiff ? 'You sued: ' : '') + label + '</span>' +
+          '<span class="text-[11px] text-[#8A919E]">Claim ' + fmtCompact(suit.claim) + ' · settle ' + (suit.plaintiff ? 'for' : 'at') + ' ' + fmtCompact(suit.settleOffer) + ' · court Day ' + suit.resolveDay + '</span>' +
+          '<span class="grid grid-cols-2 gap-2">' +
+          '<button type="button" onclick="__coAction.settle(\'' + suit.id + '\')" class="px-2 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Settle ' + fmtCompact(suit.settleOffer) + '</button>' +
+          '<button type="button" onclick="__coAction.fight(\'' + suit.id + '\')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Fight in Court</button></span></div>';
+      });
+    }
+    h += '</div>';
+    return h;
+  }
+  function booksHtml(state, co) {
+    function pnlTable(title, days) {
+      var s = pnlSummary(co, days);
+      var rows = [
+        ['Revenue', s.rev], ['Supply costs (COGS)', -s.cogs], ['Payroll + managers', -s.payroll],
+        ['Operating costs', -s.opex], ['Marketing', -s.marketing], ['Quality', -s.quality],
+        ['Insurance', -s.insurance], ['Legal', -s.legal], ['Taxes', -s.tax],
+        ['Interest', -s.interest], ['Events & one-offs', s.events]
+      ];
+      return '<div class="text-[11px] text-[#8A919E] font-bold mt-1">' + title + ' (' + s.days + ' days)</div>' +
+        rows.map(function (r) {
+          return '<div class="flex justify-between text-xs"><span class="text-[#8A919E]">' + r[0] + '</span><span class="co-price font-bold ' + (r[1] >= 0 ? 'text-[#111111]' : 'text-[#d64545]') + '">' + fmtCompact(r[1]) + '</span></div>';
+        }).join('') +
+        '<div class="flex justify-between text-sm border-t border-[#24282D] pt-1"><span class="font-extrabold text-[#111111]">Net Profit</span><span class="co-price font-extrabold ' + (s.net >= 0 ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + fmtCompact(s.net) + '</span></div>';
+    }
+    var equity = valuation(state, co);
+    return '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-sm font-extrabold text-[#111111]">📒 Profit & Loss</div>' +
+      pnlTable('LAST 30 DAYS', 30) + pnlTable('LAST 90 DAYS', 90) + pnlTable('LAST 365 DAYS', 365) + '</div>' +
+      '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-sm font-extrabold text-[#111111]">🏦 Balance Sheet</div>' +
+      [['Assets (tiers at cost)', assetValue(co)], ['Treasury cash', co.treasury], ['Debt', -co.debt], ['Tax debt', -co.taxDebt], ['Equity value', equity]].map(function (r) {
+        return '<div class="flex justify-between text-xs"><span class="text-[#8A919E]">' + r[0] + '</span><span class="co-price font-bold ' + (r[1] >= 0 ? 'text-[#111111]' : 'text-[#d64545]') + '">' + fmtCompact(r[1]) + '</span></div>';
+      }).join('') +
+      '<div class="flex justify-between text-xs"><span class="text-[#8A919E]">Credit rating</span><span class="co-price font-bold text-[#111111]">' + creditGrade(co.creditScore) + ' (' + co.creditScore + ')</span></div>' +
+      '<p class="text-[11px] text-[#8A919E]">Invested ' + fmtCompact(co.totalInvested) + ' · drawn ' + fmtCompact(co.totalDrawn) + ' · peak valuation ' + fmtCompact(co.peakValuation) + '</p></div>';
+  }
   function drawChart(co) {
     var cv = document.getElementById('coValChart');
     if (!cv || !cv.getContext) return;
@@ -38286,15 +39651,28 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ctx.fillText(fmtCompact(hist[hist.length - 1].val), W - 110, 24);
   }
   function structuralSig(state) {
-    var base = ui.mode + '|' + (ui.catId || '') + '|' + (ui.coId || '');
+    var base = ui.mode + '|' + (ui.catId || '') + '|' + (ui.coId || '') + '|' + ui.tab + '|' + ui.entity;
     if (ui.mode === 'list') {
       return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : ''); }).join(',');
     }
     if (ui.mode === 'dash') {
       var co = findCompany(state, ui.coId);
       if (!co) return base + '|gone';
+      ensureMgmt(co, state);
+      var staffSig = ['workers', 'sales', 'support'].map(function (r) {
+        return SKILL_IDS.map(function (sk) { return co.staff[r][sk] || 0; }).join('.');
+      }).join('/');
       return base + '|' + co.tiers.join('.') + '|' + co.managers.supervisor + ',' + co.managers.manager + ',' + co.managers.executive +
-        '|' + (co.listed ? 'L' : 'P') + (co.control ? 'C' : 'B') + (co.bankrupt ? 'X' : '') + '|' + ipoReadiness(state, co).ready;
+        '|' + (co.listed ? 'L' : 'P') + (co.control ? 'C' : 'B') + (co.bankrupt ? 'X' : '') + '|' + ipoReadiness(state, co).ready +
+        '|' + staffSig + '|' + co.wageAdj + '|' + co.entity + '|' + co.quality + co.compliance +
+        '|' + co.insurance.liability + co.insurance.property + co.insurance.workers + co.insurance.interrupt +
+        '|' + co.accountant + co.legal + co.taxStance +
+        '|' + co.lawsuits.map(function (s) { return s.id; }).join(',') +
+        '|' + (co.union ? (co.union.demanding ? 'UD' : co.union.contract ? 'UC' : 'U') : '-') +
+        '|' + (co.protest ? 'PR' : '-') + (co.strikeDays > 0 ? 'ST' : '') +
+        '|' + co.candidates.map(function (c) { return c.id; }).join(',') +
+        '|' + co.supplier.discount + '/' + (co.supplier.offer || 0) +
+        '|' + co.trainQueue.length + '|' + (co.taxDebt > 0 ? 'TD' : '-');
     }
     return base;
   }
@@ -38371,6 +39749,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var co2 = ui.mode === 'dash' ? findCompany(state, ui.coId) : null;
       var vals = { cash: fmtMoney(state.human.cash, 0), totalEq: fmtMoney(totalCompanyEquity(state), 0) };
       if (co2 && !co2.bankrupt) {
+        ensureMgmt(co2, state);
         var eco = dailyEconomics(state, co2);
         var st = co2.listed ? findStock(state, co2.ticker) : null;
         vals.val = fmtCompact(st ? st.mktCap : valuation(state, co2));
@@ -38382,6 +39761,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         vals.eff = Math.round(efficiency(co2) * 100) + '%';
         vals.debt = fmtCompact(co2.debt) + (co2.debt > 0 ? ' @ ' + loanApr(state, co2).toFixed(1) + '%' : '');
         vals.assets = fmtCompact(assetValue(co2));
+        vals.morale = Math.round(co2.morale) + ' / 100';
+        vals.credit = creditGrade(co2.creditScore) + ' (' + co2.creditScore + ')';
+        vals.staffN = headcount(co2).toLocaleString();
+        vals.demand = Math.round(eco.demandEff).toLocaleString();
+        vals.payroll = fmtCompact(eco.payroll + eco.mgrSalaries);
+        vals.rep = Math.round(co2.rep) + ' / 100';
+        vals.brand = Math.round(co2.brand) + ' / 100';
+        vals.taxDebt = fmtCompact(co2.taxDebt);
+        vals.nextTax = 'Day ' + co2.nextTaxDay;
         if (st) { vals.price = fmtMoney(st.price); vals.pct = controlPct(state, co2).toFixed(1) + '%'; vals.shares = Math.max(0, playerShares(state, co2)).toLocaleString(); }
         drawChart(co2);
       }
@@ -38410,7 +39798,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     list: function () { ui.mode = 'list'; ui.coId = null; ui.sig = ''; renderCompanyTab(); },
     picker: function () { ui.mode = 'picker'; ui.sig = ''; renderCompanyTab(); },
     foundForm: function (catId) { ui.mode = 'found'; ui.catId = catId; ui.sig = ''; renderCompanyTab(); },
-    open: function (id) { ui.mode = 'dash'; ui.coId = id; ui.sig = ''; renderCompanyTab(); },
+    open: function (id) { ui.mode = 'dash'; ui.coId = id; ui.tab = 'overview'; ui.sig = ''; renderCompanyTab(); },
+    tab: function (t) { ui.tab = t; ui.sig = ''; renderCompanyTab(); },
+    entityPick: function (id) { ui.entity = id; ui.sig = ''; renderCompanyTab(); },
     randomName: function () {
       var el = document.getElementById('coFoundName');
       var cat = CAT_MAP[ui.catId];
@@ -38421,7 +39811,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var name = nameEl ? nameEl.value : '';
       var catId = ui.catId;
       act(function (state) {
-        var res = foundCompany(state, catId, name);
+        var res = foundCompany(state, catId, name, ui.entity);
         if (res.ok) { ui.mode = 'dash'; ui.coId = res.company.id; }
         return res;
       }, 'Company founded! Grow it, then take it public.');
@@ -38501,6 +39891,171 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         var co = findCompany(state, ui.coId);
         return co ? setDividendPolicy(state, co, pct) : { ok: false, error: 'Company not found.' };
       }, 'Dividend policy set.');
+    },
+    hireCand: function (id) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? hireCandidate(state, co, id) : { ok: false, error: 'Company not found.' };
+      }, 'Hired!');
+    },
+    hireBulk: function (role, skill) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var demand = demandEmployees(co);
+        var step = demand < 50 ? 1 : demand < 500 ? 5 : 25;
+        return hireBulk(state, co, role, skill, step);
+      });
+    },
+    fire: function (role, skill) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var demand = demandEmployees(co);
+        var step = demand < 50 ? 1 : demand < 500 ? 5 : 25;
+        return fireStaff(state, co, role, skill, step, browserRng);
+      });
+    },
+    wage: function (delta) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setWageAdj(state, co, co.wageAdj + delta) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    bonus: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var eco = dailyEconomics(state, co);
+        return giveBonus(state, co, Math.max(100, Math.round((eco.payroll + eco.mgrSalaries) * 7)));
+      }, 'Bonuses paid — morale up!');
+    },
+    train: function (role) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? startTraining(state, co, role, 5) : { ok: false, error: 'Company not found.' };
+      }, 'Training started (30 days).');
+    },
+    candidates: function () {
+      var state = G();
+      var co = state ? findCompany(state, ui.coId) : null;
+      if (co) { co.candDay = 0; co.candidates = []; }
+      ui.sig = ''; renderCompanyTab();
+    },
+    price: function (delta) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setPricing(state, co, co.pricing + delta) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    quality: function (level) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setQuality(state, co, level) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    compliance: function (level) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setCompliance(state, co, level) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    marketing: function () {
+      var amount = num((document.getElementById('coMktAmount') || {}).value, 0);
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? launchMarketing(state, co, amount) : { ok: false, error: 'Company not found.' };
+      }, 'Campaign launched!');
+    },
+    negotiate: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var res = negotiateSupplier(state, co, browserRng);
+        if (res.ok) toast('🚚 Supplier', 'Offer: ' + (res.offer * 100).toFixed(1) + '% off for 180 days.', true);
+        return res;
+      });
+    },
+    acceptSupplier: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? acceptSupplier(state, co) : { ok: false, error: 'Company not found.' };
+      }, 'Supplier contract signed.');
+    },
+    breakSupplier: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? breakSupplier(state, co) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    insurance: function (line, level) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setInsurance(state, co, line, level) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    accountant: function (tier) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setAccountant(state, co, tier) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    legal: function (tier) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setLegal(state, co, tier) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    stance: function (s) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? setTaxStance(state, co, s) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    entity: function (type) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? convertEntity(state, co, type) : { ok: false, error: 'Company not found.' };
+      }, 'Company type converted.');
+    },
+    settle: function (id) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? settleLawsuit(state, co, id) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    fight: function (id) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        if (!co) return { ok: false, error: 'Company not found.' };
+        var res = fightLawsuit(state, co, id, browserRng);
+        if (res.ok) toast('⚖️ Court', res.won ? 'You won the case!' : 'You lost the case.', res.won);
+        return res;
+      });
+    },
+    union: function (choice) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? unionRespond(state, co, choice, browserRng) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    settleStrike: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? settleStrike(state, co) : { ok: false, error: 'Company not found.' };
+      }, 'Strike settled.');
+    },
+    protest: function (choice) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? protestRespond(state, co, choice, browserRng) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    payTaxDebt: function () {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? payTaxDebt(state, co, co.taxDebt) : { ok: false, error: 'Company not found.' };
+      }, 'Tax debt paid.');
     }
   };
 
@@ -38518,11 +40073,28 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ipoReadiness: ipoReadiness, doIpo: doIpo, buyback: buyback,
     secondaryOffering: secondaryOffering, setDividendPolicy: setDividendPolicy,
     processCompaniesDaily: processCompaniesDaily,
+    tickCompany: tickCompany, bankruptCompany: bankruptCompany, trailingAvgDailyProfit: trailingAvgDailyProfit,
     companyEquityForNetWorth: companyEquityForNetWorth,
     totalCompanyEquity: totalCompanyEquity,
     controlPct: controlPct, playerShares: playerShares,
     relistCompanies: relistCompanies, makeRng: makeRng,
-    renderCompanyTab: renderCompanyTab
+    renderCompanyTab: renderCompanyTab,
+    ENTITIES: ENTITIES, ENTITY_IDS: ENTITY_IDS, STAFF_ROLES: STAFF_ROLES, SKILLS: SKILLS,
+    ACCOUNTANT_TIERS: ACCOUNTANT_TIERS, LEGAL_TIERS: LEGAL_TIERS, INSURANCE_LINES: INSURANCE_LINES,
+    ensureMgmt: ensureMgmt, demandEmployees: demandEmployees, headcount: headcount,
+    staffCount: staffCount, staffProd: staffProd, entityOf: entityOf,
+    refreshCandidates: refreshCandidates, hireCandidate: hireCandidate, hireBulk: hireBulk,
+    fireStaff: fireStaff, setWageAdj: setWageAdj, giveBonus: giveBonus, startTraining: startTraining,
+    setPricing: setPricing, launchMarketing: launchMarketing, setQuality: setQuality,
+    setCompliance: setCompliance, negotiateSupplier: negotiateSupplier,
+    acceptSupplier: acceptSupplier, breakSupplier: breakSupplier,
+    setInsurance: setInsurance, setAccountant: setAccountant, setLegal: setLegal,
+    setTaxStance: setTaxStance, convertEntity: convertEntity,
+    spawnLawsuit: spawnLawsuit, settleLawsuit: settleLawsuit, fightLawsuit: fightLawsuit,
+    unionRespond: unionRespond, settleStrike: settleStrike, protestRespond: protestRespond,
+    computeTaxBill: computeTaxBill, settleTaxBill: settleTaxBill, fileTaxes: fileTaxes,
+    payTaxDebt: payTaxDebt, pnlSummary: pnlSummary, creditGrade: creditGrade,
+    insurancePremiumDaily: insurancePremiumDaily, payFromCompany: payFromCompany
   };
   if (typeof window !== 'undefined') {
     window.__company = api;
