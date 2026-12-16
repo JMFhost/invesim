@@ -32629,6 +32629,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           casinoBetAmount: window.casinoState ? window.casinoState.betAmount : 100,
           human: state.human,
           companies: state.companies || [],
+          money: state.money || null,
           compactAi,
           commodities: state.commodities,
           compactEtfs,
@@ -32805,6 +32806,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
         if (Array.isArray(snap.companies)) base.companies = snap.companies;
         if (!Array.isArray(base.companies)) base.companies = [];
+        if (snap.money && typeof snap.money === 'object') base.money = snap.money;
         if (window.__company && typeof window.__company.relistCompanies === 'function') {
           try { window.__company.relistCompanies(base); } catch (e) {}
         }
@@ -37701,6 +37703,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.strikeDays > 0) rev *= 0.15;
     if (co.closedDays > 0) rev = 0;
     var operatingRev = rev;
+    var lobbyFx = lobbyEffects(state, co);
+    var govContractRev = operatingRev * lobbyFx.contractFrac;
+    operatingRev += govContractRev;
     var franchiseIncome = franchiseIncomeDaily(state, co);
     var franchiseRoyaltyOut = co.franchiseOf ? operatingRev * co.franchiseOf.royaltyPct / 100 : 0;
     var franchiseSupport = franchiseSupportDaily(state, co);
@@ -37711,6 +37716,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.supplier.discount > 0 && state && state.day <= co.supplier.untilDay) cogs *= (1 - co.supplier.discount);
     cogs *= (1 - syn.cogs);
     if (co.catId === 'lastmile') cogs *= (1 - Math.min(0.08, Math.max(0, loc.count - 1) * 0.02)); /* route density */
+    if (lobbyFx.tariffCut) cogs *= (1 - lobbyFx.tariffCut); /* trade protection */
     var fixedOpex = nonLabor * 0.35 + baseRev * loc.rentFrac;
     var payroll = 0;
     ['workers', 'sales', 'support'].forEach(function (role) {
@@ -37733,6 +37739,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var accountantCost = retainerDaily(co, ACCOUNTANT_TIERS, co.accountant) * sharedF;
     var legalCost = retainerDaily(co, LEGAL_TIERS, co.legal) * sharedF;
     var ceoSalary = co.ceo ? co.ceo.salaryDay : 0;
+    var lobbyCost = lobbyFx.dailyCostShare || 0;
     var optionsExpense = optionsExpenseDaily(state, co);
     var eco0 = { rev: rev, payroll: payroll };
     var insuranceCost = insurancePremiumDaily(state, co, eco0) * sharedF;
@@ -37740,15 +37747,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var preTax = rev - cogs - fixedOpex - payroll - mgrSalaries - payrollTax - salesTax -
       propertyTax - qualityCost - complianceCost - entityCost - accountantCost -
       legalCost - insuranceCost - interest - franchiseRoyaltyOut - franchiseSupport -
-      ceoSalary - optionsExpense;
+      ceoSalary - optionsExpense - lobbyCost;
     var incomeTaxAccr = 0;
     if (!ent.passThrough && preTax > 0) {
       incomeTaxAccr = preTax * 0.21 * ACCOUNTANT_TIERS[co.accountant].taxFactor *
-        (co.taxStance === 'aggressive' ? 0.85 : 1);
+        (co.taxStance === 'aggressive' ? 0.85 : 1) * (1 - lobbyFx.taxCut);
     }
     var exp = cogs + fixedOpex + payroll + mgrSalaries + payrollTax + salesTax + propertyTax +
       qualityCost + complianceCost + entityCost + accountantCost + legalCost + insuranceCost + incomeTaxAccr +
-      franchiseRoyaltyOut + franchiseSupport + ceoSalary + optionsExpense;
+      franchiseRoyaltyOut + franchiseSupport + ceoSalary + optionsExpense + lobbyCost;
     return {
       rev: rev, exp: exp, interest: interest, profit: preTax - incomeTaxAccr,
       preTaxProfit: preTax, assets: assets, eff: eff, boost: boost,
@@ -37764,6 +37771,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       satFactor: satFactor, marketFactor: mktFactor, synergyRev: syn.rev,
       franchiseIncome: franchiseIncome, franchiseRoyaltyOut: franchiseRoyaltyOut,
       franchiseSupport: franchiseSupport, ceoSalary: ceoSalary, optionsExpense: optionsExpense,
+      lobbyCost: lobbyCost, govContractRev: govContractRev, lobbyFx: lobbyFx,
       synergyCogs: syn.cogs, locFactor: loc.factor, share: marketShares(state, co).player
     };
   }
@@ -38685,11 +38693,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (posTaxable > 0) consolFactor = clamp(Math.max(0, groupTaxable) / posTaxable, 0, 1);
         bill.consolidationFactor = Number(consolFactor.toFixed(3));
       }
-      bill.income = r2(Math.max(0, taxableProfit) * 0.21 * acct.taxFactor * stanceFactor * consolFactor);
+      bill.income = r2(Math.max(0, taxableProfit) * 0.21 * acct.taxFactor * stanceFactor * consolFactor * (1 - lobbyEffects(state, co).taxCut));
+      bill.lobbyTaxCut = lobbyEffects(state, co).taxCut;
     } else {
       /* pass-through: profit (after depreciation, 20% QBI deduction) flows
          to the player's personal return; losses offset other income */
-      var flow = taxableProfit * 0.8 * stanceFactor;
+      var flow = taxableProfit * 0.8 * stanceFactor * (1 - lobbyEffects(state, co).taxCut);
       bill.passThroughIncome = r2(flow);
       if (state.human.taxLedger) {
         state.human.taxLedger.ordinaryIncome = r2(num(state.human.taxLedger.ordinaryIncome) + flow);
@@ -38863,6 +38872,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var extra = 0;
     var head = headcount(co);
     var val = valuation(state, co);
+    var lobbyFx = lobbyEffects(state, co);
     /* lawsuit spawns */
     var suitP = 0.0008 + Math.min(0.004, head / 50000) + (co.quality === 0 ? 0.0015 : 0) - Math.min(0.001, eco.supportRatio * 0.004);
     if (rng.next() < Math.max(0.0002, suitP)) {
@@ -38882,7 +38892,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     });
     /* union formation + demands */
     if (!co.union && head >= 100) {
-      var formP = 0.002 + Math.max(0, 55 - co.morale) * 0.0004 + Math.max(0, 1 - co.wageAdj) * 0.01;
+      var formP = (0.002 + Math.max(0, 55 - co.morale) * 0.0004 + Math.max(0, 1 - co.wageAdj) * 0.01) * (1 - lobbyFx.laborRelief);
       if (rng.next() < formP) {
         co.union = { demanding: true, contract: false, wageFloor: Number((co.wageAdj + 0.08).toFixed(2)), contractUntil: 0, nextDemandDay: 0 };
         pushEvent(state, co, '✊ Workers at ' + co.name + ' have UNIONIZED (' + head + ' staff). They demand wages at ' + Math.round(co.union.wageFloor * 100) + '% of market + benefits. Accept, counter, or refuse in the Staff tab.', false, true);
@@ -38929,17 +38939,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
     }
     /* whistleblower / scandal / antitrust (big only) */
-    if (val >= 5000000 && rng.next() < 0.0007) {
+    if (val >= 5000000 && rng.next() < 0.0007 * (1 - lobbyFx.regRelief)) {
       var fine = Math.round(val * rng.range(0.002, 0.01));
-      var mitigated = Math.round(fine * (1 - co.legal * 0.15));
+      var mitigated = Math.round(fine * (1 - co.legal * 0.15) * (1 - lobbyFx.regRelief * 0.6));
       extra -= mitigated;
       co.rep = clamp(co.rep - 10, 0, 100);
       co.sat = clamp((co.sat === undefined ? 70 : co.sat) - 8, 0, 100);
       pushEvent(state, co, '📰 Whistleblower scandal at ' + co.name + '! Regulators fined you ' + fmtCompact(mitigated) + (co.legal ? ' (legal team softened the blow)' : '') + '.', false, true);
     }
-    if (val >= 25000000 && rng.next() < 0.0012) {
+    if (val >= 25000000 && rng.next() < 0.0012 * (1 - lobbyFx.regRelief)) {
       co.antitrustStrikes += 1;
-      var afine = Math.round(Math.max(10000, trailingAvgDailyProfit(co, 30) * 90 * rng.range(0.01, 0.03)));
+      var afine = Math.round(Math.max(10000, trailingAvgDailyProfit(co, 30) * 90 * rng.range(0.01, 0.03)) * (1 - lobbyFx.regRelief * 0.6));
       extra -= afine;
       pushEvent(state, co, '🏛️ Antitrust scrutiny: regulators fined ' + co.name + ' ' + fmtCompact(afine) + ' for dominating its market (strike ' + co.antitrustStrikes + '/3).', false, true);
       if (co.antitrustStrikes >= 3) {
@@ -38965,14 +38975,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
     }
     /* inspections for food/health categories */
-    if (INSPECT_CATS[co.catId] && rng.next() < 1 / 180) {
+    if (INSPECT_CATS[co.catId] && rng.next() < (1 / 180) * (1 - lobbyFx.regRelief * 0.7)) {
       var passScore = co.quality * 25 + co.compliance * 25 + Math.min(25, eco.supportRatio * 200) + (co.safety - 50) * 0.3;
       if (passScore >= 55) {
         co.rep = clamp(co.rep + 3, 0, 100);
         co.safety = clamp(co.safety + 5, 0, 100);
         pushEvent(state, co, '✅ Health & safety inspection PASSED at ' + co.name + '. Customers noticed.', true, false);
       } else {
-        var ifine = Math.round(Math.max(500, eco.rev * rng.range(5, 15)));
+        var ifine = Math.round(Math.max(500, eco.rev * rng.range(5, 15)) * (1 - lobbyFx.regRelief * 0.6));
         extra -= ifine;
         co.closedDays = Math.max(co.closedDays, rng.int(2, 5));
         co.rep = clamp(co.rep - 8, 0, 100);
@@ -39075,7 +39085,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.closedDays > 0) co.closedDays -= 1;
     /* P&L lines (books identity: rev - lines + events = net) */
     var payrollLine = eco.payroll + eco.mgrSalaries + eco.ceoSalary + eco.optionsExpense;
-    var opexLine = fixed + eco.complianceCost + eco.entityCost + eco.accountantCost + eco.franchiseRoyaltyOut + eco.franchiseSupport;
+    var opexLine = fixed + eco.complianceCost + eco.entityCost + eco.accountantCost + eco.franchiseRoyaltyOut + eco.franchiseSupport + (eco.lobbyCost || 0);
     var taxLine = eco.payrollTax + eco.salesTax + eco.propertyTax + eco.incomeTaxAccr;
     var extra = co._extraToday || 0;
     var legalToday = co._legalToday || 0;
@@ -39248,6 +39258,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     ensureCompanies(state).slice().forEach(function (co) { tickCompany(state, co, rng); });
     holdcoTick(state, rng);
+    /* money state stays absent (save-identical) until the player opts in
+       or a listed company could draw an activist attack */
+    if (state.money || (state.companies || []).some(function (c) { return c.listed && c.control && !c.bankrupt; })) moneyTick(state, rng);
   }
   /* net-worth contribution: private equity only (listed holdings already
      count via human.stocks in recalculateAllNetWorths) */
@@ -39259,6 +39272,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       if (!co.bankrupt && !co.listed && !inHoldco(state, co)) v += valuation(state, co);
     });
     if (h && !h.listed) v += holdcoValuation(state);
+    v += moneyEquityNW(state); /* fund stake + fees + LP positions; LP money excluded */
     return r2(v);
   }
   function totalCompanyEquity(state) {
@@ -39557,7 +39571,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var cur = null;
     (co.locations || []).forEach(function (l) { if (l.id === placeId) cur = l; });
     var level = cur ? cur.level : 0;
-    return Math.round((cat.entry * 0.25 + assetValue(co) * 0.02) * p.cost * (1 + level * 0.9));
+    return Math.round((cat.entry * 0.25 + assetValue(co) * 0.02) * p.cost * (1 + level * 0.9) * (1 - lobbyEffects(state, co).permitCut));
   }
   function expandLocation(state, co, placeId) {
     ensureEmpire(co, state);
@@ -39853,6 +39867,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!Array.isArray(co.ceoCandidates)) co.ceoCandidates = [];
     if (co.ceoCandDay === undefined) co.ceoCandDay = 0;
     if (co.ceoProposal === undefined) co.ceoProposal = null;
+    if (co.activistAttack === undefined) co.activistAttack = null;
     return co;
   }
   function holdcoOf(state) {
@@ -40875,6 +40890,893 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return extra;
   }
 
+
+  /* =========================================================================
+     BATCH C — MONEY GAMES (Dec 14, 2026): hedge fund (2-and-20), activist
+     investing / proxy fights, lobbying. Jesse: "Build all" (Dec 13).
+     State: G.money = { fund, lpFunds, campaigns, lobby, reps, events }
+     (saved via two guarded pristine snapshot lines). Migration defaults
+     are inert: no fund, no campaigns, lobbying tier 0 — existing saves,
+     companies and market behavior are unchanged until the player opts in.
+     Fund/activist trades hit the real simulated stock universe with
+     bounded price impact; lobbying effects are real modifiers inside
+     dailyEconomics / computeTaxBill / pressureTick / expandCost.
+     All names fictional. No real politicians, parties or brands.
+     ========================================================================= */
+  var FUND_STRATEGIES = {
+    longshort: { name: 'Long/Short Equity', blurb: 'Long winners, short losers. Steady alpha, half the market risk.', alpha: 0.055, vol: 0.15, beta: 0.5, longFrac: 0.75, shortFrac: 0.35 },
+    neutral:   { name: 'Market Neutral', blurb: 'Pairs trades, near-zero market exposure. Low return, low drama.', alpha: 0.04, vol: 0.055, beta: 0.05, longFrac: 0.55, shortFrac: 0.5 },
+    macro:     { name: 'Global Macro', blurb: 'Big directional bets on rates, sectors and fear. Feast or famine.', alpha: 0.05, vol: 0.24, beta: 0.3, longFrac: 0.9, shortFrac: 0.2 },
+    activist:  { name: 'Activist', blurb: 'Concentrated stakes + proxy pressure. Your campaigns feed the fund.', alpha: 0.06, vol: 0.21, beta: 0.6, longFrac: 1.0, shortFrac: 0.05 }
+  };
+  var LP_FUND_OFFERS = [
+    { id: 'lp1', name: 'Harborview Capital', manager: 'M. Ellison', strategy: 'longshort', mgmtFee: 1.5, perfFee: 20, skill: 0.62, min: 50000 },
+    { id: 'lp2', name: 'Quietwater Partners', manager: 'S. Okafor', strategy: 'neutral', mgmtFee: 1.0, perfFee: 15, skill: 0.58, min: 25000 },
+    { id: 'lp3', name: 'Meridian Macro', manager: 'J. Castellano', strategy: 'macro', mgmtFee: 2.0, perfFee: 20, skill: 0.55, min: 100000 },
+    { id: 'lp4', name: 'Ironclad Activist Fund', manager: 'R. Vance', strategy: 'activist', mgmtFee: 2.0, perfFee: 25, skill: 0.66, min: 250000 },
+    { id: 'lp5', name: 'Beacon Long/Short', manager: 'T. Lindqvist', strategy: 'longshort', mgmtFee: 1.8, perfFee: 18, skill: 0.5, min: 50000 },
+    { id: 'lp6', name: 'Copper Canyon Macro', manager: 'D. Reyes', strategy: 'macro', mgmtFee: 1.5, perfFee: 20, skill: 0.7, min: 500000 }
+  ];
+  var ACTIVIST_DEMANDS = {
+    board:    { name: 'Board Seats', blurb: 'Put your nominees on the board.', pop: 0.13 },
+    ceo:      { name: 'Replace the CEO', blurb: 'Management has failed shareholders.', pop: 0.17 },
+    spinoff:  { name: 'Spin Off a Division', blurb: 'Unlock hidden value.', pop: 0.21 },
+    buyback:  { name: 'Big Buyback', blurb: 'Return cash to shareholders.', pop: 0.14 },
+    dividend: { name: 'Raise the Dividend', blurb: 'Pay owners, not empire-builders.', pop: 0.11 },
+    costcuts: { name: 'Cut Costs', blurb: 'Slash bloated overhead.', pop: 0.15 },
+    sale:     { name: 'Sell the Company', blurb: 'Find a buyer at a premium.', pop: 0.27 }
+  };
+  var LOBBY_TIERS = [
+    { name: 'None', daily: 0, gain: 0, cap: 0 },
+    { name: 'Local Firm', daily: 12, gain: 0.55, cap: 35 },
+    { name: 'Capitol Bridge Group', daily: 45, gain: 1.05, cap: 60 },
+    { name: 'PAC + National Firm', daily: 150, gain: 1.7, cap: 82 },
+    { name: 'Lobbying Army', daily: 400, gain: 2.5, cap: 100 }
+  ];
+  var LOBBY_FOCUS = {
+    tax:        { name: 'Tax Breaks', blurb: 'Lower income tax on your companies.' },
+    regulatory: { name: 'Regulatory Relief', blurb: 'Fewer fines, inspections, antitrust hits.' },
+    contracts:  { name: 'Government Contracts', blurb: 'A pipeline of public-sector revenue.' },
+    permits:    { name: 'Permits & Zoning', blurb: 'Cheaper, faster expansion.' },
+    labor:      { name: 'Labor Law', blurb: 'Softer union pressure and demands.' },
+    trade:      { name: 'Trade Protection', blurb: 'Tariffs shield import-heavy categories.' }
+  };
+  var LOBBY_FOCUS_IDS = Object.keys(LOBBY_FOCUS);
+  var IMPORT_CATS = { retail: 1, manufacturing: 1, fashion: 1, jewelry: 1, grocery: 1, pharmacy: 1, dealership: 1, shipping: 1, lastmile: 1, courier: 1 };
+  var CONTRACT_CATS = { construction: 1, medcourier: 1, clinics: 1, pharmacy: 1, trucking: 1, lastmile: 1, courier: 1, tech: 1, manufacturing: 1, solar: 1, cleaning: 1, landscaping: 1, propmgmt: 1, daycare: 1, space: 1, airlines: 1 };
+
+  function ensureMoney(state) {
+    if (!state) return null;
+    if (!state.money || typeof state.money !== 'object') {
+      state.money = { fund: null, lpFunds: [], campaigns: [], lobby: null, fundRep: 50, activistRep: 50, seq: 1, events: [], closedFunds: 0 };
+    }
+    var m = state.money;
+    if (!Array.isArray(m.lpFunds)) m.lpFunds = [];
+    if (!Array.isArray(m.campaigns)) m.campaigns = [];
+    if (!Array.isArray(m.events)) m.events = [];
+    if (m.fundRep === undefined) m.fundRep = 50;
+    if (m.activistRep === undefined) m.activistRep = 50;
+    if (!m.seq) m.seq = 1;
+    if (!m.lobby) {
+      m.lobby = { tier: 0, focus: 'tax', influence: 0, rivalInfluence: 0, pac: false, aggressive: false,
+        spentTotal: 0, benefitTotal: 0, electionDay: (state.day || 1) + 730, favoredFocus: 'tax',
+        elections: 0, scandals: 0, lastScandalDay: 0 };
+    }
+    return m;
+  }
+  /* non-mutating view: renders/net-worth must not create save state */
+  function moneyView(state) {
+    if (state && state.money) return state.money;
+    return { fund: null, lpFunds: [], campaigns: [], events: [], fundRep: 50, activistRep: 50,
+      lobby: { tier: 0, focus: 'tax', influence: 0, rivalInfluence: 0, pac: false, aggressive: false,
+        spentTotal: 0, benefitTotal: 0, electionDay: (state ? state.day : 1) + 730, favoredFocus: 'tax', elections: 0, scandals: 0 } };
+  }
+  function moneyEvent(state, text, good, loud) {
+    var m = ensureMoney(state);
+    m.events.unshift({ day: state.day, text: text, good: !!good });
+    if (m.events.length > 30) m.events.length = 30;
+    if (loud && state.newsFeed) {
+      state.newsFeed.unshift({ day: state.day, cat: 'MONEY', tag: (good ? '💰 ' : '⚠️ ') + 'MONEY GAMES', text: text });
+      if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+    }
+    logHuman(state, text);
+  }
+  function stockByTicker(state, ticker) { return findStock(state, ticker); }
+  function priceImpact(state, st, tradeValue, dir) {
+    /* bounded impact: a huge order in a small name moves it, capped 2% */
+    if (!st || !st.mktCap) return 0;
+    var frac = Math.abs(tradeValue) / Math.max(1, st.mktCap);
+    var move = clamp(frac * 0.6, 0, 0.02) * (dir >= 0 ? 1 : -1);
+    if (move) {
+      st.prevClose = st.price;
+      st.price = Math.max(0.10, r2(st.price * (1 + move)));
+      st.mktCap = st.price * (st.shares || 0);
+      st.changePct = Number((((st.price - st.prevClose) / Math.max(0.01, st.prevClose)) * 100).toFixed(2));
+    }
+    return move;
+  }
+
+  /* ---------- hedge fund ---------- */
+  function fundAum(fund) { return fund ? (fund.playerUnits + fund.lpUnits) * fund.unitPrice : 0; }
+  function fundPlayerValue(state) {
+    var m = moneyView(state);
+    if (!m.fund) return 0;
+    return r2(m.fund.playerUnits * m.fund.unitPrice + (m.fund.accruedFees || 0));
+  }
+  function moneyEquityNW(state) {
+    if (!state || !state.money) return 0;
+    var m = state.money;
+    var v = fundPlayerValue(state);
+    m.lpFunds.forEach(function (p) { v += p.units * p.unitPrice; });
+    return r2(v);
+  }
+  function launchFund(state, opts) {
+    opts = opts || {};
+    var m = ensureMoney(state);
+    if (m.fund) return { ok: false, error: 'You already run ' + m.fund.name + '. Close it before launching another.' };
+    var strat = FUND_STRATEGIES[opts.strategy] ? opts.strategy : 'longshort';
+    var seed = Math.floor(num(opts.seed));
+    if (seed < 25000) return { ok: false, error: 'Seed capital must be at least $25,000 — LPs want skin in the game.' };
+    if (num(state.human.cash) < seed) return { ok: false, error: 'You need ' + fmtMoney(seed, 0) + ' cash to seed the fund.' };
+    var name = String(opts.name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (name.length < 2) return { ok: false, error: 'Give your fund a name.' };
+    state.human.cash = r2(state.human.cash - seed);
+    m.fund = {
+      id: 'fund' + (m.seq++), name: name, strategy: strat, launchedDay: state.day,
+      mgmtFee: clamp(num(opts.mgmtFee, 2), 0, 3), perfFee: clamp(num(opts.perfFee, 20), 0, 30),
+      leverage: clamp(num(opts.leverage, 1.5), 1, 3),
+      unitPrice: 100, hwm: 100, peakUnit: 100,
+      playerUnits: seed / 100, lpUnits: 0, seedCapital: seed,
+      positions: [], accruedFees: 0, totalFeesEarned: 0,
+      navHist: [{ day: state.day, unit: 100, aum: seed }],
+      lastRebalanceDay: 0, lastFlowDay: state.day, lastFeeDay: state.day, lastPerfDay: state.day,
+      lockupUntil: state.day + 90, gated: false, marginCalls: 0, letter: ''
+    };
+    fundRebalance(state, browserRng, true);
+    moneyEvent(state, '📈 You launched ' + name + ' (' + FUND_STRATEGIES[strat].name + ') with ' + fmtCompact(seed) + ' seed capital. ' + m.fund.mgmtFee + '% management / ' + m.fund.perfFee + '% performance over high-water mark. Now go raise LP money with a track record.', true, true);
+    return { ok: true, fund: m.fund };
+  }
+  function fundBasket(state, rng, strat) {
+    var pool = (state.stocks || []).filter(function (s) {
+      return s && !s.isPlayerCompany && s.price > 0 && s.mktCap > 0;
+    });
+    if (!pool.length) return [];
+    pool.sort(function (a, b) { return b.mktCap - a.mktCap; });
+    var top = pool.slice(0, Math.min(400, pool.length));
+    var picks = [];
+    var used = {};
+    var nLong = strat === 'activist' ? 6 : 12;
+    var guard = 0;
+    while (picks.length < nLong && guard++ < 300) {
+      var s = rng.pick(top);
+      if (used[s.ticker]) continue;
+      used[s.ticker] = 1;
+      picks.push({ ticker: s.ticker, side: 1 });
+    }
+    var spec = FUND_STRATEGIES[strat];
+    var nShort = Math.round(nLong * spec.shortFrac / Math.max(0.2, spec.longFrac));
+    guard = 0;
+    var shorts = 0;
+    while (shorts < nShort && guard++ < 300) {
+      var s2 = rng.pick(top);
+      if (used[s2.ticker]) continue;
+      used[s2.ticker] = 1;
+      picks.push({ ticker: s2.ticker, side: -1 });
+      shorts++;
+    }
+    return picks;
+  }
+  function fundRebalance(state, rng, force) {
+    var m = ensureMoney(state);
+    var f = m.fund;
+    if (!f) return;
+    if (!force && state.day - f.lastRebalanceDay < 7) return;
+    f.lastRebalanceDay = state.day;
+    var aum = fundAum(f);
+    var spec = FUND_STRATEGIES[f.strategy];
+    var gross = aum * f.leverage;
+    var basket = fundBasket(state, rng, f.strategy);
+    if (!basket.length) { f.positions = []; return; }
+    var longs = basket.filter(function (b) { return b.side > 0; });
+    var shorts = basket.filter(function (b) { return b.side < 0; });
+    var longGross = gross * spec.longFrac / (spec.longFrac + spec.shortFrac);
+    var shortGross = gross - longGross;
+    var newPos = [];
+    basket.forEach(function (b) {
+      var st = stockByTicker(state, b.ticker);
+      if (!st) return;
+      var alloc = b.side > 0 ? longGross / Math.max(1, longs.length) : shortGross / Math.max(1, shorts.length);
+      var shares = alloc / st.price;
+      priceImpact(state, st, alloc, b.side);
+      newPos.push({ ticker: b.ticker, side: b.side, shares: shares, lastPrice: st.price, alloc: alloc });
+    });
+    f.positions = newPos;
+  }
+  function fundDailyReturn(state, f, rng) {
+    /* mark real positions; fall back to a synthetic strategy return when
+       the stock universe is absent (node sims provide fake stocks) */
+    var aum = fundAum(f);
+    if (aum <= 0) return 0;
+    var spec = FUND_STRATEGIES[f.strategy];
+    var pnl = 0, marked = 0;
+    f.positions.forEach(function (p) {
+      var st = stockByTicker(state, p.ticker);
+      if (!st) return;
+      pnl += p.side * p.shares * (st.price - p.lastPrice);
+      p.lastPrice = st.price;
+      marked++;
+    });
+    var ret;
+    if (marked) {
+      ret = pnl / aum;
+      /* manager alpha (skill vs fees) + idiosyncratic noise, scaled down
+         because real price moves already carry market beta */
+      ret += spec.alpha / 365 + rng.normal(0, spec.vol / Math.sqrt(365)) * 0.35;
+      if (f.strategy === 'activist') {
+        var wins = ensureMoney(state).campaigns.filter(function (c) { return c.phase === 'won'; }).length;
+        ret += Math.min(0.0002, wins * 0.00004);
+      }
+    } else {
+      var fg = num(state.macro && state.macro.fearGreed, 55);
+      var mkt = (fg - 55) / 100 * 0.004 + rng.normal(0, 0.011);
+      ret = spec.beta * mkt * f.leverage + spec.alpha / 365 + rng.normal(0, spec.vol / Math.sqrt(365));
+    }
+    /* financing cost on borrowed gross */
+    var fed = num(state.macro && state.macro.fedRate, 4.5);
+    ret -= Math.max(0, f.leverage - 1) * (fed + 2) / 100 / 365;
+    return clamp(ret, -0.35, 0.35);
+  }
+  function fundFlows(state, f, rng) {
+    /* monthly LP subscriptions / redemptions */
+    if (state.day - f.lastFlowDay < 30) return;
+    f.lastFlowDay = state.day;
+    var m = ensureMoney(state);
+    var hist = f.navHist;
+    var ref = hist[Math.max(0, hist.length - 4)] || hist[0];
+    var trail = ref && ref.unit > 0 ? f.unitPrice / ref.unit - 1 : 0;
+    var skinPct = f.playerUnits / Math.max(1, f.playerUnits + f.lpUnits);
+    var feeDrag = Math.max(0, f.mgmtFee - 2) * 0.25 + Math.max(0, f.perfFee - 20) * 0.02;
+    var age = state.day - f.launchedDay;
+    var raiseBase = clamp(0.25 + trail * 2.2 + (m.fundRep - 50) / 120 + skinPct * 0.5 - feeDrag + Math.min(0.4, age / 900), -0.6, 1.6);
+    var aum = fundAum(f);
+    if (raiseBase > 0 && rng.next() < 0.85) {
+      var inflow = Math.round(Math.max(8000, aum * 0.055 * raiseBase) * rng.range(0.5, 1.6));
+      /* institutional scale cap: flows slow as AUM grows huge */
+      inflow = Math.round(inflow / (1 + aum / 500000000));
+      if (inflow >= 5000) {
+        f.lpUnits += inflow / f.unitPrice;
+        moneyEvent(state, '📈 ' + f.name + ' raised ' + fmtCompact(inflow) + ' from LPs. AUM now ' + fmtCompact(fundAum(f)) + '.', true, inflow > 1000000);
+      }
+    }
+    /* redemptions: after lockup, quarterly-ish windows (monthly check) */
+    if (state.day >= f.lockupUntil && f.lpUnits > 0) {
+      var redeemP = clamp(0.08 - trail * 1.4 - (m.fundRep - 50) / 200, 0.01, 0.75);
+      if (rng.next() < redeemP) {
+        var frac = clamp(rng.range(0.05, 0.3) * (trail < -0.08 ? 1.8 : 1), 0.02, 0.55);
+        var gatedNote = '';
+        if (frac > 0.2) { frac = 0.2; f.gated = true; gatedNote = ' (gate imposed — excess queued)'; }
+        else f.gated = false;
+        var outUnits = f.lpUnits * frac;
+        var outAmt = outUnits * f.unitPrice;
+        f.lpUnits -= outUnits;
+        moneyEvent(state, '📉 LPs redeemed ' + fmtCompact(outAmt) + ' from ' + f.name + gatedNote + '. AUM now ' + fmtCompact(fundAum(f)) + '.', false, outAmt > 1000000);
+      }
+    }
+  }
+  function fundFees(state, f) {
+    /* management fee accrues daily, paid monthly; performance fee
+       crystallizes quarterly above the high-water mark (LP units only) */
+    var aum = fundAum(f);
+    f.accruedFees = r2((f.accruedFees || 0) + aum * (f.mgmtFee / 100) / 365);
+    if (state.day - f.lastFeeDay >= 30 && f.accruedFees > 0) {
+      var pay = f.accruedFees;
+      /* fees come out of fund assets: unit price absorbs them */
+      var units = f.playerUnits + f.lpUnits;
+      if (units > 0) f.unitPrice = Math.max(0.01, f.unitPrice - pay / units);
+      state.human.cash = r2(state.human.cash + pay);
+      f.totalFeesEarned = r2(f.totalFeesEarned + pay);
+      f.accruedFees = 0;
+      f.lastFeeDay = state.day;
+      logHuman(state, '📈 ' + f.name + ' management fees paid: +' + fmtMoney(pay, 0) + '.');
+    }
+    if (state.day - f.lastPerfDay >= 90) {
+      f.lastPerfDay = state.day;
+      if (f.unitPrice > f.hwm && f.lpUnits > 0) {
+        var profitPerUnit = f.unitPrice - f.hwm;
+        var perf = r2(profitPerUnit * f.lpUnits * (f.perfFee / 100));
+        if (perf > 0) {
+          var units2 = f.playerUnits + f.lpUnits;
+          f.unitPrice = Math.max(0.01, f.unitPrice - perf / units2);
+          state.human.cash = r2(state.human.cash + perf);
+          f.totalFeesEarned = r2(f.totalFeesEarned + perf);
+          moneyEvent(state, '📈 ' + f.name + ' performance fee crystallized above high-water mark: +' + fmtCompact(perf) + ' to you (' + f.perfFee + '% of LP profits).', true, perf > 100000);
+        }
+      }
+      if (f.unitPrice > f.hwm) f.hwm = f.unitPrice;
+      f.letter = fundLetter(state, f);
+    }
+  }
+  function fundLetter(state, f) {
+    var ret = (f.unitPrice / 100 - 1) * 100;
+    var tone = ret > 15 ? 'We are compounding nicely and see a rich opportunity set.' :
+      ret > 0 ? 'Steady progress. Risk is sized conservatively.' :
+      ret > -15 ? 'A challenging quarter. Positions are marked honestly; we are not reaching for return.' :
+      'Drawdown is painful and we own it. Leverage is cut until the book stabilizes.';
+    return 'Dear Partners — ' + f.name + ' NAV/unit ' + fmtMoney(f.unitPrice) + ' (' + (ret >= 0 ? '+' : '') + ret.toFixed(1) + '% since launch), AUM ' + fmtCompact(fundAum(f)) + '. ' + tone;
+  }
+  function closeFund(state, reason) {
+    var m = ensureMoney(state);
+    var f = m.fund;
+    if (!f) return { ok: false, error: 'No fund running.' };
+    var playerOut = r2(f.playerUnits * f.unitPrice + (f.accruedFees || 0));
+    state.human.cash = r2(state.human.cash + playerOut);
+    var ret = (f.unitPrice / 100 - 1) * 100;
+    m.fundRep = clamp(m.fundRep + (ret > 20 ? 12 : ret > 0 ? 5 : ret > -25 ? -6 : -18), 0, 100);
+    m.closedFunds = (m.closedFunds || 0) + 1;
+    moneyEvent(state, '📈 ' + f.name + ' closed (' + (reason || 'wound down') + '). Your stake returned ' + fmtCompact(playerOut) + ' (' + (ret >= 0 ? '+' : '') + ret.toFixed(1) + '% per unit). Total fees earned ' + fmtCompact(f.totalFeesEarned) + '.', ret >= 0, true);
+    m.fund = null;
+    return { ok: true, playerOut: playerOut, retPct: ret };
+  }
+  function fundAddSeed(state, amount) {
+    var m = ensureMoney(state);
+    var f = m.fund;
+    if (!f) return { ok: false, error: 'No fund running.' };
+    amount = Math.floor(num(amount));
+    if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
+    state.human.cash = r2(state.human.cash - amount);
+    f.playerUnits += amount / f.unitPrice;
+    f.seedCapital += amount;
+    logHuman(state, '📈 Added ' + fmtMoney(amount, 0) + ' of your own capital to ' + f.name + '.');
+    return { ok: true };
+  }
+  function fundWithdraw(state, amount) {
+    var m = ensureMoney(state);
+    var f = m.fund;
+    if (!f) return { ok: false, error: 'No fund running.' };
+    if (state.day < f.lockupUntil) return { ok: false, error: 'Your seed is locked up until Day ' + f.lockupUntil + ' — LPs demanded alignment.' };
+    amount = Math.floor(num(amount));
+    var maxOut = f.playerUnits * f.unitPrice;
+    if (amount <= 0 || amount > maxOut) return { ok: false, error: 'You can withdraw up to ' + fmtMoney(maxOut, 0) + '.' };
+    f.playerUnits -= amount / f.unitPrice;
+    state.human.cash = r2(state.human.cash + amount);
+    logHuman(state, '📈 Withdrew ' + fmtMoney(amount, 0) + ' from ' + f.name + '.');
+    return { ok: true };
+  }
+  function setFundTerms(state, opts) {
+    var m = ensureMoney(state);
+    var f = m.fund;
+    if (!f) return { ok: false, error: 'No fund running.' };
+    opts = opts || {};
+    if (opts.mgmtFee !== undefined) f.mgmtFee = clamp(num(opts.mgmtFee), 0, 3);
+    if (opts.perfFee !== undefined) f.perfFee = clamp(num(opts.perfFee), 0, 30);
+    if (opts.leverage !== undefined) f.leverage = clamp(num(opts.leverage), 1, 3);
+    logHuman(state, '📈 ' + f.name + ' terms: ' + f.mgmtFee + '% / ' + f.perfFee + '%, leverage ' + f.leverage.toFixed(1) + '×.');
+    return { ok: true };
+  }
+  function investLpFund(state, offerId, amount) {
+    var m = ensureMoney(state);
+    var offer = null;
+    LP_FUND_OFFERS.forEach(function (o) { if (o.id === offerId) offer = o; });
+    if (!offer) return { ok: false, error: 'Unknown fund.' };
+    amount = Math.floor(num(amount));
+    if (amount < offer.min) return { ok: false, error: offer.name + ' minimum is ' + fmtMoney(offer.min, 0) + '.' };
+    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
+    state.human.cash = r2(state.human.cash - amount);
+    var pos = null;
+    m.lpFunds.forEach(function (p) { if (p.offerId === offerId) pos = p; });
+    if (!pos) {
+      pos = { offerId: offerId, name: offer.name, manager: offer.manager, strategy: offer.strategy,
+        mgmtFee: offer.mgmtFee, perfFee: offer.perfFee, skill: offer.skill,
+        units: 0, unitPrice: 100, hwm: 100, invested: 0, lockUntil: state.day + 180, sinceDay: state.day };
+      m.lpFunds.push(pos);
+    }
+    pos.units += amount / pos.unitPrice;
+    pos.invested += amount;
+    pos.lockUntil = Math.max(pos.lockUntil, state.day + 180);
+    moneyEvent(state, '📈 You committed ' + fmtCompact(amount) + ' to ' + offer.name + ' (' + offer.manager + ', ' + FUND_STRATEGIES[offer.strategy].name + ', ' + offer.mgmtFee + '/' + offer.perfFee + '). Locked 180 days.', true, false);
+    return { ok: true, position: pos };
+  }
+  function redeemLpFund(state, offerId) {
+    var m = ensureMoney(state);
+    var idx = -1;
+    m.lpFunds.forEach(function (p, i) { if (p.offerId === offerId) idx = i; });
+    if (idx < 0) return { ok: false, error: 'No position there.' };
+    var pos = m.lpFunds[idx];
+    if (state.day < pos.lockUntil) return { ok: false, error: 'Locked until Day ' + pos.lockUntil + '.' };
+    var out = r2(pos.units * pos.unitPrice);
+    state.human.cash = r2(state.human.cash + out);
+    if (state.human.taxLedger) state.human.taxLedger.longTermGains = num(state.human.taxLedger.longTermGains) + (out - pos.invested);
+    moneyEvent(state, '📈 Redeemed ' + pos.name + ' for ' + fmtCompact(out) + ' (invested ' + fmtCompact(pos.invested) + ').', out >= pos.invested, false);
+    m.lpFunds.splice(idx, 1);
+    return { ok: true, out: out };
+  }
+  function fundTick(state, rng) {
+    var m = ensureMoney(state);
+    var f = m.fund;
+    if (f) {
+      fundRebalance(state, rng, false);
+      var ret = fundDailyReturn(state, f, rng);
+      f.unitPrice = Math.max(0.01, f.unitPrice * (1 + ret));
+      if (f.unitPrice > f.peakUnit) f.peakUnit = f.unitPrice;
+      /* margin call: leveraged drawdown forces deleveraging */
+      var dd = 1 - f.unitPrice / Math.max(0.01, f.peakUnit);
+      var callAt = clamp(0.55 / f.leverage, 0.18, 0.5);
+      if (dd > callAt && f.leverage > 1) {
+        f.marginCalls++;
+        f.leverage = Math.max(1, f.leverage * 0.6);
+        f.unitPrice = Math.max(0.01, f.unitPrice * 0.97);
+        f.peakUnit = f.unitPrice;
+        m.fundRep = clamp(m.fundRep - 6, 0, 100);
+        moneyEvent(state, '⚠️ MARGIN CALL at ' + f.name + '! Drawdown ' + Math.round(dd * 100) + '% forced deleveraging to ' + f.leverage.toFixed(1) + '× at fire-sale prices. LPs are nervous.', false, true);
+        fundRebalance(state, rng, true);
+      }
+      fundFees(state, f);
+      fundFlows(state, f, rng);
+      if (state.day % 30 === 0) {
+        f.navHist.push({ day: state.day, unit: Number(f.unitPrice.toFixed(2)), aum: Math.round(fundAum(f)) });
+        if (f.navHist.length > 60) f.navHist.shift();
+      }
+      /* blowup */
+      if (f.unitPrice < 22 || (f.unitPrice < 35 && f.lpUnits <= 0 && state.day - f.launchedDay > 365)) {
+        moneyEvent(state, '💥 ' + f.name + ' BLEW UP. NAV/unit collapsed to ' + fmtMoney(f.unitPrice) + '. The fund is liquidated; LPs take their losses and your reputation with them.', false, true);
+        m.fundRep = clamp(m.fundRep - 25, 0, 100);
+        closeFund(state, 'blowup liquidation');
+      }
+    }
+    /* AI funds you are an LP in */
+    m.lpFunds.forEach(function (p) {
+      var spec = FUND_STRATEGIES[p.strategy];
+      var fg = num(state.macro && state.macro.fearGreed, 55);
+      var mkt = (fg - 55) / 100 * 0.004 + rng.normal(0, 0.011);
+      var r = spec.beta * mkt + (spec.alpha * (0.4 + p.skill)) / 365 +
+        rng.normal(0, spec.vol / Math.sqrt(365)) - (p.mgmtFee / 100) / 365;
+      p.unitPrice = Math.max(0.01, p.unitPrice * (1 + clamp(r, -0.2, 0.2)));
+      if (state.day % 90 === 0 && p.unitPrice > p.hwm) {
+        var perf = (p.unitPrice - p.hwm) * (p.perfFee / 100);
+        p.unitPrice -= perf;
+        p.hwm = p.unitPrice;
+      }
+    });
+  }
+
+  /* ---------- activist investing ---------- */
+  function vulnerabilityScore(st) {
+    var s = 50;
+    s += clamp((12 - num(st.roe, 12)) * 1.1, -18, 26);
+    s += clamp((num(st.debtToEquity, 0.8) - 0.8) * 9, -8, 20);
+    s += clamp((6 - num(st.revGrowth, 6)) * 0.9, -12, 18);
+    if (st.intrinsicValue > 0) s += clamp((st.intrinsicValue / Math.max(0.01, st.price) - 1) * 55, -15, 25);
+    s += clamp((55 - num(st.buyPct, 55)) * 0.35, -10, 14);
+    s += clamp((num(st.pe, 18) - 18) * 0.25, -6, 12);
+    if (num(st.netMargin, 0.1) < 0.03) s += 8;
+    return Math.round(clamp(s, 2, 98));
+  }
+  var targetCache = { day: -1, list: [] };
+  function activistTargets(state) {
+    if (targetCache.day === state.day && targetCache.list.length) return targetCache.list;
+    var pool = (state.stocks || []).filter(function (s) {
+      return s && !s.isPlayerCompany && s.price > 0 && s.shares > 0 && s.mktCap >= 10000000 && s.mktCap <= 3000000000;
+    });
+    var scored = pool.map(function (s) { return { st: s, vuln: vulnerabilityScore(s) }; });
+    scored.sort(function (a, b) { return b.vuln - a.vuln; });
+    /* mix: most vulnerable across sizes, not only micro-caps */
+    var out = [];
+    var seenTier = {};
+    scored.forEach(function (x) {
+      if (out.length >= 12) return;
+      var tier = x.st.tier || 'MID';
+      if ((seenTier[tier] || 0) >= 5) return;
+      seenTier[tier] = (seenTier[tier] || 0) + 1;
+      out.push({ ticker: x.st.ticker, name: x.st.name, sector: x.st.sector, price: x.st.price,
+        mktCap: x.st.mktCap, shares: x.st.shares, vuln: x.vuln, roe: x.st.roe,
+        debtToEquity: x.st.debtToEquity, revGrowth: x.st.revGrowth, pe: x.st.pe });
+    });
+    targetCache = { day: state.day, list: out };
+    return out;
+  }
+  function campaignOf(state, ticker) {
+    var m = ensureMoney(state);
+    var found = null;
+    m.campaigns.forEach(function (c) { if (c.ticker === ticker && (c.phase === 'accumulating' || c.phase === 'proxy')) found = c; });
+    return found;
+  }
+  function campaignStakePct(state, c) {
+    var st = stockByTicker(state, c.ticker);
+    if (!st || !st.shares) return 0;
+    var pos = state.human.stocks && state.human.stocks[c.ticker];
+    var held = pos ? Math.max(0, num(pos.shares)) : 0;
+    return Math.min(c.shares, held) / st.shares * 100;
+  }
+  function buyActivistStake(state, ticker, pctWanted, demand) {
+    var m = ensureMoney(state);
+    var st = stockByTicker(state, ticker);
+    if (!st) return { ok: false, error: 'Stock not found.' };
+    if (st.isPlayerCompany) return { ok: false, error: 'That is your own company — defend it, do not attack it.' };
+    pctWanted = clamp(num(pctWanted, 5), 0.5, 20);
+    var c = campaignOf(state, ticker);
+    if (c && c.pillUntil && state.day < c.pillUntil) return { ok: false, error: 'Poison pill: you cannot add to this stake until Day ' + c.pillUntil + '.' };
+    var targetShares = Math.floor(st.shares * pctWanted / 100);
+    var pos = state.human.stocks && state.human.stocks[ticker];
+    var held = pos ? Math.max(0, num(pos.shares)) : 0;
+    var toBuy = targetShares - Math.min(held, c ? c.shares : held);
+    if (toBuy <= 0) return { ok: false, error: 'You already hold at least ' + pctWanted + '% via this campaign.' };
+    var cost = toBuy * st.price * 1.01;
+    if (num(state.human.cash) < cost) return { ok: false, error: 'A ' + pctWanted + '% stake costs ~' + fmtCompact(cost) + ' — not enough cash.' };
+    state.human.cash = r2(state.human.cash - cost);
+    if (!state.human.stocks) state.human.stocks = {};
+    var oldShares = held, oldAvg = pos ? num(pos.avgPrice, st.price) : st.price;
+    state.human.stocks[ticker] = { shares: oldShares + toBuy, avgPrice: (oldShares * oldAvg + cost) / (oldShares + toBuy) };
+    priceImpact(state, st, cost, 1);
+    if (!c) {
+      c = { id: 'act' + (m.seq++), ticker: ticker, name: st.name, demand: ACTIVIST_DEMANDS[demand] ? demand : 'board',
+        shares: 0, spent: 0, phase: 'accumulating', startedDay: state.day, disclosed: false,
+        support: 0, voteDay: 0, pillUntil: 0, settlement: null, issFor: null, vuln: vulnerabilityScore(st) };
+      m.campaigns.push(c);
+    }
+    c.shares += toBuy;
+    c.spent = r2(c.spent + cost);
+    var pct = campaignStakePct(state, c);
+    if (pct >= 5 && !c.disclosed) {
+      c.disclosed = true;
+      st.price = Math.max(0.10, r2(st.price * 1.045));
+      st.mktCap = st.price * st.shares;
+      moneyEvent(state, '📣 13D disclosure: you now hold ' + pct.toFixed(1) + '% of ' + st.name + ' (' + ticker + ') and demand: ' + ACTIVIST_DEMANDS[c.demand].name + '. The stock popped on the news.', true, true);
+    } else {
+      logHuman(state, '📣 Activist stake in ' + ticker + ' now ' + pct.toFixed(2) + '% (' + fmtCompact(cost) + ' bought).');
+    }
+    return { ok: true, campaign: c, pct: pct, cost: cost };
+  }
+  function launchProxyFight(state, campaignId, spend, rng) {
+    rng = rng || browserRng;
+    var m = ensureMoney(state);
+    var c = null;
+    m.campaigns.forEach(function (x) { if (x.id === campaignId) c = x; });
+    if (!c || c.phase !== 'accumulating') return { ok: false, error: 'No accumulating campaign to launch.' };
+    var pct = campaignStakePct(state, c);
+    if (pct < 1) return { ok: false, error: 'Build at least a 1% stake before going public with a proxy fight.' };
+    spend = Math.floor(num(spend));
+    var st = stockByTicker(state, c.ticker);
+    var minSpend = Math.max(25000, (st ? st.mktCap : 0) * 0.0004);
+    if (spend < minSpend) return { ok: false, error: 'A credible proxy solicitation here costs at least ' + fmtCompact(minSpend) + '.' };
+    if (num(state.human.cash) < spend) return { ok: false, error: 'Not enough cash for the campaign.' };
+    state.human.cash = r2(state.human.cash - spend);
+    c.spent = r2(c.spent + spend);
+    c.phase = 'proxy';
+    c.voteDay = state.day + 45;
+    c.support = clamp(pct + c.vuln * 0.18 + (m.activistRep - 50) * 0.08, 2, 70);
+    c.issFor = rng.next() < clamp(0.3 + c.vuln / 160 + spend / Math.max(1, minSpend) * 0.05, 0.1, 0.9);
+    if (c.issFor) c.support = clamp(c.support + 9, 2, 88);
+    moneyEvent(state, '📣 PROXY FIGHT: you are soliciting ' + c.name + ' shareholders to ' + ACTIVIST_DEMANDS[c.demand].name.toLowerCase() + '. Vote on Day ' + c.voteDay + '. Proxy advisors ' + (c.issFor ? 'BACK your slate' : 'back management') + '. Support ~' + Math.round(c.support) + '%.', true, true);
+    return { ok: true, campaign: c };
+  }
+  function resolveProxyFight(state, c, rng) {
+    var m = ensureMoney(state);
+    var st = stockByTicker(state, c.ticker);
+    var pct = campaignStakePct(state, c);
+    var winProb = clamp(0.12 + pct * 0.022 + c.support / 160 + c.vuln / 320 + (c.issFor ? 0.08 : -0.05), 0.05, 0.93);
+    var won = rng.next() < winProb;
+    c.phase = won ? 'won' : 'lost';
+    c.resolvedDay = state.day;
+    if (!st) return won;
+    if (won) {
+      var pop = ACTIVIST_DEMANDS[c.demand].pop * rng.range(0.7, 1.4);
+      st.price = Math.max(0.10, r2(st.price * (1 + pop)));
+      st.mktCap = st.price * st.shares;
+      st.roe = Number((num(st.roe, 10) + rng.range(2, 6)).toFixed(1));
+      st.buyPct = clamp(num(st.buyPct, 55) + 10, 5, 95);
+      if (c.demand === 'dividend' || c.demand === 'buyback') {
+        var cashBack = Math.round(Math.min(c.shares, num(state.human.stocks[c.ticker] && state.human.stocks[c.ticker].shares)) * st.price * (c.demand === 'dividend' ? 0.03 : 0.05));
+        state.human.cash = r2(state.human.cash + cashBack);
+        logHuman(state, '📣 ' + c.name + ' ' + (c.demand === 'dividend' ? 'special dividend' : 'buyback tender') + ': +' + fmtMoney(cashBack, 0) + ' to you.');
+      }
+      m.activistRep = clamp(m.activistRep + 9, 0, 100);
+      moneyEvent(state, '🏆 PROXY WIN at ' + c.name + '! Shareholders backed you: ' + ACTIVIST_DEMANDS[c.demand].name + '. Stock +' + Math.round(pop * 100) + '%. Your stake is worth ' + fmtCompact(Math.min(c.shares, num(state.human.stocks[c.ticker] && state.human.stocks[c.ticker].shares)) * st.price) + '.', true, true);
+    } else {
+      st.price = Math.max(0.10, r2(st.price * 0.95));
+      st.mktCap = st.price * st.shares;
+      c.pillUntil = state.day + 180;
+      m.activistRep = clamp(m.activistRep - 7, 0, 100);
+      moneyEvent(state, '📣 Proxy fight LOST at ' + c.name + '. Management survives, adopts a poison pill (no adding for 180 days), and the stock slid 5%. Campaign costs are sunk — sell the stake or wait.', false, true);
+    }
+    return won;
+  }
+  function acceptSettlement(state, campaignId) {
+    var m = ensureMoney(state);
+    var c = null;
+    m.campaigns.forEach(function (x) { if (x.id === campaignId) c = x; });
+    if (!c || !c.settlement) return { ok: false, error: 'No settlement offer on the table.' };
+    var st = stockByTicker(state, c.ticker);
+    var pos = state.human.stocks && state.human.stocks[c.ticker];
+    var held = pos ? Math.max(0, num(pos.shares)) : 0;
+    var sell = Math.min(c.shares, held);
+    var proceeds = r2(sell * c.settlement.price);
+    if (pos) {
+      pos.shares -= sell;
+      if (pos.shares <= 0) delete state.human.stocks[c.ticker];
+    }
+    state.human.cash = r2(state.human.cash + proceeds);
+    if (state.human.taxLedger) state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + (proceeds - c.spent);
+    c.phase = 'settled';
+    c.resolvedDay = state.day;
+    m.activistRep = clamp(m.activistRep - 3, 0, 100);
+    moneyEvent(state, '🤝 Greenmail settlement: ' + c.name + ' bought your stake back at ' + fmtMoney(c.settlement.price) + '/share. You pocket ' + fmtCompact(proceeds) + ' and walk away. Other activists call it selling out.', true, true);
+    c.settlement = null;
+    return { ok: true, proceeds: proceeds };
+  }
+  function exitCampaign(state, campaignId) {
+    var m = ensureMoney(state);
+    var c = null;
+    m.campaigns.forEach(function (x) { if (x.id === campaignId) c = x; });
+    if (!c) return { ok: false, error: 'Campaign not found.' };
+    var st = stockByTicker(state, c.ticker);
+    var pos = state.human.stocks && state.human.stocks[c.ticker];
+    var held = pos ? Math.max(0, num(pos.shares)) : 0;
+    var sell = Math.min(c.shares, held);
+    var proceeds = st ? r2(sell * st.price * 0.995) : 0;
+    if (st) priceImpact(state, st, proceeds, -1);
+    if (pos) {
+      pos.shares -= sell;
+      if (pos.shares <= 0) delete state.human.stocks[c.ticker];
+    }
+    state.human.cash = r2(state.human.cash + proceeds);
+    if (state.human.taxLedger) state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + (proceeds - c.spent);
+    if (c.phase === 'accumulating' || c.phase === 'proxy') c.phase = 'exited';
+    c.resolvedDay = state.day;
+    moneyEvent(state, '📣 Exited ' + c.name + ' stake for ' + fmtCompact(proceeds) + ' (campaign spend ' + fmtCompact(c.spent) + ').', proceeds >= c.spent, false);
+    return { ok: true, proceeds: proceeds };
+  }
+  /* reverse: activists attack YOUR listed companies */
+  var ACTIVIST_FIRMS = ['Ironclad Capital', 'Vance & Co', 'Breakwater Partners', 'Gallows Hill Capital', 'Redwood Activist Fund', 'Sterling Pressure LP'];
+  function defendActivist(state, co, how, rng) {
+    rng = rng || browserRng;
+    ensureCorpFin(co, state);
+    var atk = co.activistAttack;
+    if (!atk) return { ok: false, error: 'No activist attack underway.' };
+    var st = findStock(state, co.ticker);
+    if (how === 'pill') {
+      var cost = Math.round(Math.max(50000, (st ? st.mktCap : valuation(state, co)) * 0.004));
+      if (co.treasury < cost) return { ok: false, error: 'Poison pill legal work needs ' + fmtCompact(cost) + ' treasury.' };
+      co.treasury = r2(co.treasury - cost);
+      atk.support = clamp(atk.support - 18, 2, 95);
+      atk.pill = true;
+      co.rep = clamp(co.rep - 4, 0, 100);
+      pushEvent(state, co, '💊 ' + co.name + ' adopted a POISON PILL against ' + atk.firm + '. Their support dropped; governance critics grumble.', true, true);
+      return { ok: true };
+    }
+    if (how === 'negotiate') {
+      var concede = Math.round(Math.max(25000, (st ? st.mktCap : valuation(state, co)) * 0.006));
+      if (co.treasury < concede) return { ok: false, error: 'A settlement package needs ' + fmtCompact(concede) + ' treasury.' };
+      co.treasury = r2(co.treasury - concede);
+      co.divPayoutPct = clamp(co.divPayoutPct + 15, 0, 80);
+      co.activistAttack = null;
+      pushEvent(state, co, '🤝 ' + co.name + ' settled with ' + atk.firm + ': board observer seat + dividend payout raised to ' + co.divPayoutPct + '%. Attack over.', true, true);
+      logHuman(state, '🤝 Settled activist attack on ' + co.name + ' for ' + fmtMoney(concede, 0) + '.');
+      return { ok: true, settled: true };
+    }
+    if (how === 'fight') {
+      var spend = Math.round(Math.max(40000, (st ? st.mktCap : valuation(state, co)) * 0.005));
+      if (co.treasury < spend) return { ok: false, error: 'A proxy defense campaign needs ' + fmtCompact(spend) + ' treasury.' };
+      co.treasury = r2(co.treasury - spend);
+      atk.defenseSpend = (atk.defenseSpend || 0) + spend;
+      atk.support = clamp(atk.support - rng.range(6, 14), 2, 95);
+      pushEvent(state, co, '📣 ' + co.name + ' is fighting ' + atk.firm + ' in the proxy solicitation (' + fmtCompact(spend) + ' spent). Their support is now ~' + Math.round(atk.support) + '%.', true, false);
+      return { ok: true };
+    }
+    if (how === 'buyback') {
+      var amt = Math.round(Math.min(co.treasury * 0.5, Math.max(50000, (st ? st.mktCap : 0) * 0.03)));
+      var res = buyback(state, co, amt);
+      if (res.ok) atk.support = clamp(atk.support - 8, 2, 95);
+      return res;
+    }
+    return { ok: false, error: 'Unknown defense.' };
+  }
+  function activistTick(state, rng) {
+    var m = ensureMoney(state);
+    m.campaigns.forEach(function (c) {
+      if (c.phase === 'proxy') {
+        var st = stockByTicker(state, c.ticker);
+        c.support = clamp(c.support + rng.normal(0.12, 0.55) + (c.issFor ? 0.05 : -0.04), 2, 95);
+        /* market anticipates change as support builds */
+        if (st) { st.price = Math.max(0.10, r2(st.price * (1 + 0.0009 * (c.support / 50)))); st.mktCap = st.price * st.shares; }
+        if (!c.settlement && state.day < c.voteDay - 5 && rng.next() < 0.012 && st) {
+          var premium = rng.range(1.08, 1.3);
+          c.settlement = { price: r2(st.price * premium), expiresDay: state.day + 14 };
+          moneyEvent(state, '🤝 ' + c.name + ' offers a settlement: they will buy your stake at ' + fmtMoney(c.settlement.price) + '/share (+' + Math.round((premium - 1) * 100) + '%) if you drop the proxy fight. Expires Day ' + c.settlement.expiresDay + '.', true, true);
+        }
+        if (c.settlement && state.day > c.settlement.expiresDay) c.settlement = null;
+        /* short-and-distort scrutiny */
+        var pos = state.human.stocks && state.human.stocks[c.ticker];
+        if (pos && num(pos.shares) < 0 && rng.next() < 0.01) {
+          var fine = Math.round(Math.max(25000, Math.abs(pos.shares) * (st ? st.price : 10) * 0.1));
+          state.human.cash = r2(state.human.cash - fine);
+          m.activistRep = clamp(m.activistRep - 10, 0, 100);
+          moneyEvent(state, '⚠️ Regulators fined you ' + fmtCompact(fine) + ' for short-and-distort tactics around ' + c.name + '. Campaign in public, short in private — they noticed.', false, true);
+        }
+        if (state.day >= c.voteDay) resolveProxyFight(state, c, rng);
+      }
+    });
+    if (m.campaigns.length > 12) {
+      m.campaigns = m.campaigns.filter(function (c) { return c.phase === 'accumulating' || c.phase === 'proxy'; })
+        .concat(m.campaigns.filter(function (c) { return c.phase !== 'accumulating' && c.phase !== 'proxy'; }).slice(-6));
+    }
+    /* attacks on player listed companies */
+    ensureCompanies(state).forEach(function (co) {
+      if (co.bankrupt || !co.listed || !co.control) return;
+      ensureCorpFin(co, state);
+      var st = findStock(state, co.ticker);
+      if (!st) return;
+      if (co.activistAttack) {
+        var atk = co.activistAttack;
+        atk.support = clamp(atk.support + rng.normal(0.1, 0.5), 2, 95);
+        if (state.day >= atk.voteDay) {
+          var loseProb = clamp(atk.support / 130 + atk.stakePct * 0.015 - (atk.pill ? 0.12 : 0), 0.05, 0.9);
+          if (rng.next() < loseProb) {
+            co.divPayoutPct = clamp(co.divPayoutPct + 25, 0, 80);
+            if (co.ceo) { pushEvent(state, co, '📣 ' + atk.firm + ' WON the proxy vote at ' + co.name + '. CEO ' + co.ceo.name + ' is out, dividend payout forced to ' + co.divPayoutPct + '%.', false, true); co.ceo = null; co.ceoProposal = null; }
+            else pushEvent(state, co, '📣 ' + atk.firm + ' WON the proxy vote at ' + co.name + '. Their directors join your board; dividend payout forced to ' + co.divPayoutPct + '%.', false, true);
+            st.price = Math.max(0.10, r2(st.price * 0.94));
+            st.mktCap = st.price * co.sharesOut;
+            co.rep = clamp(co.rep - 6, 0, 100);
+            logHuman(state, '📣 Lost proxy vote at ' + co.name + ' to ' + atk.firm + '.');
+          } else {
+            st.price = Math.max(0.10, r2(st.price * 1.04));
+            st.mktCap = st.price * co.sharesOut;
+            pushEvent(state, co, '🏆 Shareholders REJECTED ' + atk.firm + ' at ' + co.name + '. Your board stands; stock popped 4%.', true, true);
+            logHuman(state, '🏆 Beat back activist ' + atk.firm + ' at ' + co.name + '.');
+          }
+          co.activistAttack = null;
+        }
+        return;
+      }
+      if (state.day - co.foundedDay > 180 && st.mktCap > 2000000 && rng.next() < 0.0009) {
+        var demands = Object.keys(ACTIVIST_DEMANDS);
+        co.activistAttack = {
+          firm: rng.pick(ACTIVIST_FIRMS), demand: rng.pick(demands),
+          stakePct: Number(rng.range(4, 11).toFixed(1)),
+          support: Math.round(rng.range(22, 45)), voteDay: state.day + 45, pill: false, defenseSpend: 0
+        };
+        pushEvent(state, co, '📣 ACTIVIST ATTACK: ' + co.activistAttack.firm + ' disclosed a ' + co.activistAttack.stakePct + '% stake in ' + co.name + ' and demands: ' + ACTIVIST_DEMANDS[co.activistAttack.demand].name + '. Proxy vote Day ' + co.activistAttack.voteDay + '. Defend on the Overview tab.', false, true);
+        logHuman(state, '📣 Activist ' + co.activistAttack.firm + ' is attacking ' + co.name + '.');
+      }
+    });
+  }
+
+  /* ---------- lobbying ---------- */
+  function empireScale(state) {
+    var v = 0;
+    ensureCompanies(state).forEach(function (co) { if (!co.bankrupt) v += valuation(state, co); });
+    return v;
+  }
+  function lobbyDailyCost(state) {
+    var m = ensureMoney(state);
+    var tier = LOBBY_TIERS[m.lobby.tier];
+    if (!tier || !tier.daily) return 0;
+    var scale = clamp(Math.sqrt(Math.max(1, empireScale(state)) / 9000000), 0.3, 4);
+    return Math.round(tier.daily * scale * (m.lobby.aggressive ? 1.35 : 1));
+  }
+  function lobbyEffects(state, co) {
+    var none = { taxCut: 0, regRelief: 0, contractFrac: 0, permitCut: 0, laborRelief: 0, tariffCut: 0, influence: 0, dailyCostShare: 0 };
+    if (!state || !state.money || !state.money.lobby || !state.money.lobby.tier) return none;
+    var lob = state.money.lobby;
+    var inf = clamp(lob.influence, 0, 100) / 100;
+    if (inf <= 0) return none;
+    var eff = inf / (1 + (lob.rivalInfluence || 0) / 160);
+    var focusBoost = lob.focus === lob.favoredFocus ? 1.25 : 1;
+    function f(id, strong, weak) { return (lob.focus === id ? strong * focusBoost : weak) * eff; }
+    var totalVal = Math.max(1, empireScale(state));
+    var share = co ? clamp(valuation(state, co) / totalVal, 0, 1) : 0;
+    return {
+      taxCut: clamp(f('tax', 0.45, 0.11), 0, 0.55),
+      regRelief: clamp(f('regulatory', 0.55, 0.16), 0, 0.7),
+      contractFrac: co && CONTRACT_CATS[co.catId] ? clamp(f('contracts', 0.14, 0.035), 0, 0.18) : clamp(f('contracts', 0.03, 0.009), 0, 0.045),
+      permitCut: clamp(f('permits', 0.45, 0.12), 0, 0.55),
+      laborRelief: clamp(f('labor', 0.55, 0.14), 0, 0.7),
+      tariffCut: co && IMPORT_CATS[co.catId] ? clamp(f('trade', 0.05, 0.014), 0, 0.07) : 0,
+      influence: lob.influence,
+      dailyCostShare: lobbyDailyCost(state) * share
+    };
+  }
+  function setLobbyTier(state, tier) {
+    var m = ensureMoney(state);
+    tier = clamp(Math.round(num(tier)), 0, 4);
+    if (tier >= 3 && !m.lobby.pac) return { ok: false, error: 'Form a PAC first (one-time $150,000) to unlock national lobbying.' };
+    if (tier > 0 && !ensureCompanies(state).some(function (c) { return !c.bankrupt; }))
+      return { ok: false, error: 'Lobbying serves an empire — found a company first.' };
+    m.lobby.tier = tier;
+    logHuman(state, '🏛️ Lobbying set to ' + LOBBY_TIERS[tier].name + (tier ? ' (~' + fmtCompact(lobbyDailyCost(state)) + '/day across your companies)' : '') + '.');
+    return { ok: true, tier: tier };
+  }
+  function formPac(state) {
+    var m = ensureMoney(state);
+    if (m.lobby.pac) return { ok: false, error: 'Your PAC already exists.' };
+    if (num(state.human.cash) < 150000) return { ok: false, error: 'Forming a PAC costs $150,000 in legal and setup.' };
+    state.human.cash = r2(state.human.cash - 150000);
+    m.lobby.pac = true;
+    moneyEvent(state, '🏛️ You formed a political action committee. National lobbying tiers unlocked. All fictional, all disclosed, all legal — mostly.', true, true);
+    return { ok: true };
+  }
+  function setLobbyFocus(state, focus) {
+    var m = ensureMoney(state);
+    if (!LOBBY_FOCUS[focus]) return { ok: false, error: 'Unknown focus.' };
+    m.lobby.focus = focus;
+    logHuman(state, '🏛️ Lobbying focus: ' + LOBBY_FOCUS[focus].name + '.');
+    return { ok: true };
+  }
+  function setLobbyAggressive(state, on) {
+    var m = ensureMoney(state);
+    m.lobby.aggressive = !!on;
+    logHuman(state, on ? '🏛️ Aggressive lobbying tactics ON: influence grows faster, scandal risk rises.' : '🏛️ Lobbying back to clean, disclosed advocacy.');
+    return { ok: true };
+  }
+  function donateCampaign(state, amount) {
+    var m = ensureMoney(state);
+    amount = Math.floor(num(amount));
+    if (amount < 10000) return { ok: false, error: 'Meaningful donations start at $10,000.' };
+    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
+    state.human.cash = r2(state.human.cash - amount);
+    var gain = clamp(Math.log10(amount / 10000 + 1) * 14, 2, 30);
+    m.lobby.influence = clamp(m.lobby.influence + gain, 0, LOBBY_TIERS[Math.max(1, m.lobby.tier)].cap);
+    m.lobby.spentTotal = r2(m.lobby.spentTotal + amount);
+    moneyEvent(state, '🏛️ Donated ' + fmtCompact(amount) + ' to friendly fictional lawmakers. Influence +' + gain.toFixed(0) + ' (now ' + Math.round(m.lobby.influence) + ').', true, false);
+    return { ok: true, gain: gain };
+  }
+  function lobbyTick(state, rng) {
+    var m = ensureMoney(state);
+    var lob = m.lobby;
+    /* election cycle */
+    if (state.day >= lob.electionDay) {
+      lob.electionDay = state.day + 730;
+      lob.elections++;
+      lob.influence = Math.round(lob.influence * 0.55);
+      lob.rivalInfluence = Math.round((lob.rivalInfluence || 0) * 0.6);
+      lob.favoredFocus = rng.pick(LOBBY_FOCUS_IDS);
+      if (lob.tier > 0) moneyEvent(state, '🗳️ Election cycle: new fictional lawmakers take office. Your influence partially resets (now ' + Math.round(lob.influence) + '); the new crowd favors ' + LOBBY_FOCUS[lob.favoredFocus].name + '.', false, true);
+    }
+    if (!lob.tier) { lob.influence = Math.max(0, lob.influence * 0.995); return; }
+    var tier = LOBBY_TIERS[lob.tier];
+    var gain = tier.gain * (lob.aggressive ? 1.6 : 1);
+    lob.influence = clamp(lob.influence + gain * (1 - lob.influence / Math.max(1, tier.cap)) - lob.influence * 0.004, 0, tier.cap);
+    /* opposing forces */
+    lob.rivalInfluence = clamp((lob.rivalInfluence || 0) + (lob.influence > 30 ? 0.22 : 0.05) - (lob.rivalInfluence || 0) * 0.003, 0, 90);
+    lob.spentTotal = r2(lob.spentTotal + lobbyDailyCost(state));
+    /* benefit accounting: tax saved + contract revenue across companies */
+    var benefit = 0;
+    ensureCompanies(state).forEach(function (co) {
+      if (co.bankrupt) return;
+      var fx = lobbyEffects(state, co);
+      var ecoRev = (co.revHist && co.revHist.length) ? co.revHist[co.revHist.length - 1] : 0;
+      benefit += ecoRev * fx.contractFrac + Math.max(0, trailingAvgDailyProfit(co, 30)) * 0.21 * fx.taxCut + ecoRev * 0.004 * fx.regRelief + ecoRev * fx.tariffCut * 0.6;
+    });
+    lob.benefitTotal = r2(lob.benefitTotal + benefit);
+    /* exposure / scandal */
+    var scandalP = 0.00006 * lob.tier + (lob.aggressive ? 0.0007 : 0) + (lob.influence > 70 ? 0.00025 : 0);
+    if (state.day - lob.lastScandalDay > 180 && rng.next() < scandalP) {
+      lob.lastScandalDay = state.day;
+      lob.scandals++;
+      var fine = Math.round(clamp(empireScale(state) * rng.range(0.004, 0.015), 25000, 5000000));
+      state.human.cash = r2(state.human.cash - fine);
+      lob.influence = Math.round(lob.influence * 0.45);
+      ensureCompanies(state).forEach(function (co) {
+        if (!co.bankrupt) { co.rep = clamp(co.rep - 5, 0, 100); }
+      });
+      moneyEvent(state, '📰 LOBBYING SCANDAL! Investigators are asking how your ' + (lob.aggressive ? 'aggressive ' : '') + 'lobbying really worked. Fine ' + fmtCompact(fine) + ', influence halved, reputation singed. Nothing criminal — this time.', false, true);
+    } else if (lob.influence > 55 && rng.next() < 0.0006) {
+      var big = ensureCompanies(state).filter(function (c) { return !c.bankrupt; })
+        .sort(function (a, b) { return valuation(state, b) - valuation(state, a); })[0];
+      if (big && !big.protest && valuation(state, big) >= 2000000) {
+        big.protest = { severity: 0.08, daysLeft: 30, cause: 'corporate lobbying', ignored: false };
+        pushEvent(state, big, '📢 Protesters outside ' + big.name + ' chant about corporate lobbying and bought politicians. Respond in the Legal tab.', false, true);
+      }
+    }
+  }
+  function moneyTick(state, rng) {
+    ensureMoney(state);
+    fundTick(state, rng);
+    activistTick(state, rng);
+    lobbyTick(state, rng);
+  }
+
   /* =========================================================================
      UI — tab-company mount. Structural rebuild only when the view signature
      changes; per-tick updates write live text spans, so inputs the player
@@ -40931,7 +41833,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     } else {
       h += '<div class="flex flex-col gap-2">' + list.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
     }
-    h += holdcoListHtml(state) + franchiseOffersHtml(state);
+    h += moneyListCardHtml(state) + holdcoListHtml(state) + franchiseOffersHtml(state);
     if (dead.length) {
       h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">GRAVEYARD</div><div class="flex flex-col gap-2" style="opacity:.55">' +
         dead.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
@@ -41052,7 +41954,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '<button type="button" onclick="__coAction.acceptBid()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Sell for ' + fmtCompact(co.rivalBid.amount) + '</button>' +
         '<button type="button" onclick="__coAction.rejectBid()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Reject Offer</button></div></div>';
     }
-    h += peBidHtml(state, co) + ceoHtml(state, co);
+    h += peBidHtml(state, co) + activistAttackHtml(state, co) + ceoHtml(state, co);
     /* ladder */
     h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Expand</div>';
     cat.tiers.forEach(function (t, k) {
@@ -41535,6 +42437,220 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     return h;
   }
+  /* ---------- money games UI (Batch C) ---------- */
+  function moneyBackHtml(title) {
+    return '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
+      '<h2 class="text-lg font-extrabold text-white">' + title + '</h2></div>';
+  }
+  function moneyListCardHtml(state) {
+    var m = moneyView(state);
+    var fundLine = m.fund
+      ? esc(m.fund.name) + ' · AUM ' + fmtCompact(fundAum(m.fund)) + ' · NAV ' + fmtMoney(m.fund.unitPrice)
+      : 'No fund yet — seed one and raise LP money at 2-and-20.';
+    var active = m.campaigns.filter(function (c) { return c.phase === 'accumulating' || c.phase === 'proxy'; }).length;
+    var actLine = active ? active + ' campaign' + (active > 1 ? 's' : '') + ' running' : 'No campaigns — hunt vulnerable targets.';
+    var lobLine = m.lobby.tier
+      ? LOBBY_TIERS[m.lobby.tier].name + ' · influence ' + Math.round(m.lobby.influence) + ' · ' + LOBBY_FOCUS[m.lobby.focus].name
+      : 'No lobbying — influence is for sale, legally.';
+    function row(icon, title, line, mode) {
+      return '<button type="button" onclick="__coAction.moneyMode(\'' + mode + '\')" class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2 text-left w-full" style="min-height:44px">' +
+        '<span class="text-xs font-bold text-white" style="flex:1 1 auto;min-width:0">' + icon + ' ' + title +
+        '<span class="block text-[10px] text-[#8A919E] font-normal">' + line + '</span></span>' +
+        '<span class="co-price text-sm font-extrabold text-[#00C805]">›</span></button>';
+    }
+    return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">💰 Money Games</div>' +
+      row('📈', 'Hedge Fund', fundLine, 'fund') +
+      row('📣', 'Activist Investing', actLine, 'activist') +
+      row('🏛️', 'Lobbying', lobLine, 'lobby') + '</div>';
+  }
+  function moneyEventsHtml(state) {
+    var m = moneyView(state);
+    if (!m.events.length) return '';
+    return '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-sm font-extrabold text-[#111111]">Recent Money Events</div>' +
+      m.events.slice(0, 8).map(function (e) {
+        return '<div class="text-[11px] ' + (e.good ? 'text-[#9fd8a8]' : 'text-[#e8a0a0]') + '">Day ' + e.day + ' · ' + esc(e.text) + '</div>';
+      }).join('') + '</div>';
+  }
+  function fundHtml(state) {
+    var m = moneyView(state);
+    var h = moneyBackHtml('📈 Hedge Fund');
+    var f = m.fund;
+    if (!f) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">Launch Your Fund (2-and-20)</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Seed it with your own money, build a track record trading the real simulated market, and raise LP capital. You keep the management fee on all AUM plus the performance fee on LP profits above the high-water mark. Leverage cuts both ways — margin calls are real.</p>' +
+        '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">FUND NAME<input id="mgFundName" type="text" maxlength="40" value="Pham Capital" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
+        '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">STRATEGY<select id="mgFundStrat" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px">' +
+        Object.keys(FUND_STRATEGIES).map(function (k) { return '<option value="' + k + '">' + FUND_STRATEGIES[k].name + ' — ' + FUND_STRATEGIES[k].blurb + '</option>'; }).join('') + '</select></label>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">SEED CAPITAL ($)<input id="mgFundSeed" type="number" min="25000" step="25000" value="250000" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
+        '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">LEVERAGE (1–3×)<input id="mgFundLev" type="number" min="1" max="3" step="0.25" value="1.5" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
+        '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">MGMT FEE % (0–3)<input id="mgFundMgmt" type="number" min="0" max="3" step="0.25" value="2" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
+        '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">PERF FEE % (0–30)<input id="mgFundPerf" type="number" min="0" max="30" step="1" value="20" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label></div>' +
+        '<p class="text-[11px] text-[#8A919E]">Your cash: ' + fmtMoney(state.human.cash, 0) + ' · seed locked 90 days · greedy fees scare LPs away.</p>' +
+        '<button type="button" onclick="__coAction.launchFund()" class="px-4 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-sm" style="min-height:44px">📈 Launch Fund</button></div>';
+    } else {
+      var aum = fundAum(f);
+      var ret = (f.unitPrice / 100 - 1) * 100;
+      var skin = f.playerUnits / Math.max(1, f.playerUnits + f.lpUnits) * 100;
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">' + esc(f.name) + ' · ' + FUND_STRATEGIES[f.strategy].name + '</div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        statBox('AUM', fmtCompact(aum), null, 'text-[#00C805]') +
+        statBox('NAV / UNIT', fmtMoney(f.unitPrice) + ' (' + (ret >= 0 ? '+' : '') + ret.toFixed(1) + '%)', null, ret >= 0 ? 'text-[#00C805]' : 'text-[#ff6b6b]') +
+        statBox('YOUR STAKE', fmtCompact(f.playerUnits * f.unitPrice) + ' (' + skin.toFixed(0) + '%)', null) +
+        statBox('LP CAPITAL', fmtCompact(f.lpUnits * f.unitPrice), null) +
+        statBox('FEES EARNED', fmtCompact(f.totalFeesEarned), null, 'text-[#00C805]') +
+        statBox('HIGH-WATER MARK', fmtMoney(f.hwm), null) +
+        statBox('TERMS', f.mgmtFee + '% / ' + f.perfFee + '% · ' + f.leverage.toFixed(2) + '× lev', null) +
+        statBox('MARGIN CALLS', String(f.marginCalls), null, f.marginCalls ? 'text-[#ff6b6b]' : null) +
+        '</div>' +
+        (f.letter ? '<p class="text-[11px] text-[#8A919E]">✉️ ' + esc(f.letter) + '</p>' : '') +
+        '<p class="text-[11px] text-[#8A919E]">Trading ' + f.positions.length + ' real positions (' + f.positions.filter(function (p) { return p.side > 0; }).length + ' long / ' + f.positions.filter(function (p) { return p.side < 0; }).length + ' short), rebalanced weekly. LP flows monthly; redemptions after Day ' + f.lockupUntil + (f.gated ? ' · ⚠️ redemption gate active' : '') + '. Fund trades automatically, even on casino shift.</p>' +
+        '<div class="flex gap-2 co-amt-row"><input id="mgFundAmt" type="number" min="0" step="10000" value="100000" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" aria-label="Amount" /></div>' +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" onclick="__coAction.fundAdd()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Add My Capital</button>' +
+        '<button type="button" onclick="__coAction.fundWithdraw()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Withdraw</button></div>' +
+        '<div class="grid grid-cols-3 gap-2">' +
+        '<button type="button" onclick="__coAction.fundLev(-0.25)" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Lev −</button>' +
+        '<button type="button" onclick="__coAction.fundLev(0.25)" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Lev +</button>' +
+        '<button type="button" onclick="__coAction.closeFund()" class="px-2 py-3 rounded-lg bg-[#3a0d0d] text-[#ff6b6b] font-extrabold text-xs" style="min-height:44px">Close Fund</button></div></div>';
+      if (f.positions.length) {
+        h += '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-sm font-extrabold text-[#111111]">Top Positions</div>' +
+          f.positions.slice().sort(function (a, b) { return Math.abs(b.alloc) - Math.abs(a.alloc); }).slice(0, 8).map(function (p) {
+            var st = findStock(state, p.ticker);
+            return '<div class="flex justify-between text-xs"><span class="' + (p.side > 0 ? 'text-[#9fd8a8]' : 'text-[#e8a0a0]') + '">' + (p.side > 0 ? 'LONG' : 'SHORT') + ' ' + esc(p.ticker) + (st ? ' · ' + esc(st.name) : '') + '</span><span class="co-price font-bold text-[#111111]">' + fmtCompact(p.alloc) + '</span></div>';
+          }).join('') + '</div>';
+      }
+    }
+    /* LP in AI funds */
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">Invest as an LP</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Hand money to other managers. Their fees come out of your return; 180-day lockup.</p>';
+    LP_FUND_OFFERS.forEach(function (o) {
+      var pos = null;
+      m.lpFunds.forEach(function (p) { if (p.offerId === o.id) pos = p; });
+      h += '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1">' +
+        '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white" style="flex:1 1 auto;min-width:0">' + esc(o.name) +
+        '<span class="block text-[10px] text-[#8A919E] font-normal">' + esc(o.manager) + ' · ' + FUND_STRATEGIES[o.strategy].name + ' · ' + o.mgmtFee + '/' + o.perfFee + ' · min ' + fmtCompact(o.min) + '</span></span>' +
+        (pos ? '<span class="co-price text-xs font-extrabold text-[#00C805]">' + fmtCompact(pos.units * pos.unitPrice) + '</span>' : '') + '</div>' +
+        (pos ? '<div class="text-[11px] text-[#8A919E]">Invested ' + fmtCompact(pos.invested) + ' · NAV ' + fmtMoney(pos.unitPrice) + ' · ' + (state.day < pos.lockUntil ? 'locked til Day ' + pos.lockUntil : 'redeemable now') + '</div>' : '') +
+        '<div class="grid grid-cols-2 gap-2">' +
+        '<button type="button" onclick="__coAction.lpInvest(\'' + o.id + '\')" class="px-2 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Invest ' + fmtCompact(o.min) + '</button>' +
+        (pos ? '<button type="button" onclick="__coAction.lpRedeem(\'' + o.id + '\')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Redeem All</button>' : '<span></span>') +
+        '</div></div>';
+    });
+    h += '</div>' + moneyEventsHtml(state);
+    return h;
+  }
+  function activistHtml(state) {
+    var m = moneyView(state);
+    var h = moneyBackHtml('📣 Activist Investing');
+    var active = m.campaigns.filter(function (c) { return c.phase === 'accumulating' || c.phase === 'proxy'; });
+    if (active.length) {
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">Your Campaigns</div>';
+      active.forEach(function (c) {
+        var st = findStock(state, c.ticker);
+        var pct = campaignStakePct(state, c);
+        var stakeVal = st ? Math.min(c.shares, num(state.human.stocks[c.ticker] && state.human.stocks[c.ticker].shares)) * st.price : 0;
+        h += '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1">' +
+          '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white" style="flex:1 1 auto;min-width:0">' + esc(c.name) + ' (' + esc(c.ticker) + ')' +
+          '<span class="block text-[10px] text-[#8A919E] font-normal">Demand: ' + ACTIVIST_DEMANDS[c.demand].name + ' · ' + (c.phase === 'proxy' ? 'PROXY FIGHT — vote Day ' + c.voteDay + ', support ~' + Math.round(c.support) + '%, advisors ' + (c.issFor ? 'for you' : 'for management') : 'accumulating' + (c.disclosed ? ' · 13D disclosed' : ' · stealth')) + '</span></span>' +
+          '<span class="co-price text-xs font-extrabold text-[#00C805]">' + pct.toFixed(1) + '%</span></div>' +
+          '<div class="text-[11px] text-[#8A919E]">Stake worth ' + fmtCompact(stakeVal) + ' · spent ' + fmtCompact(c.spent) + (st ? ' · price ' + fmtMoney(st.price) : '') + '</div>';
+        if (c.settlement) {
+          h += '<div class="text-[11px] text-[#fbbf24]">🤝 Settlement offer: they buy your stake at ' + fmtMoney(c.settlement.price) + '/share (expires Day ' + c.settlement.expiresDay + ').</div>' +
+            '<button type="button" onclick="__coAction.acceptSettle(\'' + c.id + '\')" class="px-3 py-3 rounded-lg bg-[#fbbf24] text-black font-extrabold text-xs" style="min-height:44px">Take the Greenmail</button>';
+        }
+        h += '<div class="grid grid-cols-2 gap-2">';
+        if (c.phase === 'accumulating') {
+          h += '<button type="button" onclick="__coAction.launchProxy(\'' + c.id + '\')" class="px-2 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Launch Proxy Fight</button>';
+        }
+        h += '<button type="button" onclick="__coAction.exitCampaign(\'' + c.id + '\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Sell Stake & Exit</button></div></div>';
+      });
+      h += '<p class="text-[11px] text-[#8A919E]">Proxy solicitation cost scales with target size (min $25K). Bigger stake + weaker target + advisor support = win. Lose and a poison pill locks you out for 180 days.</p></div>';
+    }
+    var targets = activistTargets(state);
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🎯 Vulnerable Targets</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Weak returns, heavy debt, cheap vs intrinsic value. Pick a demand, then buy a stake. Past 5% you must disclose (13D) — the stock usually pops. Your cash: ' + fmtMoney(state.human.cash, 0) + '</p>' +
+      '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">DEMAND<select id="mgDemand" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px">' +
+      Object.keys(ACTIVIST_DEMANDS).map(function (k) { return '<option value="' + k + '">' + ACTIVIST_DEMANDS[k].name + ' — ' + ACTIVIST_DEMANDS[k].blurb + '</option>'; }).join('') + '</select></label>' +
+      '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">STAKE TO BUILD (%)<input id="mgStakePct" type="number" min="0.5" max="20" step="0.5" value="6" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>';
+    if (!targets.length) h += '<p class="text-[11px] text-[#8A919E]">No targets in range right now.</p>';
+    targets.forEach(function (t) {
+      var cost6 = t.mktCap * 0.06;
+      h += '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1">' +
+        '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white" style="flex:1 1 auto;min-width:0">' + esc(t.name) + ' (' + esc(t.ticker) + ')' +
+        '<span class="block text-[10px] text-[#8A919E] font-normal">' + esc(t.sector || '') + ' · cap ' + fmtCompact(t.mktCap) + ' · ROE ' + num(t.roe).toFixed(0) + '% · D/E ' + num(t.debtToEquity).toFixed(1) + ' · growth ' + num(t.revGrowth).toFixed(0) + '%</span></span>' +
+        '<span class="co-price text-xs font-extrabold ' + (t.vuln >= 70 ? 'text-[#ff6b6b]' : t.vuln >= 55 ? 'text-[#fbbf24]' : 'text-white') + '">Vuln ' + t.vuln + '</span></div>' +
+        '<button type="button" onclick="__coAction.buyStake(\'' + esc(t.ticker) + '\')" class="px-3 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Buy Stake (6% ≈ ' + fmtCompact(cost6) + ')</button></div>';
+    });
+    h += '</div>';
+    var done = m.campaigns.filter(function (c) { return c.phase !== 'accumulating' && c.phase !== 'proxy'; }).slice(-5).reverse();
+    if (done.length) {
+      h += '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-sm font-extrabold text-[#111111]">Past Campaigns</div>' +
+        done.map(function (c) {
+          return '<div class="text-[11px] text-[#8A919E]">' + esc(c.name) + ' — ' + c.phase.toUpperCase() + ' · spent ' + fmtCompact(c.spent) + '</div>';
+        }).join('') + '</div>';
+    }
+    h += moneyEventsHtml(state);
+    return h;
+  }
+  function lobbyHtml(state) {
+    var m = moneyView(state);
+    var lob = m.lobby;
+    var h = moneyBackHtml('🏛️ Lobbying');
+    var fxSample = null;
+    var biggest = ensureCompanies(state).filter(function (c) { return !c.bankrupt; })
+      .sort(function (a, b) { return valuation(state, b) - valuation(state, a); })[0];
+    if (biggest) fxSample = lobbyEffects(state, biggest);
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">Political Influence</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('INFLUENCE', Math.round(lob.influence) + ' / ' + LOBBY_TIERS[lob.tier].cap, null, lob.influence >= 50 ? 'text-[#00C805]' : null) +
+      statBox('OPPOSITION', Math.round(lob.rivalInfluence || 0) + '', null, (lob.rivalInfluence || 0) > 40 ? 'text-[#fbbf24]' : null) +
+      statBox('DAILY COST', fmtCompact(lobbyDailyCost(state)), null) +
+      statBox('NEXT ELECTION', 'Day ' + lob.electionDay, null) +
+      statBox('SPENT TOTAL', fmtCompact(lob.spentTotal), null) +
+      statBox('BENEFIT TOTAL', fmtCompact(lob.benefitTotal), null, lob.benefitTotal > lob.spentTotal ? 'text-[#00C805]' : null) +
+      '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Influence builds daily, decays, and partially resets every election (730 days). The new lawmakers favor <b class="text-white">' + LOBBY_FOCUS[lob.favoredFocus].name + '</b>. Costs are charged to your companies (see Books → operating costs); benefits are real: tax cuts, contract revenue, fewer fines, cheaper permits, softer unions. All fictional lawmakers, all disclosed advocacy.</p>';
+    if (fxSample && lob.tier) {
+      h += '<div class="text-[11px] text-[#8A919E]">Current effects on ' + esc(biggest.name) + ': income tax −' + Math.round(fxSample.taxCut * 100) + '% · fines/inspections −' + Math.round(fxSample.regRelief * 100) + '% · gov contracts +' + (fxSample.contractFrac * 100).toFixed(1) + '% rev · permits −' + Math.round(fxSample.permitCut * 100) + '% · union pressure −' + Math.round(fxSample.laborRelief * 100) + '%' + (fxSample.tariffCut ? ' · COGS −' + (fxSample.tariffCut * 100).toFixed(1) + '%' : '') + '</div>';
+    }
+    h += '<div class="text-[11px] text-[#8A919E] font-bold">LOBBYING TIER</div><div class="flex gap-1 flex-wrap">' +
+      LOBBY_TIERS.map(function (t, i) {
+        var active = lob.tier === i;
+        var locked = i >= 3 && !lob.pac;
+        return '<button type="button" onclick="__coAction.lobbyTier(' + i + ')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+          (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + (locked ? '🔒 ' : '') + t.name + '</button>';
+      }).join('') + '</div>';
+    if (!lob.pac) {
+      h += '<button type="button" onclick="__coAction.formPac()" class="px-3 py-3 rounded-lg bg-[#38bdf8] text-black font-extrabold text-xs" style="min-height:44px">Form a PAC — $150,000 (unlocks national tiers)</button>';
+    }
+    h += '<div class="text-[11px] text-[#8A919E] font-bold">FOCUS</div><div class="flex gap-1 flex-wrap">' +
+      LOBBY_FOCUS_IDS.map(function (id) {
+        var active = lob.focus === id;
+        return '<button type="button" onclick="__coAction.lobbyFocus(\'' + id + '\')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+          (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + LOBBY_FOCUS[id].name + (id === lob.favoredFocus ? ' ⭐' : '') + '</button>';
+      }).join('') + '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">' + LOBBY_FOCUS[lob.focus].blurb + ' ⭐ = favored by current lawmakers (+25% effect).</p>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      '<button type="button" onclick="__coAction.lobbyAggro()" class="px-3 py-3 rounded-lg font-extrabold text-xs ' + (lob.aggressive ? 'bg-[#3a0d0d] text-[#ff6b6b]' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">Aggressive Tactics: ' + (lob.aggressive ? 'ON ⚠️' : 'OFF') + '</button>' +
+      '<button type="button" onclick="__coAction.donate()" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Donate $50,000</button></div>' +
+      '<p class="text-[11px] text-[#8A919E]">Aggressive tactics grow influence 60% faster — and risk investigations, fines and headlines. Scandals so far: ' + lob.scandals + '.</p></div>' +
+      moneyEventsHtml(state);
+    return h;
+  }
+  function activistAttackHtml(state, co) {
+    ensureCorpFin(co, state);
+    var atk = co.activistAttack;
+    if (!atk) return '';
+    return '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #ff6b6b"><div class="text-sm font-extrabold text-[#111111]">📣 Activist Attack — ' + esc(atk.firm) + '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">They hold ' + atk.stakePct + '% of ' + esc(co.name) + ' and demand: <b class="text-white">' + ACTIVIST_DEMANDS[atk.demand].name + '</b>. Proxy vote Day ' + atk.voteDay + '; their support is ~' + Math.round(atk.support) + '%' + (atk.pill ? ' · poison pill in place' : '') + '. Lose and they force a higher dividend' + (co.ceo ? ' and fire your CEO' : ' and seat their directors') + '.</p>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      '<button type="button" onclick="__coAction.defend(\'pill\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">💊 Poison Pill</button>' +
+      '<button type="button" onclick="__coAction.defend(\'fight\')" class="px-2 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">📣 Fight the Vote</button>' +
+      '<button type="button" onclick="__coAction.defend(\'buyback\')" class="px-2 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Buyback Defense</button>' +
+      '<button type="button" onclick="__coAction.defend(\'negotiate\')" class="px-2 py-3 rounded-lg bg-[#fbbf24] text-black font-extrabold text-xs" style="min-height:44px">🤝 Negotiate</button>' +
+      '</div></div>';
+  }
   function franchiseOffersHtml(state) {
     var offers = franchiseOffers(state);
     return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🍔 Buy a Franchise</div>' +
@@ -41800,6 +42916,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : ''); }).join(',') +
         '|' + Math.floor(state.day / 7) + '|' + (hh ? hh.subIds.join(',') + (hh.listed ? 'HL' : '') : '-');
     }
+    if (ui.mode === 'fund' || ui.mode === 'activist' || ui.mode === 'lobby') {
+      var mm = moneyView(state);
+      return base + '|' + Math.floor(state.day / 7) + '|' +
+        (mm.fund ? mm.fund.id + Math.round(mm.fund.unitPrice) + Math.round(fundAum(mm.fund) / 10000) : '-') + '|' +
+        mm.lpFunds.map(function (p) { return p.offerId + Math.round(p.unitPrice); }).join(',') + '|' +
+        mm.campaigns.map(function (c) { return c.id + c.phase + Math.round(c.support) + (c.settlement ? 'S' : ''); }).join(',') + '|' +
+        mm.lobby.tier + mm.lobby.focus + Math.round(mm.lobby.influence / 5) + (mm.lobby.pac ? 'P' : '') + (mm.lobby.aggressive ? 'A' : '') + '|' +
+        mm.events.length;
+    }
     if (ui.mode === 'dash') {
       var co = findCompany(state, ui.coId);
       if (!co) return base + '|gone';
@@ -41830,6 +42955,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '|' + co.ceoCandidates.map(function (c) { return c.id; }).join(',') +
         '|' + co.options.poolPct + '/' + co.options.grants.length +
         '|' + (co.peBid ? 'PE' : '-') + (co.lboInfo ? 'LBO' + co.lboInfo.breaches : '-') +
+        '|' + (co.activistAttack ? 'ATK' + Math.round(co.activistAttack.support / 5) : '-') +
         '|' + (holdcoOf(state) ? holdcoOf(state).subIds.join(',') + (holdcoOf(state).listed ? 'HL' : '') : '-') +
         '|' + (co.holdcoId ? 'SUB' : '-');
     }
@@ -41895,6 +43021,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var html;
       if (ui.mode === 'picker') html = pickerHtml(state);
       else if (ui.mode === 'found') html = foundHtml(state);
+      else if (ui.mode === 'fund') html = fundHtml(state);
+      else if (ui.mode === 'activist') html = activistHtml(state);
+      else if (ui.mode === 'lobby') html = lobbyHtml(state);
       else if (ui.mode === 'dash') {
         var co = findCompany(state, ui.coId);
         html = co ? dashboardHtml(state, co) : listHtml(state);
@@ -41957,6 +43086,86 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   var coAction = {
     list: function () { ui.mode = 'list'; ui.coId = null; ui.sig = ''; renderCompanyTab(); },
+    moneyMode: function (mode) { ui.mode = mode; ui.sig = ''; renderCompanyTab(); },
+    launchFund: function () {
+      var opts = {
+        name: (document.getElementById('mgFundName') || {}).value || '',
+        strategy: (document.getElementById('mgFundStrat') || {}).value || 'longshort',
+        seed: num((document.getElementById('mgFundSeed') || {}).value),
+        leverage: num((document.getElementById('mgFundLev') || {}).value, 1.5),
+        mgmtFee: num((document.getElementById('mgFundMgmt') || {}).value, 2),
+        perfFee: num((document.getElementById('mgFundPerf') || {}).value, 20)
+      };
+      act(function (state) { return launchFund(state, opts); }, 'Fund launched! Build the track record, LPs will follow.');
+    },
+    fundAdd: function () {
+      var amount = num((document.getElementById('mgFundAmt') || {}).value);
+      act(function (state) { return fundAddSeed(state, amount); }, 'Capital added.');
+    },
+    fundWithdraw: function () {
+      var amount = num((document.getElementById('mgFundAmt') || {}).value);
+      act(function (state) { return fundWithdraw(state, amount); }, 'Withdrawn.');
+    },
+    fundLev: function (delta) {
+      act(function (state) {
+        var f = ensureMoney(state).fund;
+        return f ? setFundTerms(state, { leverage: f.leverage + delta }) : { ok: false, error: 'No fund running.' };
+      });
+    },
+    closeFund: function () {
+      act(function (state) { return closeFund(state, 'wound down by you'); }, 'Fund closed.');
+    },
+    lpInvest: function (offerId) {
+      act(function (state) {
+        var offer = null;
+        LP_FUND_OFFERS.forEach(function (o) { if (o.id === offerId) offer = o; });
+        return offer ? investLpFund(state, offerId, offer.min) : { ok: false, error: 'Unknown fund.' };
+      }, 'Committed as LP.');
+    },
+    lpRedeem: function (offerId) {
+      act(function (state) { return redeemLpFund(state, offerId); }, 'Redeemed.');
+    },
+    buyStake: function (ticker) {
+      var pct = num((document.getElementById('mgStakePct') || {}).value, 6);
+      var demand = (document.getElementById('mgDemand') || {}).value || 'board';
+      act(function (state) { return buyActivistStake(state, ticker, pct, demand); }, 'Stake built.');
+    },
+    launchProxy: function (campaignId) {
+      act(function (state) {
+        var c = null;
+        ensureMoney(state).campaigns.forEach(function (x) { if (x.id === campaignId) c = x; });
+        var st = c ? findStock(state, c.ticker) : null;
+        var spend = Math.max(25000, Math.round((st ? st.mktCap : 0) * 0.0008));
+        return launchProxyFight(state, campaignId, spend, browserRng);
+      }, 'Proxy fight launched!');
+    },
+    acceptSettle: function (campaignId) {
+      act(function (state) { return acceptSettlement(state, campaignId); }, 'Settlement taken.');
+    },
+    exitCampaign: function (campaignId) {
+      act(function (state) { return exitCampaign(state, campaignId); }, 'Stake sold.');
+    },
+    defend: function (how) {
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? defendActivist(state, co, how, browserRng) : { ok: false, error: 'Company not found.' };
+      });
+    },
+    lobbyTier: function (tier) {
+      act(function (state) { return setLobbyTier(state, tier); });
+    },
+    formPac: function () {
+      act(function (state) { return formPac(state); }, 'PAC formed!');
+    },
+    lobbyFocus: function (focus) {
+      act(function (state) { return setLobbyFocus(state, focus); });
+    },
+    lobbyAggro: function () {
+      act(function (state) { return setLobbyAggressive(state, !ensureMoney(state).lobby.aggressive); });
+    },
+    donate: function () {
+      act(function (state) { return donateCampaign(state, 50000); }, 'Donation made.');
+    },
     picker: function () { ui.mode = 'picker'; ui.sig = ''; renderCompanyTab(); },
     foundForm: function (catId) { ui.mode = 'found'; ui.catId = catId; ui.sig = ''; renderCompanyTab(); },
     open: function (id) { ui.mode = 'dash'; ui.coId = id; ui.tab = 'overview'; ui.sig = ''; renderCompanyTab(); },
@@ -42511,7 +43720,22 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     setOptionsPool: setOptionsPool, grantOptions: grantOptions, repriceOptions: repriceOptions,
     refreshCeoCandidates: refreshCeoCandidates, hireCeo: hireCeo, fireCeo: fireCeo,
     setCeoMandate: setCeoMandate, setCeoGuardrails: setCeoGuardrails,
-    respondCeoProposal: respondCeoProposal, ceoManage: ceoManage, corpfinTick: corpfinTick
+    respondCeoProposal: respondCeoProposal, ceoManage: ceoManage, corpfinTick: corpfinTick,
+    FUND_STRATEGIES: FUND_STRATEGIES, LP_FUND_OFFERS: LP_FUND_OFFERS,
+    ACTIVIST_DEMANDS: ACTIVIST_DEMANDS, LOBBY_TIERS: LOBBY_TIERS, LOBBY_FOCUS: LOBBY_FOCUS,
+    ensureMoney: ensureMoney, moneyTick: moneyTick, moneyEquityNW: moneyEquityNW,
+    launchFund: launchFund, closeFund: closeFund, fundAddSeed: fundAddSeed,
+    fundWithdraw: fundWithdraw, setFundTerms: setFundTerms, fundAum: fundAum,
+    fundPlayerValue: fundPlayerValue, fundRebalance: fundRebalance, fundTick: fundTick,
+    investLpFund: investLpFund, redeemLpFund: redeemLpFund,
+    vulnerabilityScore: vulnerabilityScore, activistTargets: activistTargets,
+    campaignOf: campaignOf, campaignStakePct: campaignStakePct,
+    buyActivistStake: buyActivistStake, launchProxyFight: launchProxyFight,
+    resolveProxyFight: resolveProxyFight, acceptSettlement: acceptSettlement,
+    exitCampaign: exitCampaign, defendActivist: defendActivist, activistTick: activistTick,
+    empireScale: empireScale, lobbyDailyCost: lobbyDailyCost, lobbyEffects: lobbyEffects,
+    setLobbyTier: setLobbyTier, formPac: formPac, setLobbyFocus: setLobbyFocus,
+    setLobbyAggressive: setLobbyAggressive, donateCampaign: donateCampaign, lobbyTick: lobbyTick
   };
   if (typeof window !== 'undefined') {
     window.__company = api;
