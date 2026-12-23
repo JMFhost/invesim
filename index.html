@@ -561,15 +561,16 @@ body.ph-shell-active #androidBottomNav { display: none !important; }
 .ph-widget-row .ph-widget { flex: 1; min-width: 0; }
 .ph-widget .ph-w-big { font-size: 15px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ph-widget .ph-w-small { font-size: 11.5px; color: #c3cad4; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'JetBrains Mono', ui-monospace, monospace; }
-#ph-controls { margin: 10px 16px 0; display: flex; gap: 8px; }
+#ph-controls { margin: 10px 16px 0; display: flex; gap: 6px; }
 .ph-pill-btn {
   flex: 1 1 0; min-width: 0; border: 1px solid rgba(255,255,255,.14); background: rgba(8,12,16,.55);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  color: #fff; border-radius: 999px; padding: 8px 4px; font-size: 12px; font-weight: 600;
+  color: #fff; border-radius: 999px; padding: 8px 2px; font-size: 11px; font-weight: 600;
   cursor: pointer; font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ph-pill-btn:active { transform: scale(.97); }
 .ph-pill-btn.ph-on { border-color: rgba(0,200,5,.6); color: #7dff8a; }
+#ph-btn-music { flex: 1.25 1 0; }
 
 /* ---- icon size scale (Settings; 100% = shipped size) ----
    The height tiers below set the BASE sizes as custom properties; the
@@ -765,7 +766,7 @@ body.ph-shell-active #androidBottomNav { display: none !important; }
   flex: 0 0 auto; margin-top: 46px; height: 50px; display: flex; align-items: center; gap: 8px;
   padding: 0 12px; border-bottom: 1px solid #1e2227; background: #0b0e11; z-index: 2;
 }
-.ph-topbar .ph-back { background: none; border: none; color: #00c805; font-size: 26px; line-height: 1; cursor: pointer; padding: 4px 8px 4px 0; font-family: inherit; }
+.ph-topbar .ph-back { background: none; border: none; color: #00c805; font-size: 26px; line-height: 1; cursor: pointer; padding: 4px 14px 4px 2px; min-width: 44px; min-height: 44px; font-family: inherit; }
 .ph-topbar .ph-title { flex: 1; text-align: center; font-size: 16.5px; font-weight: 700; margin-right: 34px; }
 .ph-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px 40px; overscroll-behavior: contain; }
 
@@ -1293,10 +1294,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           </div>
         </div>
         <div id="ph-controls">
-          <button type="button" class="ph-pill-btn" id="ph-btn-autoplay">&#10073;&#10073; Pause time</button>
+          <button type="button" class="ph-pill-btn" id="ph-btn-autoplay">&#10073;&#10073; Pause</button>
           <button type="button" class="ph-pill-btn" id="ph-btn-stepday">+1 Day</button>
           <button type="button" class="ph-pill-btn" id="ph-btn-stephour">+1 Hour</button>
-          <button type="button" class="ph-pill-btn" id="ph-btn-music">&#9834; Music: Off</button>
+          <button type="button" class="ph-pill-btn" id="ph-btn-music">&#9834; Music Off</button>
         </div>
         <div id="ph-edit-bar" role="toolbar" aria-label="Arrange apps">
           <button type="button" class="ph-edit-btn ph-edit-done" id="ph-edit-done">Done</button>
@@ -3193,7 +3194,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
               <h2 class="text-lg font-extrabold text-white">⚡ Margin, Leverage, and Taxes</h2>
               <p class="text-xs text-[#8A919E]">Unlock 2x Buying Power (Reg T 50% Initial / 25% Maintenance Margin) and manage your Short-Term &amp; Long-Term Tax obligations.</p>
             </div>
-            <button type="button" id="btnToggleMargin" class="px-4 py-2 rounded-full text-xs font-extrabold bg-[#1E2227] text-white border border-[#2C3137] transition">
+            <button type="button" id="btnToggleMargin" class="px-4 py-2 rounded-full text-xs font-extrabold bg-[#1E2227] text-white border border-[#2C3137] transition whitespace-nowrap shrink-0">
               Enable 2x Margin
             </button>
           </div>
@@ -32500,7 +32501,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (forceImmediate || (now - lastFullAutoSaveMs >= 4000)) {
           lastFullAutoSaveMs = now;
           try {
-            safeStorageSetItem(AUTOSAVE_LIVE_KEY, createSaveSnapshot(G));
+            safeStorageSetItem(AUTOSAVE_LIVE_KEY, packSnapshotStr(createSaveSnapshot(G)));
           } catch (e) {}
         }
       }
@@ -32539,6 +32540,105 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           }
         } catch (e2) {}
         return null;
+      }
+
+      // Bugfix Dec 22, 2026: save-integrity guards. While a historical
+      // scenario is active the main autosave IS the scenario stash, so any
+      // state swap (load slot / new game / import) or slot save would
+      // silently destroy the stashed main game. Block them all.
+      function scenarioIsActive() {
+        return !!(G && G.endgame && G.endgame.scenario && G.endgame.scenario.active);
+      }
+      function blockDuringScenario(actionLabel) {
+        if (!scenarioIsActive()) return false;
+        showToast('🕰️ Scenario In Progress', `Exit the historical scenario before you ${actionLabel} — your main game is stashed in the autosave and must not be overwritten.`, false);
+        return true;
+      }
+      // Slot/autosave packing (same LZ format as scenario saves, ~5x):
+      // raw snapshots are ~2-2.5M chars, so autosave + 3 raw slots blew the
+      // localStorage quota and slots 2-3 became phantom saves.
+      // Local copy of the company engine's LZSS packer (identical format,
+      // 'LZ1:' prefix) so boot-time autosave restore never depends on
+      // script load order.
+      function packSnapshotStr(str) {
+        try {
+          const bytes = new TextEncoder().encode(str);
+          const out = [];
+          const table = new Int32Array(1 << 15).fill(-1);
+          const prev = new Int32Array(bytes.length).fill(-1);
+          const hashAt = (i) => ((bytes[i] << 10) ^ (bytes[i + 1] << 5) ^ bytes[i + 2]) & 0x7FFF;
+          let i = 0, flagPos = -1, flagBit = 0;
+          const token = (isMatch) => {
+            if (flagBit === 0) { flagPos = out.length; out.push(0); }
+            if (isMatch) out[flagPos] |= (1 << flagBit);
+            flagBit = (flagBit + 1) & 7;
+          };
+          while (i < bytes.length) {
+            let bestLen = 0, bestOff = 0;
+            if (i + 2 < bytes.length) {
+              const h = hashAt(i);
+              let cand = table[h], tries = 0;
+              prev[i] = cand; table[h] = i;
+              while (cand >= 0 && i - cand <= 65535 && tries < 8) {
+                const maxLen = Math.min(258, bytes.length - i);
+                let l = 0;
+                while (l < maxLen && bytes[cand + l] === bytes[i + l]) l++;
+                if (l >= 3 && l > bestLen) { bestLen = l; bestOff = i - cand; if (l >= 64) break; }
+                cand = prev[cand]; tries++;
+              }
+            }
+            if (bestLen >= 3) {
+              token(true);
+              const off = bestOff - 1;
+              out.push(off & 255, (off >> 8) & 255, bestLen - 3);
+              for (let j = i + 1; j < Math.min(i + bestLen - 2, bytes.length - 2); j += 2) {
+                const hj = hashAt(j); prev[j] = table[hj]; table[hj] = j;
+              }
+              i += bestLen;
+            } else {
+              token(false);
+              out.push(bytes[i]);
+              i++;
+            }
+          }
+          let bin = '';
+          for (let k = 0; k < out.length; k += 32768)
+            bin += String.fromCharCode.apply(null, out.slice(k, k + 32768));
+          return 'LZ1:' + btoa(bin);
+        } catch (e) { return str; }
+      }
+      function unpackSnapshotStr(str) {
+        if (typeof str !== 'string' || str.indexOf('LZ1:') !== 0) return str;
+        try {
+          const bin = atob(str.slice(4));
+          const bytes = [];
+          let i = 0;
+          while (i < bin.length) {
+            const flag = bin.charCodeAt(i++);
+            for (let b = 0; b < 8 && i < bin.length; b++) {
+              if (flag & (1 << b)) {
+                const off = (bin.charCodeAt(i) | (bin.charCodeAt(i + 1) << 8)) + 1;
+                const len = bin.charCodeAt(i + 2) + 3;
+                i += 3;
+                const start = bytes.length - off;
+                for (let j = 0; j < len; j++) bytes.push(bytes[start + j]);
+              } else {
+                bytes.push(bin.charCodeAt(i++));
+              }
+            }
+          }
+          return new TextDecoder().decode(new Uint8Array(bytes));
+        } catch (e) { return str; }
+      }
+      // Durable verified write: returns true only if localStorage really
+      // holds the value afterwards (quota failures must not toast success).
+      function verifiedStorageSetItem(key, valStr) {
+        window.__investSimMemStorage[key] = valStr;
+        try {
+          if (typeof localStorage === 'undefined') return true;
+          localStorage.setItem(key, valStr);
+          return localStorage.getItem(key) === valStr;
+        } catch (e) { return false; }
       }
 
       window.createSaveSnapshot = createSaveSnapshot;
@@ -32652,6 +32752,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           companies: state.companies || [],
           money: state.money || null,
           endgame: state.endgame || null,
+          holdco: state.holdco || null,
           compactAi,
           commodities: state.commodities,
           compactEtfs,
@@ -32830,6 +32931,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!Array.isArray(base.companies)) base.companies = [];
         if (snap.money && typeof snap.money === 'object') base.money = snap.money;
         if (snap.endgame && typeof snap.endgame === 'object') base.endgame = snap.endgame;
+        if (snap.holdco && typeof snap.holdco === 'object') base.holdco = snap.holdco;
         if (window.__company && typeof window.__company.relistCompanies === 'function') {
           try { window.__company.relistCompanies(base); } catch (e) {}
         }
@@ -32841,7 +32943,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
       window.saveToSlot = function(slotNum) {
         try {
-          const snapStr = createSaveSnapshot(G);
+          if (blockDuringScenario('save to a slot')) return false;
+          const snapStr = packSnapshotStr(createSaveSnapshot(G));
           const meta = {
             slot: slotNum,
             savedAt: new Date().toLocaleTimeString(),
@@ -32851,8 +32954,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             jackpot: G.lotteryJackpot,
             managerId: G.human.hiredManagerId || null
           };
+          // Data first, verified durable; meta only after data lands, so a
+          // quota failure can never leave a phantom listed save.
+          if (!verifiedStorageSetItem(SAVE_PREFIX + slotNum + '_DATA', snapStr)) {
+            safeStorageRemoveItem(SAVE_PREFIX + slotNum + '_DATA');
+            showToast('Save Failed — Storage Full', `Slot #${slotNum} could not be written (browser storage quota). Delete an old slot or export your save as JSON instead.`, false);
+            renderSaveSlots();
+            return false;
+          }
           safeStorageSetItem(SAVE_PREFIX + slotNum + '_META', JSON.stringify(meta));
-          safeStorageSetItem(SAVE_PREFIX + slotNum + '_DATA', snapStr);
           showToast('💾 InveSim Game Saved!', `Saved Seed #${G.seed} (Day ${G.day} • Net Worth ${fmtMoney(G.human.netWorth)}) to Slot #${slotNum}.`, true);
           renderSaveSlots();
           return true;
@@ -32884,12 +32994,18 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
       window.loadFromSlot = function(slotNum) {
         try {
+          if (blockDuringScenario('load a save slot')) return false;
           const raw = safeStorageGetItem(SAVE_PREFIX + slotNum + '_DATA');
           if (!raw) {
             showToast('Empty Slot', `Slot #${slotNum} does not have a saved game yet.`, false);
             return false;
           }
-          G = restoreFromSnapshot(JSON.parse(raw));
+          const parsedSnap = JSON.parse(unpackSnapshotStr(raw));
+          if (parsedSnap && parsedSnap.endgame && parsedSnap.endgame.scenario && parsedSnap.endgame.scenario.active) {
+            showToast('Scenario Save Blocked', 'That slot holds a historical-scenario state with no main-game stash. Loading it would soft-lock your game, so it was refused — your current game is untouched.', false);
+            return false;
+          }
+          G = restoreFromSnapshot(parsedSnap);
           document.getElementById('modalSaveLoad').classList.add('hidden');
           showToast('📂 InveSim Game Loaded!', `Restored Seed #${G.seed} at Day ${G.day} (Net Worth: ${fmtMoney(G.human.netWorth)}).`, true);
           renderAll();
@@ -34125,7 +34241,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           const reader = new FileReader();
           reader.onload = (ev) => {
             try {
-              G = restoreFromSnapshot(JSON.parse(ev.target.result));
+              if (blockDuringScenario('import a save file')) return;
+              const parsedImport = JSON.parse(unpackSnapshotStr(String(ev.target.result || '')));
+              if (parsedImport && parsedImport.endgame && parsedImport.endgame.scenario && parsedImport.endgame.scenario.active) {
+                showToast('Scenario Save Blocked', 'That file holds a historical-scenario state with no main-game stash. Importing it would soft-lock your game, so it was refused.', false);
+                return;
+              }
+              G = restoreFromSnapshot(parsedImport);
               document.getElementById('modalSaveLoad').classList.add('hidden');
               showToast('Save File Restored', `Loaded Seed #${G.seed} at Day ${G.day}.`, true);
               renderAll();
@@ -34137,6 +34259,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         });
 
         document.getElementById('btnNewGame').addEventListener('click', () => {
+          if (blockDuringScenario('start a new game')) return;
           const activeBet = getActiveCasinoBetGameInfo();
           if (activeBet) {
             showToast(
@@ -34159,6 +34282,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           document.getElementById('newGameSeedInput').value = Math.floor(100000 + Math.random() * 899999);
         });
         document.getElementById('btnConfirmNewGame').addEventListener('click', () => {
+          if (blockDuringScenario('start a new game')) { document.getElementById('modalNewGame').classList.add('hidden'); return; }
           const activeBet = getActiveCasinoBetGameInfo();
           if (activeBet) {
             document.getElementById('modalNewGame').classList.add('hidden');
@@ -34211,7 +34335,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         try {
           const rawAuto = safeStorageGetItem(AUTOSAVE_LIVE_KEY);
           if (rawAuto) {
-            const snap = JSON.parse(rawAuto);
+            const snap = JSON.parse(unpackSnapshotStr(rawAuto));
             if (snap && snap.seed) {
               G = restoreFromSnapshot(snap);
               restoredFromAutoSave = true;
@@ -36112,8 +36236,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
 
   /* ---------- navigation ---------- */
+  function dismissGameModals() {
+    ['modalSaveLoad', 'modalNewGame', 'modalSmallBizReport'].forEach(function (mid) {
+      var m = $(mid);
+      if (m) m.classList.add('hidden');
+    });
+  }
   function openApp(id, originEl, opts) {
     if (!unlocked) return;
+    dismissGameModals();
     closeNotifCenter();
     closeSwitcher();
     var app = APP_MAP[id]; if (!app) return;
@@ -36145,6 +36276,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var sc = win.querySelector('.ph-scroll'); if (sc) sc.scrollTop = 0;
   }
   function closeCurrentApp() {
+    dismissGameModals();
     var win = windows[currentApp];
     currentApp = null;
     if (win) { win.classList.remove('ph-open'); win.classList.add('ph-closing'); setTimeout(function () { win.classList.remove('ph-closing'); }, 200); playSfx('appClose'); }
@@ -36588,7 +36720,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var ap = $('autoPlayIcon');
     if (ap) {
       var playing = ap.textContent.indexOf('⏸') !== -1;
-      $('ph-btn-autoplay').innerHTML = playing ? '&#10073;&#10073; Pause time' : '&#9654; Resume time';
+      $('ph-btn-autoplay').innerHTML = playing ? '&#10073;&#10073; Pause' : '&#9654; Resume';
     }
     if (currentApp === 'bank') renderBankHero();
   }
@@ -36898,7 +37030,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function syncMusicUI() {
     var st = musicState();
     var pill = $('ph-btn-music');
-    if (pill) { pill.innerHTML = st.on ? '&#9834; Music: On' : '&#9834; Music: Off'; pill.className = 'ph-pill-btn' + (st.on ? ' ph-on' : ''); }
+    if (pill) { pill.innerHTML = st.on ? '&#9834; Music On' : '&#9834; Music Off'; pill.className = 'ph-pill-btn' + (st.on ? ' ph-on' : ''); }
     var tog = $('ph-settings-music-toggle');
     if (tog) { tog.className = 'ph-toggle' + (st.on ? ' ph-on' : ''); tog.setAttribute('aria-checked', st.on ? 'true' : 'false'); }
     var now = $('ph-music-now'); if (now) now.textContent = st.on ? ('Now playing: ' + (st.themeShort || musicThemeShort()) + ' • ' + (st.trackName || musicTrackName())) : 'Off';
@@ -37528,6 +37660,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function ensureMgmt(co, state) {
     if (!co) return co;
+    ensureBugfixFields(co);
     if (co._mgmt) { ensureCorpFin(co, state); return co; }
     var day = state ? state.day : (co.foundedDay || 1);
     if (!co.entity) co.entity = 'llc';
@@ -37576,6 +37709,73 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureEmpire(co, state);
     ensureCorpFin(co, state);
     return co;
+  }
+  /* ---- Dec 22, 2026 bugfix helpers (playtest exploits) ---- */
+  function ensureBugfixFields(co) {
+    if (!Array.isArray(co.clawHist)) co.clawHist = [];
+    if (co.injectedBasis === undefined) co.injectedBasis = Math.max(0, num(co.totalInvested) - num(co.totalDrawn));
+    if (co.retainedEarnings === undefined) co.retainedEarnings = 0;
+    if (co.pendingMgmt === undefined) co.pendingMgmt = null;
+    if (co.lastSecondaryDay === undefined) co.lastSecondaryDay = 0;
+    if (co.peakValuation === undefined) co.peakValuation = 0;
+  }
+  function recordClaw(state, co, amount, kind) {
+    ensureBugfixFields(co);
+    if (amount > 0) co.clawHist.push({ day: state.day, amt: r2(amount), kind: kind || 'draw' });
+    co.clawHist = co.clawHist.filter(function (e) { return state.day - e.day <= 180; });
+  }
+  function offsetClaw(co, amount) {
+    /* cash put back in nets against recent extractions (newest first) */
+    ensureBugfixFields(co);
+    var left = amount;
+    for (var i = co.clawHist.length - 1; i >= 0 && left > 0; i--) {
+      var take = Math.min(co.clawHist[i].amt, left);
+      co.clawHist[i].amt = r2(co.clawHist[i].amt - take);
+      left -= take;
+    }
+    co.clawHist = co.clawHist.filter(function (e) { return e.amt > 0; });
+  }
+  function clawSum(state, co, days) {
+    ensureBugfixFields(co);
+    var t = 0;
+    co.clawHist.forEach(function (e) { if (state.day - e.day <= days) t += e.amt; });
+    return r2(t);
+  }
+  /* Pending management changes (insurance/accountant/legal/tax stance):
+     billed level changes (and is charged) immediately, but the BENEFIT
+     level only moves after 30 days — and a downgrade bites at once, so
+     neither direction can be flipped the day before an event/filing. */
+  function pendingFor(co, key) {
+    ensureBugfixFields(co);
+    return (co.pendingMgmt && co.pendingMgmt[key]) || null;
+  }
+  function setPending(state, co, key, from, to) {
+    ensureBugfixFields(co);
+    if (!co.pendingMgmt) co.pendingMgmt = {};
+    var cur = co.pendingMgmt[key];
+    /* re-changing during the wait keeps the ORIGINAL benefit level */
+    var benefitFrom = (cur && state.day < cur.effectiveDay) ? cur.from : from;
+    co.pendingMgmt[key] = { from: benefitFrom, to: to, effectiveDay: state.day + 30 };
+    return co.pendingMgmt[key].effectiveDay;
+  }
+  function effLevel(state, co, key, billed) {
+    var pend = pendingFor(co, key);
+    if (!pend) return billed;
+    if (state && state.day >= pend.effectiveDay) { delete co.pendingMgmt[key]; return billed; }
+    return Math.min(pend.from, pend.to);
+  }
+  function effInsurance(state, co, line) { return effLevel(state, co, 'ins:' + line, co.insurance[line] || 0); }
+  function effAccountant(state, co) { return effLevel(state, co, 'accountant', co.accountant || 0); }
+  function effLegal(state, co) { return effLevel(state, co, 'legal', co.legal || 0); }
+  function effTaxStance(state, co) {
+    var pend = pendingFor(co, 'taxStance');
+    if (!pend) return co.taxStance;
+    if (state && state.day >= pend.effectiveDay) { delete co.pendingMgmt.taxStance; return co.taxStance; }
+    return pend.to === 'aggressive' ? pend.from : pend.to;
+  }
+  function refreshControl(state, co) {
+    if (co && co.listed) co.control = controlPct(state, co) > 50;
+    return !!(co && co.control);
   }
   function entityOf(co) { return ENTITIES[co.entity] || ENTITIES.llc; }
   function retainerDaily(co, tiers, tierIdx) {
@@ -37778,7 +37978,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var sharedF = sharedServicesFactor(state, co);
     var accountantCost = retainerDaily(co, ACCOUNTANT_TIERS, co.accountant) * sharedF;
     var legalCost = retainerDaily(co, LEGAL_TIERS, co.legal) * sharedF;
-    var ceoSalary = co.ceo ? co.ceo.salaryDay : 0;
+    var ceoSalary = co.ceo ? Math.min(co.ceo.salaryDay, Math.max(15, trailingAvgDailyProfit(co, 30) * 0.3)) : 0;
+    if (co.ceo && co.ceo.guardrails && co.treasury < Math.max(rev, 1) * co.ceo.guardrails.minCashDays * 0.5) ceoSalary = Math.min(ceoSalary, 15); /* min-cash guardrail: salary deferred to the floor */
     var lobbyCost = lobbyFx.dailyCostShare || 0;
     var optionsExpense = optionsExpenseDaily(state, co);
     var eco0 = { rev: rev, payroll: payroll };
@@ -37793,8 +37994,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       ceoSalary - optionsExpense - lobbyCost - rdCost - scientistCost - supplyCost;
     var incomeTaxAccr = 0;
     if (!ent.passThrough && preTax > 0) {
-      incomeTaxAccr = preTax * 0.21 * ACCOUNTANT_TIERS[co.accountant].taxFactor *
-        (co.taxStance === 'aggressive' ? 0.85 : 1) * (1 - lobbyFx.taxCut);
+      incomeTaxAccr = preTax * 0.21 * ACCOUNTANT_TIERS[effAccountant(state, co)].taxFactor *
+        (effTaxStance(state, co) === 'aggressive' ? 0.85 : 1) * (1 - lobbyFx.taxCut);
     }
     var exp = cogs + fixedOpex + payroll + mgrSalaries + payrollTax + salesTax + propertyTax +
       qualityCost + complianceCost + entityCost + accountantCost + legalCost + insuranceCost + incomeTaxAccr +
@@ -37863,7 +38064,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var assets = assetValue(co);
     var annProfit = Math.max(0, trailingAvgDailyProfit(co, 30)) * 365;
     var creditFactor = clamp(0.7 + (co.creditScore - 500) / 500, 0.6, 1.35);
-    return Math.max(0, Math.round(Math.max(assets * 0.6 + Math.max(0, co.treasury) * 0.5, annProfit * 1.5) * creditFactor));
+    return Math.max(0, Math.round(Math.max(assets * 0.6 + Math.max(0, co.treasury - co.debt) * 0.5, annProfit * 1.5) * creditFactor));
   }
   function pushEvent(state, co, text, good, loud) {
     co.events.unshift({ day: state.day, text: text, good: !!good });
@@ -37914,6 +38115,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       entity: ent, entitySince: state.day
     };
     ensureMgmt(co, state);
+    co.injectedBasis = total; co.retainedEarnings = 0; co.clawHist = [];
+    co.peakValuation = valuation(state, co);
     co.staff.workers.standard = demandEmployees(co);
     ensureCompanies(state).push(co);
     achFlag(state, 'founder');
@@ -37925,6 +38128,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function expandCompany(state, co, k) {
     var cat = CAT_MAP[co.catId];
     if (co.bankrupt) return { ok: false, error: 'This company is bankrupt.' };
+    refreshControl(state, co);
     if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company — the board runs it now.' };
     if (!tierUnlocked(co, k)) return { ok: false, error: 'Unlock ' + cat.tiers[k - 1] + ' first.' };
     var cost = tierCost(cat, k);
@@ -37938,11 +38142,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function injectCash(state, co, amount) {
     amount = Math.floor(num(amount));
     if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    refreshControl(state, co);
     if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
     if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash (you have ' + fmtMoney(state.human.cash, 0) + ').' };
     state.human.cash = r2(state.human.cash - amount);
     co.treasury = r2(co.treasury + amount);
     co.totalInvested += amount;
+    ensureBugfixFields(co);
+    co.injectedBasis = r2(co.injectedBasis + amount);
+    offsetClaw(co, amount);
     if (co.treasury - (co.taxDebt || 0) >= 0) co.negDays = 0;
     logHuman(state, '🏢 Injected ' + fmtMoney(amount, 0) + ' into ' + co.name + '.');
     return { ok: true };
@@ -37952,21 +38160,36 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     amount = Math.floor(num(amount));
     if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
     if (co.listed) return { ok: false, error: 'Public companies pay dividends, not owner draws.' };
-    if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtMoney(co.treasury, 0) + '.' };
+    var hRef = holdcoOf(state);
+    if (hRef && hRef.listed && inHoldco(state, co)) return { ok: false, error: 'Subsidiaries of a public holding company pay dividends up, not owner draws.' };
+    /* equity only: borrowed/tax/interco money is not the owner's to take */
+    var maxDraw = Math.max(0, Math.floor(co.treasury - (co.debt || 0) - (co.taxDebt || 0) - (co.intercoDebt || 0)));
+    if (amount > maxDraw) return { ok: false, error: 'You can draw at most ' + fmtMoney(maxDraw, 0) + ' of equity (treasury minus debt, tax debt and intercompany loans). Repay debt first to draw more.' };
     co.treasury = r2(co.treasury - amount);
     state.human.cash = r2(state.human.cash + amount);
     co.totalDrawn += amount;
+    recordClaw(state, co, amount, 'draw');
     if (!entityOf(co).passThrough && state.human.taxLedger) {
-      /* C-Corp draw = dividend, taxed personally (pass-through profit was
-         already taxed quarterly, so draws are tax-free) */
-      state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + amount;
+      /* C-Corp: dividend tax only above retained earnings + injected
+         basis (return of your own capital is not income) */
+      ensureBugfixFields(co);
+      var fromRetained = Math.min(Math.max(0, co.retainedEarnings), amount);
+      co.retainedEarnings = r2(co.retainedEarnings - fromRetained);
+      var rest = amount - fromRetained;
+      var fromBasis = Math.min(Math.max(0, co.injectedBasis), rest);
+      co.injectedBasis = r2(co.injectedBasis - fromBasis);
+      var taxable = rest - fromBasis;
+      if (taxable > 0) state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + taxable;
+      /* retained-earnings portion is a real dividend: taxed */
+      if (fromRetained > 0) state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + fromRetained;
     }
-    logHuman(state, '🏢 Drew ' + fmtMoney(amount, 0) + ' from ' + co.name + (entityOf(co).passThrough ? ' (profit already taxed quarterly).' : ' (dividend, taxed as income).'));
+    logHuman(state, '🏢 Drew ' + fmtMoney(amount, 0) + ' from ' + co.name + (entityOf(co).passThrough ? ' (profit already taxed quarterly).' : ' (dividend above basis taxed as income).'));
     return { ok: true };
   }
   function takeLoan(state, co, amount) {
     amount = Math.floor(num(amount));
     if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    refreshControl(state, co);
     if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
     var limit = loanLimit(state, co);
     if (co.debt + amount > limit) return { ok: false, error: 'Loan limit is ' + fmtMoney(limit, 0) + ' (current debt ' + fmtMoney(co.debt, 0) + ').' };
@@ -37988,6 +38211,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var mt = null;
     MANAGER_TIERS.forEach(function (m) { if (m.id === tierId) mt = m; });
     if (!mt) return { ok: false, error: 'Unknown manager tier.' };
+    refreshControl(state, co);
     if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
     var cur = co.managers[tierId] || 0;
     var next = Math.max(0, cur + delta);
@@ -38070,10 +38294,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureMgmt(co, state);
     var wasListed = co.listed;
     var equityLost = Math.max(0, valuation(state, co));
+    var shortfall = Math.max(0, (co.debt || 0) + (co.taxDebt || 0) - Math.max(0, co.treasury) - assetValue(co) * 0.5);
+    var seized = 0;
     /* unshielded entities: creditor shortfall reaches player cash */
     if (!entityOf(co).shield && !wasListed) {
-      var shortfall = Math.max(0, (co.debt || 0) + (co.taxDebt || 0) - Math.max(0, co.treasury) - assetValue(co) * 0.5);
-      var seized = Math.min(Math.max(0, num(state.human.cash)), Math.round(shortfall));
+      seized = Math.min(Math.max(0, num(state.human.cash)), Math.round(shortfall));
       if (seized > 0) {
         state.human.cash = r2(state.human.cash - seized);
         pushEvent(state, co, '💸 No liability shield: creditors seized ' + fmtCompact(seized) + ' from YOUR personal cash!', false, true);
@@ -38081,21 +38306,27 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
     }
     co.bankrupt = true;
-    /* holdco firewall: siblings are safe, but cash pulled out of the dying
-       sub in the last 90 days gets clawed back (veil piercing) */
+    /* clawback: cumulative owner draws + transfers out over the trailing
+       90 days, capped at the creditor shortfall not already seized —
+       shielded entities included (veil piercing for recent extraction) */
     var holdcoRef = holdcoOf(state);
-    if (holdcoRef && holdcoRef.subIds.indexOf(co.id) >= 0) {
-      holdcoRef.subIds = holdcoRef.subIds.filter(function (id) { return id !== co.id; });
-      if (state.day - (co.lastTransferOutDay || 0) <= 90 && co.lastTransferOutAmt > 0) {
-        var claw = Math.min(co.lastTransferOutAmt, Math.max(0, holdcoRef.treasury) + Math.max(0, num(state.human.cash)));
-        var fromHoldco = Math.min(claw, Math.max(0, holdcoRef.treasury));
-        holdcoRef.treasury = r2(holdcoRef.treasury - fromHoldco);
-        var fromPlayer = claw - fromHoldco;
-        if (fromPlayer > 0) state.human.cash = r2(state.human.cash - fromPlayer);
-        if (claw > 0) pushEvent(state, co, '🏛️ Veil pierced: creditors clawed back ' + fmtCompact(claw) + ' transferred out of ' + co.name + ' shortly before bankruptcy. Sibling companies are otherwise shielded.', false, true);
-      } else {
-        pushEvent(state, co, '🏛️ ' + co.name + ' failed inside ' + holdcoRef.name + ' — the liability firewall protects its sibling companies.', false, true);
+    var inGroup = !!(holdcoRef && holdcoRef.subIds.indexOf(co.id) >= 0);
+    var clawCap = Math.max(0, shortfall - seized);
+    var claw = Math.min(clawSum(state, co, 90), clawCap);
+    if (claw > 0) {
+      var fromHoldco = inGroup ? Math.min(claw, Math.max(0, holdcoRef.treasury)) : 0;
+      if (fromHoldco > 0) holdcoRef.treasury = r2(holdcoRef.treasury - fromHoldco);
+      var fromPlayer = Math.min(claw - fromHoldco, Math.max(0, num(state.human.cash)));
+      if (fromPlayer > 0) state.human.cash = r2(state.human.cash - fromPlayer);
+      var clawed = r2(fromHoldco + fromPlayer);
+      if (clawed > 0) {
+        pushEvent(state, co, '🏛️ Veil pierced: creditors clawed back ' + fmtCompact(clawed) + ' drawn/transferred out of ' + co.name + ' in the 90 days before bankruptcy.', false, true);
+        logHuman(state, '🏛️ Bankruptcy clawback at ' + co.name + ': ' + fmtMoney(clawed, 0) + ' of recent draws/transfers returned to creditors.');
       }
+    }
+    if (inGroup) {
+      holdcoRef.subIds = holdcoRef.subIds.filter(function (id) { return id !== co.id; });
+      if (claw <= 0) pushEvent(state, co, '🏛️ ' + co.name + ' failed inside ' + holdcoRef.name + ' — the liability firewall protects its sibling companies.', false, true);
     }
     co.holdcoId = null;
     co.ceo = null; co.ceoProposal = null; co.peBid = null;
@@ -38199,6 +38430,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function buyback(state, co, amount) {
     amount = Math.floor(num(amount));
     if (!co.listed) return { ok: false, error: 'Only public companies can buy back shares.' };
+    refreshControl(state, co);
     if (!co.control) return { ok: false, error: 'You no longer control this company.' };
     var st = findStock(state, co.ticker);
     if (!st) return { ok: false, error: 'Listing not found.' };
@@ -38219,23 +38451,34 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function secondaryOffering(state, co, pctOfShares) {
     pctOfShares = clamp(num(pctOfShares), 1, 50);
     if (!co.listed) return { ok: false, error: 'Only public companies can do a secondary offering.' };
+    refreshControl(state, co);
     if (!co.control) return { ok: false, error: 'You no longer control this company.' };
+    ensureBugfixFields(co);
+    if (co.lastSecondaryDay && state.day - co.lastSecondaryDay < 90)
+      return { ok: false, error: 'Secondary offerings are limited to one per quarter — next window Day ' + (co.lastSecondaryDay + 90) + '.' };
     var st = findStock(state, co.ticker);
     if (!st) return { ok: false, error: 'Listing not found.' };
     var newShares = Math.max(1, Math.round(co.sharesOut * pctOfShares / 100));
-    var offerPrice = r2(st.price * 0.97);
+    /* bigger deals price at a deeper discount, and the market marks the
+       stock down on the dilution news — repeat issuance is not free */
+    var discount = 0.03 + pctOfShares * 0.002;
+    var offerPrice = r2(st.price * (1 - discount));
     var proceeds = r2(newShares * offerPrice * 0.95);
     co.sharesOut += newShares;
     co.treasury = r2(co.treasury + proceeds);
+    co.lastSecondaryDay = state.day;
+    st.price = Math.max(0.10, r2(st.price * (1 - pctOfShares * 0.0015)));
     st.shares = co.sharesOut;
     st.mktCap = st.price * co.sharesOut;
-    pushEvent(state, co, co.name + ' issued ' + newShares.toLocaleString() + ' new shares, raising ' + fmtCompact(proceeds) + '.', true, true);
+    refreshControl(state, co);
+    pushEvent(state, co, co.name + ' issued ' + newShares.toLocaleString() + ' new shares at a ' + Math.round(discount * 100) + '% discount, raising ' + fmtCompact(proceeds) + '.', true, true);
     logHuman(state, '🏢 ' + co.name + ' secondary offering: +' + fmtCompact(proceeds) + ' to treasury. You now own ' + controlPct(state, co).toFixed(1) + '%.');
-    return { ok: true, newShares: newShares, proceeds: proceeds };
+    return { ok: true, newShares: newShares, proceeds: proceeds, offerPrice: offerPrice };
   }
   function setDividendPolicy(state, co, pct) {
     pct = clamp(Math.round(num(pct)), 0, 80);
     if (!co.listed) return { ok: false, error: 'Dividend policy applies after the IPO.' };
+    refreshControl(state, co);
     if (!co.control) return { ok: false, error: 'You no longer control this company.' };
     co.divPayoutPct = pct;
     return { ok: true, pct: pct };
@@ -38265,14 +38508,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.candDay = state.day;
     return list;
   }
-  function controlBlock(co) {
+  function controlBlock(co, state) {
     if (co.bankrupt) return 'This company is bankrupt.';
+    if (state) refreshControl(state, co);
     if (co.listed && !co.control) return 'You no longer control this company — the board runs it now.';
     return null;
   }
   function hireCandidate(state, co, candId) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var idx = -1;
     co.candidates.forEach(function (c, i) { if (c.id === candId) idx = i; });
     if (idx < 0) return { ok: false, error: 'That candidate is gone. Refresh the pool.' };
@@ -38288,7 +38532,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function hireBulk(state, co, role, skill, count) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     count = clamp(Math.floor(num(count)), 1, 500);
     if (!STAFF_ROLES[role] || !SKILLS[skill]) return { ok: false, error: 'Unknown role or skill.' };
     var eco = dailyEconomics(state, co);
@@ -38303,7 +38547,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function fireStaff(state, co, role, skill, count, rng) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     rng = rng || browserRng;
     count = clamp(Math.floor(num(count)), 1, 1000);
     var have = (co.staff[role] && co.staff[role][skill]) || 0;
@@ -38327,7 +38571,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function setWageAdj(state, co, adj) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     adj = clamp(num(adj, 1), 0.7, 1.5);
     if (co.union && co.union.contract && adj < co.union.wageFloor) {
       return { ok: false, error: 'Union contract sets a wage floor of ' + Math.round(co.union.wageFloor * 100) + '% of market until Day ' + co.union.contractUntil + '.' };
@@ -38339,7 +38583,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureMgmt(co, state);
     if (headcount(co) === 0) return { ok: false, error: 'No staff to bonus — hire someone first.' };
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     amount = Math.floor(num(amount));
     if (amount <= 0) return { ok: false, error: 'Enter a bonus amount above $0.' };
     if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtMoney(co.treasury, 0) + '.' };
@@ -38356,7 +38600,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function startTraining(state, co, role, count) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     count = clamp(Math.floor(num(count)), 1, 200);
     var juniors = co.staff[role] ? co.staff[role].junior : 0;
     var standards = co.staff[role] ? co.staff[role].standard : 0;
@@ -38375,13 +38619,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   /* ---------- operations actions ---------- */
   function setPricing(state, co, idx) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     co.pricing = Number(clamp(num(idx, 1), 0.7, 1.4).toFixed(2));
     return { ok: true, pricing: co.pricing };
   }
   function launchMarketing(state, co, amount) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     amount = Math.floor(num(amount));
     if (amount <= 0) return { ok: false, error: 'Enter a campaign budget above $0.' };
     if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtMoney(co.treasury, 0) + '.' };
@@ -38397,19 +38641,19 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function setQuality(state, co, level) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     co.quality = clamp(Math.round(num(level)), 0, 3);
     return { ok: true, quality: co.quality };
   }
   function setCompliance(state, co, level) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     co.compliance = clamp(Math.round(num(level)), 0, 2);
     return { ok: true, compliance: co.compliance };
   }
   function negotiateSupplier(state, co, rng) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     rng = rng || browserRng;
     if (co.supplier.discount > 0 && state.day <= co.supplier.untilDay) {
       return { ok: false, error: 'A supplier contract is already active until Day ' + co.supplier.untilDay + '.' };
@@ -38421,7 +38665,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function acceptSupplier(state, co) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.supplier.offer) return { ok: false, error: 'Negotiate first to get an offer.' };
     co.supplier.discount = co.supplier.offer;
     co.supplier.untilDay = state.day + 180;
@@ -38431,7 +38675,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function breakSupplier(state, co) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.supplier.discount) return { ok: false, error: 'No active supplier contract.' };
     var eco = dailyEconomics(state, co);
     var fee = Math.round(co.supplier.discount * eco.cogs * 30);
@@ -38446,36 +38690,40 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   /* ---------- insurance / accountant / legal / tax stance ---------- */
   function setInsurance(state, co, line, level) {
     ensureMgmt(co, state);
-    ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!INSURANCE_LINES[line]) return { ok: false, error: 'Unknown insurance line.' };
+    var from = effInsurance(state, co, line);
     co.insurance[line] = clamp(Math.round(num(level)), 0, 3);
-    return { ok: true, line: line, level: co.insurance[line] };
+    var effDay = setPending(state, co, 'ins:' + line, from, co.insurance[line]);
+    return { ok: true, line: line, level: co.insurance[line], effectiveDay: effDay };
   }
   function setAccountant(state, co, tier) {
     ensureMgmt(co, state);
-    ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
+    var from = effAccountant(state, co);
     co.accountant = clamp(Math.round(num(tier)), 0, 3);
-    return { ok: true, tier: co.accountant };
+    var effDay = setPending(state, co, 'accountant', from, co.accountant);
+    return { ok: true, tier: co.accountant, effectiveDay: effDay };
   }
   function setLegal(state, co, tier) {
     ensureMgmt(co, state);
-    ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
+    var from = effLegal(state, co);
     co.legal = clamp(Math.round(num(tier)), 0, 3);
-    return { ok: true, tier: co.legal };
+    var effDay = setPending(state, co, 'legal', from, co.legal);
+    return { ok: true, tier: co.legal, effectiveDay: effDay };
   }
   function setTaxStance(state, co, stance) {
     ensureMgmt(co, state);
-    ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
+    var from = effTaxStance(state, co);
     co.taxStance = stance === 'aggressive' ? 'aggressive' : 'normal';
-    return { ok: true, stance: co.taxStance };
+    var effDay = setPending(state, co, 'taxStance', from, co.taxStance);
+    return { ok: true, stance: co.taxStance, effectiveDay: effDay };
   }
   function convertEntity(state, co, type) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!ENTITIES[type]) return { ok: false, error: 'Unknown company type.' };
     if (co.entity === type) return { ok: false, error: 'Already a ' + ENTITIES[type].name + '.' };
     if (co.listed && type !== 'ccorp') return { ok: false, error: 'Public companies must stay C-Corps.' };
@@ -38513,7 +38761,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       id: 'case' + (co.caseSeq++), type: type, plaintiff: !!plaintiff,
       claim: claim, merit: Number(rng.range(0.25, 0.8).toFixed(2)),
       filedDay: state.day, resolveDay: state.day + rng.int(30, 90),
-      settleOffer: Math.round(claim * rng.range(0.35, 0.6) * LEGAL_TIERS[co.legal].settleFactor)
+      settleOffer: Math.round(claim * rng.range(0.35, 0.6) * LEGAL_TIERS[effLegal(state, co)].settleFactor)
     };
     co.lawsuits.push(suit);
     var label = LAWSUIT_TYPES[type] ? LAWSUIT_TYPES[type].name : 'Lawsuit';
@@ -38542,15 +38790,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     return { fromTreasury: fromTreasury, fromPlayer: fromPlayer, unpaid: shortfall };
   }
-  function insurancePayout(co, line, loss) {
-    if (!line || !co.insurance[line]) return 0;
-    var frac = INS_COVER_FRAC[co.insurance[line]];
+  function insurancePayout(state, co, line, loss) {
+    if (!line) return 0;
+    var lvl = effInsurance(state, co, line);
+    if (!lvl) return 0;
+    var frac = INS_COVER_FRAC[lvl];
     var deductible = Math.max(250, loss * 0.05);
     return Math.max(0, Math.round(loss * frac - deductible));
   }
   function settleLawsuit(state, co, caseId) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var idx = -1;
     co.lawsuits.forEach(function (s, i) { if (s.id === caseId) idx = i; });
     if (idx < 0) return { ok: false, error: 'Case not found.' };
@@ -38563,7 +38813,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       return { ok: true, received: suit.settleOffer };
     }
     var line = LAWSUIT_TYPES[suit.type] ? LAWSUIT_TYPES[suit.type].line : null;
-    var payout = insurancePayout(co, line, suit.settleOffer);
+    var payout = insurancePayout(state, co, line, suit.settleOffer);
     if (payout > 0) co.claimsHist += 1;
     var net = suit.settleOffer - payout;
     co._legalToday = (co._legalToday || 0) + net;
@@ -38575,7 +38825,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function fightLawsuit(state, co, caseId, rng) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     rng = rng || browserRng;
     var idx = -1;
     co.lawsuits.forEach(function (s, i) { if (s.id === caseId) idx = i; });
@@ -38584,8 +38834,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* fighting fast-forwards to verdict (legal fees either way) */
     var fees = Math.round(suit.claim * 0.08 * (1 + co.legal * 0.3));
     var winChance = suit.plaintiff
-      ? clamp(suit.merit + LEGAL_TIERS[co.legal].winBonus, 0.05, 0.95)
-      : clamp(1 - suit.merit + LEGAL_TIERS[co.legal].winBonus, 0.05, 0.95);
+      ? clamp(suit.merit + LEGAL_TIERS[effLegal(state, co)].winBonus, 0.05, 0.95)
+      : clamp(1 - suit.merit + LEGAL_TIERS[effLegal(state, co)].winBonus, 0.05, 0.95);
     var won = rng.next() < winChance;
     co.lawsuits.splice(idx, 1);
     if (suit.plaintiff) {
@@ -38612,7 +38862,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     var damages = Math.round(suit.claim * rng.range(0.8, 1.3));
     var line = LAWSUIT_TYPES[suit.type] ? LAWSUIT_TYPES[suit.type].line : null;
-    var payout = insurancePayout(co, line, damages);
+    var payout = insurancePayout(state, co, line, damages);
     if (payout > 0) co.claimsHist += 1;
     co._legalToday = (co._legalToday || 0) + damages + fees - payout;
     payFromCompany(state, co, damages + fees - payout, 'court damages');
@@ -38625,7 +38875,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   /* ---------- union / protest responses ---------- */
   function unionRespond(state, co, choice, rng) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     rng = rng || browserRng;
     if (!co.union || !co.union.demanding) return { ok: false, error: 'No union demands on the table.' };
     var u = co.union;
@@ -38666,7 +38916,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function settleStrike(state, co) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (co.strikeDays <= 0) return { ok: false, error: 'No strike in progress.' };
     var eco = dailyEconomics(state, co);
     var cost = Math.round(eco.payroll * 14);
@@ -38681,7 +38931,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function protestRespond(state, co, choice, rng) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     rng = rng || browserRng;
     if (!co.protest) return { ok: false, error: 'No protest in progress.' };
     var val = Math.max(valuation(state, co), assetValue(co));
@@ -38727,8 +38977,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var ent = entityOf(co);
     var assets = assetValue(co);
     var depreciation = assets * 0.025;
-    var acct = ACCOUNTANT_TIERS[co.accountant];
-    var stanceFactor = co.taxStance === 'aggressive' ? 0.85 : 1;
+    var acct = ACCOUNTANT_TIERS[effAccountant(state, co)];
+    var stanceFactor = effTaxStance(state, co) === 'aggressive' ? 0.85 : 1;
     var bill = { day: state.day, payroll: r2(co.taxAccr.payroll), sales: r2(co.taxAccr.sales), property: r2(co.taxAccr.property), income: 0, passThroughIncome: 0, depreciation: r2(depreciation), audit: false, auditCost: 0 };
     var taxableProfit = co.qPreTaxProfit - depreciation;
     if (!ent.passThrough) {
@@ -38760,7 +39010,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
     }
     var totalDue = bill.payroll + bill.sales + bill.property + bill.income;
-    if (co.taxStance === 'aggressive') {
+    if (effTaxStance(state, co) === 'aggressive') {
       var auditChance = 0.14 * acct.auditFactor * (assets > 1000000 ? 1.5 : 1);
       if (rng.next() < auditChance) {
         bill.audit = true;
@@ -38802,7 +39052,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function payTaxDebt(state, co, amount) {
     ensureMgmt(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     amount = r2(Math.min(num(amount), co.taxDebt, Math.max(0, co.treasury)));
     if (amount <= 0) return { ok: false, error: 'No tax debt payable from treasury.' };
     co.taxDebt = r2(co.taxDebt - amount);
@@ -38911,7 +39161,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ];
     var d = rng.pick(kinds);
     var loss = Math.round(d.scale());
-    var payout = insurancePayout(co, d.line, loss);
+    var payout = insurancePayout(state, co, d.line, loss);
     if (payout > 0) co.claimsHist += 1;
     if (d.close) co.closedDays = Math.max(co.closedDays, rng.int(2, 6));
     co.safety = clamp(co.safety - 8, 0, 100);
@@ -38995,11 +39245,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* whistleblower / scandal / antitrust (big only) */
     if (val >= 5000000 && rng.next() < 0.0007 * (1 - lobbyFx.regRelief)) {
       var fine = Math.round(val * rng.range(0.002, 0.01));
-      var mitigated = Math.round(fine * (1 - co.legal * 0.15) * (1 - lobbyFx.regRelief * 0.6));
+      var mitigated = Math.round(fine * (1 - effLegal(state, co) * 0.15) * (1 - lobbyFx.regRelief * 0.6));
       extra -= mitigated;
       co.rep = clamp(co.rep - 10, 0, 100);
       co.sat = clamp((co.sat === undefined ? 70 : co.sat) - 8, 0, 100);
-      pushEvent(state, co, '📰 Whistleblower scandal at ' + co.name + '! Regulators fined you ' + fmtCompact(mitigated) + (co.legal ? ' (legal team softened the blow)' : '') + '.', false, true);
+      pushEvent(state, co, '📰 Whistleblower scandal at ' + co.name + '! Regulators fined you ' + fmtCompact(mitigated) + (effLegal(state, co) ? ' (legal team softened the blow)' : '') + '.', false, true);
     }
     if (val >= 25000000 && rng.next() < 0.0012 * (1 - lobbyFx.regRelief)) {
       co.antitrustStrikes += 1;
@@ -39100,6 +39350,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!cat) return;
     ensureMgmt(co, state);
     ensureEmpire(co, state);
+    refreshControl(state, co);
     if (co.listed && !co.control) { aiManageCompany(state, co, rng); aiManageMgmt(state, co); }
     var empireExtra = empireTick(state, co, rng);
     var corpfinExtra = corpfinTick(state, co, rng);
@@ -39187,6 +39438,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (co.taxDebt <= 0.01) { co.taxDebt = 0; co.taxDebtDays = 0; pushEvent(state, co, '🧾 Tax debt fully paid off.', true, false); }
       }
     }
+    ensureBugfixFields(co);
+    co.retainedEarnings = r2(co.retainedEarnings + net);
     co.profitHist.push(net);
     if (co.profitHist.length > 120) co.profitHist.shift();
     co.revHist.push(r2(rev));
@@ -39206,7 +39459,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       co.negDays = 0;
     }
     var val = valuation(state, co);
-    if (val > co.peakValuation) co.peakValuation = val;
+    if (val > (co.peakValuation || 0)) co.peakValuation = val;
     if (val >= 10000000) achFlag(state, 'tycoon');
     co.valHist.push({ day: state.day, val: val });
     if (co.valHist.length > 365) co.valHist.shift();
@@ -39633,7 +39886,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function expandLocation(state, co, placeId) {
     ensureEmpire(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var p = PLACE_MAP[placeId];
     if (!p) return { ok: false, error: 'Unknown place.' };
     var cur = null;
@@ -39693,7 +39946,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function offerBuyout(state, co, rivalId, premiumPct, rng) {
     ensureEmpire(co, state);
     rng = rng || browserRng;
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var idx = -1;
     co.rivals.forEach(function (r, i) { if (r.id === rivalId) idx = i; });
     if (idx < 0) return { ok: false, error: 'That rival is gone.' };
@@ -39742,7 +39995,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function respondPriceWar(state, co, choice) {
     ensureEmpire(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.priceWar) return { ok: false, error: 'No price war right now.' };
     var war = co.priceWar;
     if (choice === 'match') {
@@ -39770,7 +40023,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureEmpire(co, state);
     if (!co.rivalBid) return { ok: false, error: 'No buyout offer on the table.' };
     if (co.listed) return { ok: false, error: 'Public companies are sold on the market, not by private bid.' };
-    var amount = co.rivalBid.amount;
+    /* reprice at accept: draining treasury / piling debt after the offer
+       shrinks the cheque by the same proportion (premium preserved) */
+    var amount = co.rivalBid.valuationAtOffer > 0
+      ? Math.max(0, Math.round(valuation(state, co) * (co.rivalBid.amount / co.rivalBid.valuationAtOffer)))
+      : co.rivalBid.amount;
     var buyer = co.rivalBid.rivalName;
     state.human.cash = r2(state.human.cash + amount);
     if (state.human.taxLedger) {
@@ -39862,8 +40119,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         valuation(state, co) > cat.entry * 8 && rng.next() < 0.001) {
       var bidder = co.rivals.length ? rng.pick(co.rivals) : null;
       if (bidder) {
-        var amount = Math.round(valuation(state, co) * rng.range(1.18, 1.45) * (1 + statusEffects(state).rivalBidPremium));
-        co.rivalBid = { rivalName: bidder.name, amount: amount, expiresDay: state.day + 30 };
+        var valAtOffer = valuation(state, co);
+        var amount = Math.round(valAtOffer * rng.range(1.18, 1.45) * (1 + statusEffects(state).rivalBidPremium));
+        co.rivalBid = { rivalName: bidder.name, amount: amount, valuationAtOffer: valAtOffer, expiresDay: state.day + 30 };
         pushEvent(state, co, '🤝 ' + bidder.name + ' offers ' + fmtCompact(amount) + ' to BUY ' + co.name + ' outright (expires Day ' + co.rivalBid.expiresDay + '). Accept or reject on the Overview tab.', true, true);
         logHuman(state, '🤝 Buyout offer: ' + bidder.name + ' offers ' + fmtMoney(amount, 0) + ' for ' + co.name + '.');
       }
@@ -39984,16 +40242,36 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function setFranchiseTerms(state, co, opts) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     opts = opts || {};
+    var oldRoyalty = co.franchise.royaltyPct;
     if (opts.fee !== undefined) co.franchise.fee = clamp(Math.round(num(opts.fee)), 0, 5000000);
     if (opts.royaltyPct !== undefined) co.franchise.royaltyPct = clamp(num(opts.royaltyPct), 1, 15);
     if (opts.enforce !== undefined) co.franchise.enforce = clamp(Math.round(num(opts.enforce)), 0, 2);
-    return { ok: true, franchise: co.franchise };
+    var increase = co.franchise.royaltyPct - oldRoyalty;
+    var churned = 0;
+    if (increase > 0 && co.franchise.units.length) {
+      /* existing operators signed at the old royalty: a hike damages
+         unit health and the weakest walk, proportional to the increase */
+      co.franchise.units.forEach(function (u) {
+        u.health = clamp(u.health - increase * 4, 0, 100);
+        u.quality = clamp(u.quality - increase * 1.5, 3, 99);
+      });
+      churned = Math.floor(co.franchise.units.length * clamp((increase - 2) / 20, 0, 0.6));
+      if (churned > 0) {
+        co.franchise.units.sort(function (a, b) { return a.health - b.health; });
+        co.franchise.units.splice(0, churned);
+        co.rep = clamp(co.rep - churned * 2, 0, 100);
+        pushEvent(state, co, '🍔 Royalty hike to ' + co.franchise.royaltyPct + '%: ' + churned + ' franchisee(s) walked rather than pay it, and the rest are furious.', false, true);
+      } else {
+        pushEvent(state, co, '🍔 Royalty raised to ' + co.franchise.royaltyPct + '% — existing operators are grumbling about the bait-and-switch.', false, false);
+      }
+    }
+    return { ok: true, franchise: co.franchise, churned: churned };
   }
   function launchFranchising(state, co) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (co.franchise.enabled) return { ok: false, error: 'Franchising is already live.' };
     var elig = franchiseEligibility(state, co);
     if (!elig.ready) {
@@ -40014,7 +40292,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function stopFranchising(state, co) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     co.franchise.enabled = false;
     pushEvent(state, co, '🍔 ' + co.name + ' stopped selling new franchises. Existing units keep paying royalties.', false, false);
     return { ok: true };
@@ -40022,7 +40300,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function terminateFranchisee(state, co, unitId, rng) {
     ensureCorpFin(co, state);
     rng = rng || browserRng;
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var idx = -1;
     co.franchise.units.forEach(function (u, i) { if (u.id === unitId) idx = i; });
     if (idx < 0) return { ok: false, error: 'That franchise unit is gone.' };
@@ -40039,7 +40317,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function buyBackFranchisee(state, co, unitId) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var idx = -1;
     co.franchise.units.forEach(function (u, i) { if (u.id === unitId) idx = i; });
     if (idx < 0) return { ok: false, error: 'That franchise unit is gone.' };
@@ -40100,6 +40378,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       entity: 'llc', entitySince: state.day
     };
     ensureMgmt(co, state);
+    co.injectedBasis = offer.total; co.retainedEarnings = 0; co.clawHist = [];
+    co.peakValuation = valuation(state, co);
     co.staff.workers.standard = demandEmployees(co);
     co.brand = 45; co.sat = 76; co.quality = 2; co.compliance = 2;
     co.franchiseOf = { brand: offer.brand, royaltyPct: offer.royaltyPct, fee: offer.fee, sinceDay: state.day };
@@ -40180,15 +40460,22 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function spinOff(state, co) {
     var h = holdcoOf(state);
     if (!h || h.subIds.indexOf(co.id) < 0) return { ok: false, error: co.name + ' is not a subsidiary.' };
+    if (h.listed) return { ok: false, error: 'Subsidiaries of a public holding company cannot be spun off to you personally.' };
     var cost = Math.round(5000 * sizeScale(co));
-    if (co.treasury < cost) return { ok: false, error: 'Spin-off legal costs ' + fmtMoney(cost, 0) + ' from its treasury.' };
+    var interco = Math.max(0, co.intercoDebt || 0);
+    if (co.treasury < cost + interco) return { ok: false, error: 'Spin-off needs ' + fmtMoney(cost + interco, 0) + ' from its treasury (' + fmtMoney(cost, 0) + ' legal' + (interco ? ' + ' + fmtMoney(interco, 0) + ' intercompany loan repayment' : '') + ').' };
+    if (interco > 0) {
+      co.treasury = r2(co.treasury - interco);
+      h.treasury = r2(h.treasury + interco);
+      co.intercoDebt = 0;
+    }
     co.treasury = r2(co.treasury - cost);
     co._extraToday = (co._extraToday || 0) + cost;
     h.subIds = h.subIds.filter(function (id) { return id !== co.id; });
     co.holdcoId = null;
     pushEvent(state, co, '🏛️ ' + co.name + ' was spun off from ' + h.name + ' — independent again (sell it, IPO it, or run it standalone).', true, true);
     logHuman(state, '🏛️ Spun off ' + co.name + ' from ' + h.name + '.');
-    return { ok: true, cost: cost };
+    return { ok: true, cost: cost, intercoRepaid: interco };
   }
   function transferCash(state, fromId, toId, amount, asLoan) {
     var h = holdcoOf(state);
@@ -40202,10 +40489,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     var from = party(fromId), to = party(toId);
     if (!from || !to || fromId === toId) return { ok: false, error: 'Pick two different group members.' };
+    if ((from.co && from.co.listed) || (to.co && to.co.listed))
+      return { ok: false, error: 'Listed companies cannot move treasury cash inside the group — public shareholders own that cash. Dividends are the route.' };
     if (from.obj.treasury < amount) return { ok: false, error: from.name + ' treasury only has ' + fmtMoney(from.obj.treasury, 0) + '.' };
     from.obj.treasury = r2(from.obj.treasury - amount);
     to.obj.treasury = r2(to.obj.treasury + amount);
-    if (from.co) { from.co.lastTransferOutDay = state.day; from.co.lastTransferOutAmt = amount; }
+    if (from.co) {
+      from.co.lastTransferOutDay = state.day; from.co.lastTransferOutAmt = amount;
+      recordClaw(state, from.co, amount, 'transfer');
+    }
+    if (to.co) offsetClaw(to.co, amount);
     if (asLoan && to.co) to.co.intercoDebt = r2((to.co.intercoDebt || 0) + amount);
     if (to.co && to.co.treasury - (to.co.taxDebt || 0) >= 0) to.co.negDays = 0;
     logHuman(state, '🏛️ Group transfer: ' + fmtMoney(amount, 0) + ' ' + from.name + ' → ' + to.name + (asLoan ? ' (intercompany loan)' : '') + '.');
@@ -40313,10 +40606,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var price = r2(val / s0);
     var floatShares = Math.round(s0 * floatPct / 100);
     var proceeds = floatShares * price * 0.95;
-    h.ticker = ticker; h.listed = true; h.sharesOut = s0; h.lastEarningsDay = state.day; h.qProfitAccum = 0;
+    h.ticker = ticker; h.listed = true; h.sharesOut = s0 + floatShares; h.lastEarningsDay = state.day; h.qProfitAccum = 0;
     h.treasury = r2(h.treasury + proceeds);
     if (!state.human.stocks) state.human.stocks = {};
-    state.human.stocks[ticker] = { shares: s0 - floatShares, avgPrice: price };
+    state.human.stocks[ticker] = { shares: s0, avgPrice: price };
     h.priceHist = [{ day: state.day, open: price, high: price, low: price, close: price, vol: Math.round(floatShares * 0.4) }];
     state.stocks.push(buildHoldcoStock(state, price));
     achFlag(state, 'ipoDay');
@@ -40339,8 +40632,63 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     });
     if (h.debt > 0) {
       var hint = h.debt * holdcoApr(state) / 100 / 365;
-      if (h.treasury >= hint) h.treasury = r2(h.treasury - hint);
+      if (h.treasury < hint) {
+        /* auto-dividend: pull the interest shortfall up from subsidiaries */
+        var need = hint - Math.max(0, h.treasury);
+        holdcoSubs(state).forEach(function (co) {
+          if (need <= 0 || co.listed) return;
+          var avail = Math.max(0, co.treasury - (co.debt || 0) - (co.taxDebt || 0) - (co.intercoDebt || 0));
+          var pull = Math.min(avail, need);
+          if (pull > 0) {
+            co.treasury = r2(co.treasury - pull);
+            h.treasury = r2(h.treasury + pull);
+            recordClaw(state, co, pull, 'dividend');
+            need = r2(need - pull);
+          }
+        });
+      }
+      var covered = h.treasury >= hint;
+      if (covered) h.treasury = r2(h.treasury - hint);
       else { h.debt = r2(h.debt + (hint - Math.max(0, h.treasury))); h.treasury = 0; }
+      var overLimit = h.debt > holdcoBorrowLimit(state) * 1.25 && h.treasury < h.debt * 0.05;
+      if (!covered || overLimit) h.defaultDays = (h.defaultDays || 0) + 1;
+      else h.defaultDays = Math.max(0, (h.defaultDays || 0) - 2);
+      if (h.defaultDays === 30 || h.defaultDays === 60) {
+        logHuman(state, '🏛️ ' + h.name + ' is in covenant trouble: group debt ' + fmtCompact(h.debt) + ' is not being serviced. Lenders seize subsidiaries at 90 days (' + h.defaultDays + '/90).');
+      }
+      if (h.defaultDays >= 90) {
+        /* default: claw back recent extraction, then subsidiaries are
+           sold to repay what remains; any residue is written off */
+        var clawTotal = 0;
+        holdcoSubs(state).forEach(function (co) { clawTotal += clawSum(state, co, 180); });
+        var claw = Math.min(clawTotal, h.debt, Math.max(0, num(state.human.cash)));
+        if (claw > 0) { state.human.cash = r2(state.human.cash - claw); h.treasury = r2(h.treasury + claw); }
+        var soldNames = [];
+        while (h.debt > Math.max(0, h.treasury) && holdcoSubs(state).length) {
+          var subsNow = holdcoSubs(state).sort(function (a, b) { return valuation(state, b) - valuation(state, a); });
+          var victim = subsNow[0];
+          var saleProceeds = Math.round(Math.max(0, valuation(state, victim)) * 0.75);
+          h.treasury = r2(h.treasury + saleProceeds);
+          soldNames.push(victim.name);
+          h.subIds = h.subIds.filter(function (id) { return id !== victim.id; });
+          victim.holdcoId = null;
+          var vi = state.companies.indexOf(victim);
+          if (vi >= 0) state.companies.splice(vi, 1);
+          if (victim.listed) delistCompany(state, victim, 'seized by holding-company lenders.');
+        }
+        var repay = Math.min(h.debt, Math.max(0, h.treasury));
+        h.treasury = r2(h.treasury - repay);
+        h.debt = r2(h.debt - repay);
+        var writtenOff = h.debt;
+        h.debt = 0;
+        h.defaultDays = 0;
+        h.defaulted = true;
+        logHuman(state, '🏛️ ' + h.name + ' DEFAULTED on group debt. Lenders clawed back ' + fmtCompact(claw) + ' of recent extraction' + (soldNames.length ? ', seized and sold ' + soldNames.join(', ') : '') + (writtenOff > 0 ? '; ' + fmtCompact(writtenOff) + ' written off' : '') + '.');
+        if (state.newsFeed) {
+          state.newsFeed.unshift({ day: state.day, cat: 'COMPANY', tag: '🏛️ HOLDCO DEFAULT', text: h.name + ' defaulted — lenders seized subsidiaries to repay group debt.' });
+          if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+        }
+      }
     }
     if (!h.listed) return;
     var st = findStock(state, h.ticker);
@@ -40388,6 +40736,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureCorpFin(co, state);
     rng = rng || browserRng;
     if (!co.listed) return { ok: false, error: 'Only public companies can go private.' };
+    refreshControl(state, co);
     if (!co.control) return { ok: false, error: 'You need control (over 50%) to take it private.' };
     if (state.day < co.lboCooldownDay) return { ok: false, error: 'Shareholders will not entertain another buyout until Day ' + co.lboCooldownDay + '.' };
     var st = findStock(state, co.ticker);
@@ -40466,7 +40815,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function restructureCompany(state, co, rng) {
     ensureCorpFin(co, state);
     rng = rng || browserRng;
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (state.day - co.restructureDay < 180) return { ok: false, error: 'Already restructured recently. Next window Day ' + (co.restructureDay + 180) + '.' };
     var total = staffCount(co);
     var cut = Math.max(1, Math.round(total * 0.1));
@@ -40497,7 +40846,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function acceptPeBid(state, co) {
     ensureCorpFin(co, state);
     if (!co.peBid) return { ok: false, error: 'No PE offer on the table.' };
-    var amount = Math.round(playerShares(state, co) * co.peBid.offerPrice);
+    /* reprice at accept (same anti-drain rule as rival bids): the offer
+       premium over fundamental value is preserved, the drained treasury
+       is not paid for twice */
+    var amount;
+    if (co.peBid.valuationAtOffer > 0 && co.peBid.sharesOutAtOffer > 0) {
+      var fundamentalAtOffer = co.peBid.valuationAtOffer / co.peBid.sharesOutAtOffer;
+      var premiumRatio = fundamentalAtOffer > 0 ? co.peBid.offerPrice / fundamentalAtOffer : 1;
+      var fundamentalNow = valuation(state, co) / Math.max(1, co.sharesOut);
+      amount = Math.max(0, Math.round(playerShares(state, co) * fundamentalNow * premiumRatio));
+    } else amount = Math.round(playerShares(state, co) * co.peBid.offerPrice);
     var buyer = co.peBid.buyer;
     var ticker = co.ticker;
     state.human.cash = r2(state.human.cash + amount);
@@ -40564,24 +40922,20 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     };
   }
   function optionsExpenseDaily(state, co) {
-    ensureCorpFin(co, state);
-    var price = sharePriceNow(state, co);
-    var s = 0;
-    co.options.grants.forEach(function (g) {
-      if (grantVestedFrac(state, g) >= 1) return;
-      s += (g.shares - g.exercised) * price * 0.3 / g.vestDays;
-    });
-    return s;
+    /* Listed options expense is a non-cash P&L memo (dilution is the real
+       cost, paid at exercise); phantom grants pay a cash bonus at vesting
+       in optionsTick. Neither burns treasury daily to nobody. */
+    return 0;
   }
   function setOptionsPool(state, co, pct) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     co.options.poolPct = clamp(num(pct), 0, 20);
     return { ok: true, poolPct: co.options.poolPct };
   }
   function grantOptions(state, co, group) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (['executives', 'managers', 'all'].indexOf(group) < 0) return { ok: false, error: 'Pick a grant group.' };
     if (co.options.poolPct <= 0) return { ok: false, error: 'Set an options pool first (Staff tab).' };
     if (!co.options.refShares) co.options.refShares = Math.max(10000, Math.round(valuation(state, co) / 25));
@@ -40589,7 +40943,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var already = co.options.grants.reduce(function (a, g) { return a + g.shares; }, 0);
     var poolShares = Math.round(shares * co.options.poolPct / 100);
     var grantShares = Math.round(poolShares * (group === 'executives' ? 0.4 : group === 'managers' ? 0.35 : 0.25));
-    if (already + grantShares > poolShares * 1.5) return { ok: false, error: 'Pool exhausted — raise the pool % or wait for exercises.' };
+    grantShares = Math.min(grantShares, poolShares - already);
+    if (grantShares <= 0) return { ok: false, error: 'Pool exhausted — raise the pool % or wait for exercises.' };
     if (grantShares < 10) return { ok: false, error: 'Grant too small. Raise the pool %.' };
     var g = {
       id: 'opt' + (co.options.grantSeq++), group: group, shares: grantShares,
@@ -40603,7 +40958,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function repriceOptions(state, co) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var price = sharePriceNow(state, co);
     var n = 0;
     co.options.grants.forEach(function (g) {
@@ -40618,10 +40973,25 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function optionsTick(state, co, rng) {
     ensureCorpFin(co, state);
-    if (!co.listed || !co.options.grants.length) return 0;
+    if (!co.options.grants.length) return 0;
+    var extra = 0;
+    if (!co.listed) {
+      /* phantom equity: cash bonus on the vested in-the-money portion */
+      var price = sharePriceNow(state, co);
+      co.options.grants.forEach(function (g) {
+        if (!g.phantom) return;
+        var vestedAvail = Math.floor(g.shares * grantVestedFrac(state, g)) - g.exercised;
+        if (vestedAvail > 0 && price > g.strike) {
+          var bonus = r2(vestedAvail * (price - g.strike));
+          g.exercised += vestedAvail;
+          extra -= bonus; /* flows through P&L eventNet into treasury */
+          if (bonus > 50000) pushEvent(state, co, '📜 Phantom equity vested at ' + co.name + ': ' + fmtCompact(bonus) + ' cash bonus paid to staff.', false, false);
+        }
+      });
+      return extra;
+    }
     var st = findStock(state, co.ticker);
     if (!st) return 0;
-    var extra = 0;
     co.options.grants.forEach(function (g) {
       if (g.phantom) { g.phantom = false; g.strike = r2(Math.min(g.strike, st.price)); }
       var vestedAvail = Math.floor(g.shares * grantVestedFrac(state, g)) - g.exercised;
@@ -40631,7 +41001,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         co.sharesOut += ex;
         var proceeds = r2(ex * g.strike);
         co.treasury = r2(co.treasury + proceeds);
-        extra += 0; /* strike cash lands in treasury directly, not P&L */
         st.shares = co.sharesOut;
         st.mktCap = st.price * co.sharesOut;
         if (ex * st.price > 50000) pushEvent(state, co, '📜 Employees exercised ' + ex.toLocaleString() + ' options (strike ' + fmtMoney(g.strike) + '). Treasury +' + fmtCompact(proceeds) + ', shares diluted to ' + co.sharesOut.toLocaleString() + '.', true, false);
@@ -40645,7 +41014,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* salary scales with what the company can actually pay: a CEO for a
        tiny salon is a drag, a great CEO for an empire costs real money */
     var dailyProfit = Math.max(0, trailingAvgDailyProfit(co, 30));
-    return clamp(dailyProfit * 0.5 + assetValue(co) * 0.00004, 15, 5000);
+    /* candidate multipliers reach ~2.3x base; cap base so total salary
+       stays within ~30% of trailing daily profit (floor for tiny cos) */
+    return clamp(Math.min(dailyProfit * 0.5 + assetValue(co) * 0.00004, Math.max(15, dailyProfit * 0.13)), 15, 5000);
   }
   function refreshCeoCandidates(state, co, rng) {
     ensureCorpFin(co, state);
@@ -40656,7 +41027,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     for (var i = 0; i < 4; i++) {
       var skill = Math.round(clamp(rng.normal(62, 16), 30, 98));
       var pers = personalities[Math.floor(rng.next() * personalities.length)];
-      var salary = Math.round(ceoSalaryBase(state, co) * (0.5 + skill / 70) * rng.range(0.85, 1.2));
+      var salary = Math.min(Math.round(ceoSalaryBase(state, co) * (0.5 + skill / 70) * rng.range(0.85, 1.2)),
+        Math.max(15, Math.round(trailingAvgDailyProfit(co, 30) * 0.3)));
       list.push({
         id: 'ceo' + state.day + '_' + i + '_' + Math.floor(rng.next() * 1e6),
         name: rng.pick(FIRST_NAMES) + ' ' + rng.pick(LAST_NAMES),
@@ -40670,7 +41042,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function hireCeo(state, co, candId, mandate) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (co.ceo) return { ok: false, error: co.ceo.name + ' is already CEO. Fire them first.' };
     var cand = null;
     co.ceoCandidates.forEach(function (c) { if (c.id === candId) cand = c; });
@@ -40693,7 +41065,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function fireCeo(state, co) {
     ensureCorpFin(co, state);
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.ceo) return { ok: false, error: 'No CEO to fire.' };
     var severance = co.ceo.salaryDay * 30;
     co.treasury = r2(co.treasury - severance);
@@ -40742,18 +41114,20 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function ceoManage(state, co, rng) {
     var ceo = co.ceo;
+    refreshControl(state, co);
     if (!ceo || co.bankrupt || (co.listed && !co.control)) return 0;
     var pers = CEO_PERSONALITIES[ceo.personality] || CEO_PERSONALITIES.steady;
     var s = ceo.skill / 100;
     var extra = 0;
     var eco = dailyEconomics(state, co);
     var reserve = eco.exp * ceo.guardrails.minCashDays;
+    var lowCash = co.treasury < reserve; /* guardrail: no discretionary spend below min cash */
     var mandate = ceo.mandate;
     /* staffing toward demand (skill = precision, low skill over/under-hires) */
     var demand = demandEmployees(co);
     var targetWorkers = Math.round(demand * (mandate === 'profit' || mandate === 'sale' ? 0.95 : 1.0) * (0.92 + 0.13 * s));
     var workers = staffCount(co, 'workers');
-    if (workers < targetWorkers && co.treasury > reserve * 0.5) {
+    if (workers < targetWorkers && !lowCash) {
       hireBulk(state, co, 'workers', s > 0.75 ? 'standard' : 'junior', Math.min(500, targetWorkers - workers));
     } else if (workers > targetWorkers * 1.18 && !ceo.guardrails.noLayoffs && state.day % 7 === 0) {
       fireStaff(state, co, 'workers', 'junior', Math.min(workers - targetWorkers, Math.max(1, Math.round(workers * 0.05))), rng);
@@ -40767,7 +41141,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     /* manager coverage */
     var emp = headcount(co), cov = managerCoverage(co);
-    if (cov < emp && emp > 25) {
+    if (cov < emp && emp > 25 && !lowCash) {
       if (emp > 800) co.managers.executive++; else if (emp > 200) co.managers.manager++; else co.managers.supervisor++;
     }
     /* pricing / quality / compliance / wages drift to targets */
@@ -40808,18 +41182,18 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.protest) protestRespond(state, co, 'pr', rng);
     if (co.strikeDays > 0 && co.treasury > reserve) settleStrike(state, co);
     /* marketing (never while losing money) */
-    if (state.day % 30 === 0 && trailingAvgDailyProfit(co, 30) > 0 && co.treasury > reserve * 1.4 && co.mktBoost < 0.06) {
+    if (!lowCash && state.day % 30 === 0 && trailingAvgDailyProfit(co, 30) > 0 && co.treasury > reserve * 1.4 && co.mktBoost < 0.06) {
       var spend = Math.min(Math.max(100, eco.rev * 2 * pers.mkt * (mandate === 'grow' ? 1.8 : 1)), Math.max(0, co.treasury - reserve) * 0.2);
       if (spend >= 100) launchMarketing(state, co, spend);
     }
     /* franchising push */
-    if ((ceo.personality === 'empire' || mandate === 'grow') && !co.franchise.enabled &&
+    if (!lowCash && (ceo.personality === 'empire' || mandate === 'grow') && !co.franchise.enabled &&
         franchiseEligibility(state, co).ready && co.treasury > reserve * 1.5 && rng.next() < 0.05) {
       launchFranchising(state, co);
     }
     /* expansion (guardrails: reserve + debt cap) */
     var expandAggro = pers.expand * (mandate === 'grow' ? 1.5 : mandate === 'profit' || mandate === 'sale' ? 0.25 : 1) * (0.5 + s);
-    if (trailingAvgDailyProfit(co, 30) > 0 && rng.next() < expandAggro * 0.06) {
+    if (!lowCash && trailingAvgDailyProfit(co, 30) > 0 && rng.next() < expandAggro * 0.06) {
       var cat = CAT_MAP[co.catId];
       var top = 0;
       for (var k = 6; k >= 0; k--) if (co.tiers[k] >= 1) { top = k; break; }
@@ -40870,7 +41244,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         : clamp(50 + growthPct * 1.6, 0, 100);
       score = clamp(score + (s - 0.6) * 10, 0, 100);
       var grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
-      var bonus = (grade === 'A' || grade === 'B') ? Math.round(ceo.salaryDay * 30 * (grade === 'A' ? 1 : 0.5)) : 0;
+      var bonus = (!lowCash && (grade === 'A' || grade === 'B')) ? Math.round(ceo.salaryDay * 30 * (grade === 'A' ? 1 : 0.5)) : 0;
       if (bonus > 0) { co.treasury = r2(co.treasury - bonus); extra -= bonus; }
       ceo.reportCards.unshift({ day: state.day, grade: grade, growthPct: Number(growthPct.toFixed(1)), qProfit: Math.round(qProfit), bonus: bonus, mandate: mandate });
       if (ceo.reportCards.length > 8) ceo.reportCards.length = 8;
@@ -40913,7 +41287,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var qualityTarget = 45 + f.enforce * 18;
       f.units = f.units.filter(function (u) {
         u.quality = clamp(u.quality + (qualityTarget - u.quality) * 0.01 + rng.normal(0, 0.3), 3, 99);
-        u.health = clamp(u.health + (u.quality - 52) * 0.01 + rng.normal(0, 0.4), 0, 100);
+        u.health = clamp(u.health + (u.quality - 52) * 0.01 - Math.max(0, co.franchise.royaltyPct - 6) * 0.02 + rng.normal(0, 0.4), 0, 100);
         if (u.quality > 85) co.brand = clamp(co.brand + 0.01, 0, 100);
         if (u.quality < 35 && rng.next() < 0.0025) {
           co.sat = clamp((co.sat || 70) - 4, 0, 100);
@@ -40941,7 +41315,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       if (st && st.mktCap > 2000000) {
         var premium = Math.round(rng.range(25, 50));
         var buyer = rng.pick(['Blackstone-style', 'Apex Capital', 'Sterling Partners', 'Vanguard PE', 'Ironclad Equity']);
-        co.peBid = { buyer: buyer, premiumPct: premium, offerPrice: r2(st.price * (1 + premium / 100)), expiresDay: state.day + 30 };
+        co.peBid = { buyer: buyer, premiumPct: premium, offerPrice: r2(st.price * (1 + premium / 100)), valuationAtOffer: valuation(state, co), sharesOutAtOffer: co.sharesOut, expiresDay: state.day + 30 };
         pushEvent(state, co, '🏦 ' + buyer + ' offers to take ' + co.name + ' PRIVATE at ' + fmtMoney(co.peBid.offerPrice) + '/share (+' + premium + '% premium). Your stake would cash out ~' + fmtCompact(playerShares(state, co) * co.peBid.offerPrice) + '. Accept or reject on the Overview tab.', true, true);
         logHuman(state, '🏦 PE take-private offer for ' + co.name + ' at +' + premium + '%.');
       }
@@ -41012,6 +41386,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var m = state.money;
     if (!Array.isArray(m.lpFunds)) m.lpFunds = [];
     if (!Array.isArray(m.campaigns)) m.campaigns = [];
+    if (!m.activistPopDay || typeof m.activistPopDay !== 'object') m.activistPopDay = {};
+    if (!m.activistCooldownUntil || typeof m.activistCooldownUntil !== 'object') m.activistCooldownUntil = {};
     if (!Array.isArray(m.events)) m.events = [];
     if (m.fundRep === undefined) m.fundRep = 50;
     if (m.activistRep === undefined) m.activistRep = 50;
@@ -41060,7 +41436,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function fundPlayerValue(state) {
     var m = moneyView(state);
     if (!m.fund) return 0;
-    return r2(m.fund.playerUnits * m.fund.unitPrice + (m.fund.accruedFees || 0));
+    /* accrued fees are not net worth until crystallized/paid */
+    return r2(m.fund.playerUnits * m.fund.unitPrice);
   }
   function moneyEquityNW(state) {
     if (!state || !state.money) return 0;
@@ -41225,13 +41602,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function fundFees(state, f) {
     /* management fee accrues daily, paid monthly; performance fee
        crystallizes quarterly above the high-water mark (LP units only) */
-    var aum = fundAum(f);
-    f.accruedFees = r2((f.accruedFees || 0) + aum * (f.mgmtFee / 100) / 365);
+    /* management fee is charged on LP units only, never the player's own */
+    f.accruedFees = r2((f.accruedFees || 0) + f.lpUnits * f.unitPrice * (f.mgmtFee / 100) / 365);
     if (state.day - f.lastFeeDay >= 30 && f.accruedFees > 0) {
-      var pay = f.accruedFees;
-      /* fees come out of fund assets: unit price absorbs them */
-      var units = f.playerUnits + f.lpUnits;
-      if (units > 0) f.unitPrice = Math.max(0.01, f.unitPrice - pay / units);
+      var pay = Math.min(f.accruedFees, f.lpUnits * f.unitPrice);
+      /* LPs pay by redeeming units; NAV/unit is untouched */
+      if (f.unitPrice > 0) f.lpUnits = Math.max(0, f.lpUnits - pay / f.unitPrice);
       state.human.cash = r2(state.human.cash + pay);
       f.totalFeesEarned = r2(f.totalFeesEarned + pay);
       f.accruedFees = 0;
@@ -41244,10 +41620,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         var profitPerUnit = f.unitPrice - f.hwm;
         var perf = r2(profitPerUnit * f.lpUnits * (f.perfFee / 100));
         if (perf > 0) {
-          var units2 = f.playerUnits + f.lpUnits;
-          f.unitPrice = Math.max(0.01, f.unitPrice - perf / units2);
+          if (f.unitPrice > 0) f.lpUnits = Math.max(0, f.lpUnits - perf / f.unitPrice);
           state.human.cash = r2(state.human.cash + perf);
           f.totalFeesEarned = r2(f.totalFeesEarned + perf);
+          f.perfFeesEarned = r2((f.perfFeesEarned || 0) + perf);
           moneyEvent(state, '📈 ' + f.name + ' performance fee crystallized above high-water mark: +' + fmtCompact(perf) + ' to you (' + f.perfFee + '% of LP profits).', true, perf > 100000);
         }
       }
@@ -41267,14 +41643,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var m = ensureMoney(state);
     var f = m.fund;
     if (!f) return { ok: false, error: 'No fund running.' };
-    var playerOut = r2(f.playerUnits * f.unitPrice + (f.accruedFees || 0));
+    var early = state.day < (f.lockupUntil || 0);
+    var clawback = early ? Math.min(f.playerUnits * f.unitPrice, r2((f.perfFeesEarned || 0) * 0.5)) : 0;
+    var playerOut = r2(f.playerUnits * f.unitPrice + (f.accruedFees || 0) - clawback);
     state.human.cash = r2(state.human.cash + playerOut);
     var ret = (f.unitPrice / 100 - 1) * 100;
-    m.fundRep = clamp(m.fundRep + (ret > 20 ? 12 : ret > 0 ? 5 : ret > -25 ? -6 : -18), 0, 100);
+    m.fundRep = clamp(m.fundRep + (ret > 20 ? 12 : ret > 0 ? 5 : ret > -25 ? -6 : -18) - (early ? 15 : 0), 0, 100);
     m.closedFunds = (m.closedFunds || 0) + 1;
-    moneyEvent(state, '📈 ' + f.name + ' closed (' + (reason || 'wound down') + '). Your stake returned ' + fmtCompact(playerOut) + ' (' + (ret >= 0 ? '+' : '') + ret.toFixed(1) + '% per unit). Total fees earned ' + fmtCompact(f.totalFeesEarned) + '.', ret >= 0, true);
+    moneyEvent(state, '📈 ' + f.name + ' closed (' + (reason || 'wound down') + '). Your stake returned ' + fmtCompact(playerOut) + ' (' + (ret >= 0 ? '+' : '') + ret.toFixed(1) + '% per unit). Total fees earned ' + fmtCompact(f.totalFeesEarned) + '.' + (early ? ' Closed inside the 90-day lockup: reputation hit and ' + fmtCompact(clawback) + ' of performance fees clawed back to LPs.' : ''), ret >= 0 && !early, true);
     m.fund = null;
-    return { ok: true, playerOut: playerOut, retPct: ret };
+    return { ok: true, playerOut: playerOut, retPct: ret, early: early, clawback: clawback };
   }
   function fundAddSeed(state, amount) {
     var m = ensureMoney(state);
@@ -41307,11 +41685,23 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var f = m.fund;
     if (!f) return { ok: false, error: 'No fund running.' };
     opts = opts || {};
+    var mgmtInc = opts.mgmtFee !== undefined ? Math.max(0, clamp(num(opts.mgmtFee), 0, 3) - f.mgmtFee) : 0;
+    var perfInc = opts.perfFee !== undefined ? Math.max(0, clamp(num(opts.perfFee), 0, 30) - f.perfFee) : 0;
+    var levInc = opts.leverage !== undefined ? Math.max(0, clamp(num(opts.leverage), 1, 3) - f.leverage) : 0;
     if (opts.mgmtFee !== undefined) f.mgmtFee = clamp(num(opts.mgmtFee), 0, 3);
     if (opts.perfFee !== undefined) f.perfFee = clamp(num(opts.perfFee), 0, 30);
     if (opts.leverage !== undefined) f.leverage = clamp(num(opts.leverage), 1, 3);
+    var redeemed = 0;
+    if ((mgmtInc > 0 || perfInc > 0 || levInc > 0) && f.lpUnits > 0) {
+      /* LPs signed at the old terms: hikes trigger redemptions */
+      var frac = clamp(mgmtInc * 0.15 + perfInc * 0.01 + levInc * 0.1, 0, 0.6);
+      redeemed = r2(f.lpUnits * frac * f.unitPrice);
+      f.lpUnits = Math.max(0, f.lpUnits * (1 - frac));
+      m.fundRep = clamp(m.fundRep - Math.round(frac * 20), 0, 100);
+      if (redeemed > 0) moneyEvent(state, '📉 Term hike at ' + f.name + ': LPs redeemed ' + fmtCompact(redeemed) + ' rather than pay the new terms.', false, redeemed > 1000000);
+    }
     logHuman(state, '📈 ' + f.name + ' terms: ' + f.mgmtFee + '% / ' + f.perfFee + '%, leverage ' + f.leverage.toFixed(1) + '×.');
-    return { ok: true };
+    return { ok: true, redeemed: redeemed };
   }
   function investLpFund(state, offerId, amount) {
     var m = ensureMoney(state);
@@ -41454,8 +41844,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (st.isPlayerCompany) return { ok: false, error: 'That is your own company — defend it, do not attack it.' };
     pctWanted = clamp(num(pctWanted, 5), 0.5, 20);
     var c = campaignOf(state, ticker);
+    if (!c && m.activistCooldownUntil[ticker] && state.day < m.activistCooldownUntil[ticker])
+      return { ok: false, error: 'Re-attack cooldown on ' + ticker + ' until Day ' + m.activistCooldownUntil[ticker] + ' — the market remembers your last campaign.' };
     if (c && c.pillUntil && state.day < c.pillUntil) return { ok: false, error: 'Poison pill: you cannot add to this stake until Day ' + c.pillUntil + '.' };
-    var targetShares = Math.floor(st.shares * pctWanted / 100);
+    var targetShares = Math.ceil(st.shares * pctWanted / 100);
     var pos = state.human.stocks && state.human.stocks[ticker];
     var held = pos ? Math.max(0, num(pos.shares)) : 0;
     var toBuy = targetShares - Math.min(held, c ? c.shares : held);
@@ -41478,9 +41870,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var pct = campaignStakePct(state, c);
     if (pct >= 5 && !c.disclosed) {
       c.disclosed = true;
-      st.price = Math.max(0.10, r2(st.price * 1.045));
+      var lastPop = m.activistPopDay[ticker] || 0;
+      if (state.day - lastPop >= 180) {
+        m.activistPopDay[ticker] = state.day;
+        st.price = Math.max(0.10, r2(st.price * 1.045));
+      }
       st.mktCap = st.price * st.shares;
-      moneyEvent(state, '📣 13D disclosure: you now hold ' + pct.toFixed(1) + '% of ' + st.name + ' (' + ticker + ') and demand: ' + ACTIVIST_DEMANDS[c.demand].name + '. The stock popped on the news.', true, true);
+      moneyEvent(state, '📣 13D disclosure: you now hold ' + pct.toFixed(1) + '% of ' + st.name + ' (' + ticker + ') and demand: ' + ACTIVIST_DEMANDS[c.demand].name + (state.day - lastPop >= 180 ? '. The stock popped on the news.' : '. No pop — the market already priced your interest in.'), true, true);
     } else {
       logHuman(state, '📣 Activist stake in ' + ticker + ' now ' + pct.toFixed(2) + '% (' + fmtCompact(cost) + ' bought).');
     }
@@ -41558,6 +41954,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (state.human.taxLedger) state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + (proceeds - c.spent);
     c.phase = 'settled';
     c.resolvedDay = state.day;
+    m.activistCooldownUntil[c.ticker] = state.day + 90;
     m.activistRep = clamp(m.activistRep - 3, 0, 100);
     moneyEvent(state, '🤝 Greenmail settlement: ' + c.name + ' bought your stake back at ' + fmtMoney(c.settlement.price) + '/share. You pocket ' + fmtCompact(proceeds) + ' and walk away. Other activists call it selling out.', true, true);
     c.settlement = null;
@@ -41572,8 +41969,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var pos = state.human.stocks && state.human.stocks[c.ticker];
     var held = pos ? Math.max(0, num(pos.shares)) : 0;
     var sell = Math.min(c.shares, held);
-    var proceeds = st ? r2(sell * st.price * 0.995) : 0;
-    if (st) priceImpact(state, st, proceeds, -1);
+    /* exit impact scales with stake size: dumping 5-20% of a company
+       moves the price against you as you sell (no 2% cap gift) */
+    var sellFrac = st && st.shares ? sell / st.shares : 0;
+    var impact = clamp(sellFrac * 0.6, 0, 0.25);
+    var proceeds = st ? r2(sell * st.price * (1 - impact / 2) * 0.995) : 0;
+    if (st && impact > 0) {
+      st.prevClose = st.price;
+      st.price = Math.max(0.10, r2(st.price * (1 - impact)));
+      st.mktCap = st.price * st.shares;
+      st.changePct = Number((((st.price - st.prevClose) / Math.max(0.01, st.prevClose)) * 100).toFixed(2));
+    }
     if (pos) {
       pos.shares -= sell;
       if (pos.shares <= 0) delete state.human.stocks[c.ticker];
@@ -41582,8 +41988,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (state.human.taxLedger) state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + (proceeds - c.spent);
     if (c.phase === 'accumulating' || c.phase === 'proxy') c.phase = 'exited';
     c.resolvedDay = state.day;
+    m.activistCooldownUntil[c.ticker] = state.day + 90;
     moneyEvent(state, '📣 Exited ' + c.name + ' stake for ' + fmtCompact(proceeds) + ' (campaign spend ' + fmtCompact(c.spent) + ').', proceeds >= c.spent, false);
-    return { ok: true, proceeds: proceeds };
+    return { ok: true, proceeds: proceeds, impact: impact };
   }
   /* reverse: activists attack YOUR listed companies */
   var ACTIVIST_FIRMS = ['Ironclad Capital', 'Vance & Co', 'Breakwater Partners', 'Gallows Hill Capital', 'Redwood Activist Fund', 'Sterling Pressure LP'];
@@ -41711,7 +42118,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var m = ensureMoney(state);
     var tier = LOBBY_TIERS[m.lobby.tier];
     if (!tier || !tier.daily) return 0;
-    var scale = clamp(Math.sqrt(Math.max(1, empireScale(state)) / 9000000), 0.3, 4);
+    var scale = clamp(Math.sqrt(Math.max(1, empireScale(state)) / 9000000), 0.3, 40);
     return Math.round(tier.daily * scale * (m.lobby.aggressive ? 1.35 : 1));
   }
   function lobbyEffects(state, co) {
@@ -42015,7 +42422,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return Math.round(Math.max(cat.entry * 0.08, matureProfitDay * 220) * def.launchMult);
   }
   function launchProductLine(state, co, lineId) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var def = lineDefById(co.catId, lineId);
     if (!def) return { ok: false, error: 'Unknown product line for this category.' };
     var lines = activeLines(co);
@@ -42041,21 +42448,21 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return found;
   }
   function setLinePrice(state, co, lineId, delta) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var line = findLine(co, lineId);
     if (!line) return { ok: false, error: 'That line is not running.' };
     line.priceIdx = clamp(Math.round((clamp(num(line.priceIdx, 1), 0.8, 1.3) + num(delta)) * 20) / 20, 0.8, 1.3);
     return { ok: true, priceIdx: line.priceIdx };
   }
   function setLineQuality(state, co, lineId, delta) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var line = findLine(co, lineId);
     if (!line) return { ok: false, error: 'That line is not running.' };
     line.quality = clamp(Math.round(num(line.quality, 1)) + Math.round(num(delta)), 0, 3);
     return { ok: true, quality: line.quality };
   }
   function boostLineMarketing(state, co, lineId) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var line = findLine(co, lineId);
     if (!line) return { ok: false, error: 'That line is not running.' };
     var eco = dailyEconomics(state, co);
@@ -42068,7 +42475,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return { ok: true, cost: cost, mktBoost: line.mktBoost };
   }
   function refreshProductLine(state, co, lineId) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var line = findLine(co, lineId);
     if (!line) return { ok: false, error: 'That line is not running.' };
     var def = lineDefById(co.catId, lineId);
@@ -42084,7 +42491,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return { ok: true, cost: cost };
   }
   function killProductLine(state, co, lineId) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var idx = -1;
     activeLines(co).forEach(function (l, i) { if (l.id === lineId) idx = i; });
     if (idx < 0) return { ok: false, error: 'That line is not running.' };
@@ -42162,7 +42569,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     };
   }
   function setRdBudget(state, co, pct) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     pct = clamp(Math.round(num(pct)), 0, 10);
     if (!co.rd && pct === 0) return { ok: true, budgetPct: 0 }; /* no opt-in, no state */
     var rd = ensureRd(co);
@@ -42183,7 +42590,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       Math.min(0.05, clamp(num(co.rd.budgetPct), 0, 10) * 0.005), 0.35, 0.97);
   }
   function startRdProject(state, co, type) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     var def = RD_PROJECTS[type];
     if (!def) return { ok: false, error: 'Unknown research project.' };
     var rd = ensureRd(co);
@@ -42202,7 +42609,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return { ok: true, cost: cost, project: proj };
   }
   function hireScientists(state, co, delta) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     delta = Math.round(num(delta));
     if (!delta) return { ok: false, error: 'No change.' };
     if (!co.rd && delta < 0) return { ok: false, error: 'No scientists to let go.' };
@@ -42227,7 +42634,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return Math.round(clamp(eco.rev * 14, 750, 250000));
   }
   function filePatent(state, co) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.rd || !co.rd.pendingPatents) return { ok: false, error: 'No patentable breakthrough waiting. Complete Breakthrough Research first.' };
     var cost = patentFileCost(state, co);
     if (co.treasury < cost) return { ok: false, error: 'Filing a patent costs ' + fmtMoney(cost, 0) + ' in legal fees — treasury is short.' };
@@ -42246,7 +42653,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return { ok: true, cost: cost, patent: patent };
   }
   function togglePatentLicense(state, co, patentId) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.rd) return { ok: false, error: 'No R&D lab.' };
     var patent = null;
     co.rd.patents.forEach(function (p) { if (p.id === patentId) patent = p; });
@@ -42255,7 +42662,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return { ok: true, licensed: patent.licensed };
   }
   function closeRdLab(state, co) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.rd) return { ok: false, error: 'No R&D lab to close.' };
     if (co.rd.projects.length) return { ok: false, error: 'Finish or abandon active projects first — the lab has work in flight.' };
     if (co.rd.patents.length || co.rd.pendingPatents) return { ok: false, error: 'You hold patents — closing the lab would forfeit them. Let them expire first.' };
@@ -42410,13 +42817,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return found;
   }
   function enableSupply(state, co, strategy, tier) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (co.supply) return { ok: false, error: 'Supply chain is already managed. Change strategy/tier below, or disable it.' };
     var eco = dailyEconomics(state, co);
     var setup = Math.round(clamp(eco.rev * 2, 250, 250000));
     if (co.treasury < setup) return { ok: false, error: 'Setting up inventory management costs ' + fmtMoney(setup, 0) + ' — treasury is short.' };
-    co.treasury = r2(co.treasury - setup);
-    co._extraToday = (co._extraToday || 0) + setup;
     co.supply = {
       strategy: SUPPLY_STRATEGIES[strategy] ? strategy : 'balanced',
       tier: clamp(Math.round(num(tier, 1)), 0, 2),
@@ -42424,38 +42829,71 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       vertical: false, verticalFrom: null, optInDay: state.day, stockoutDays: 0, totalSpoilageDays: 0
     };
     co.supply.reorderPoint = supplyReorderPoint(co);
-    co.supply.stock = supplyTargetDays(co); /* existing inventory, now tracked */
+    /* initial stock is bought, not granted: full value at COGS, partial
+       fill if the treasury cannot cover the whole target */
+    var target = supplyTargetDays(co);
+    var unitValue = Math.max(eco.cogs, 0) * supplyProfile(co).intensity;
+    var stockCharge = Math.round(target * unitValue);
+    var avail = Math.max(0, co.treasury - setup);
+    if (stockCharge > avail) {
+      co.supply.stock = unitValue > 0 ? Number((avail / unitValue).toFixed(2)) : 0;
+      stockCharge = Math.round(co.supply.stock * unitValue);
+    } else co.supply.stock = target;
+    co.treasury = r2(co.treasury - setup - stockCharge);
+    co._extraToday = (co._extraToday || 0) + setup + stockCharge;
     var prof = supplyProfile(co);
     pushEvent(state, co, '📦 ' + co.name + ' now manages its supply chain (' + prof.label + ', ' +
       SUPPLY_STRATEGIES[co.supply.strategy].name + ' / ' + SUPPLIER_TIERS[co.supply.tier].name + '). Stock: ' +
-      co.supply.stock.toFixed(0) + ' days of cover.', true, false);
+      co.supply.stock.toFixed(0) + ' days of cover (bought for ' + fmtCompact(stockCharge) + ').', true, false);
     logHuman(state, '📦 ' + co.name + ' enabled supply-chain management.');
-    return { ok: true, setup: setup, supply: co.supply };
+    return { ok: true, setup: setup, stockCharge: stockCharge, supply: co.supply };
+  }
+  function supplyTargetCharge(state, co, applyChange) {
+    /* raising the stock target buys the extra cover at full COGS value,
+       so switching strategy then liquidating cannot print money */
+    var eco = dailyEconomics(state, co);
+    var oldTarget = supplyTargetDays(co);
+    var undo = applyChange();
+    var newTarget = supplyTargetDays(co);
+    var charge = Math.round(Math.max(0, newTarget - oldTarget) * Math.max(eco.cogs, 0) * supplyProfile(co).intensity);
+    if (charge > 0 && co.treasury < charge) { undo(); return { ok: false, error: 'Raising stock cover needs ' + fmtMoney(charge, 0) + ' to buy the extra inventory — treasury is short.' }; }
+    if (charge > 0) { co.treasury = r2(co.treasury - charge); co._extraToday = (co._extraToday || 0) + charge; }
+    co.supply.reorderPoint = supplyReorderPoint(co);
+    return { ok: true, charge: charge };
   }
   function setSupplyStrategy(state, co, strategy) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!SUPPLY_STRATEGIES[strategy]) return { ok: false, error: 'Unknown strategy.' };
     if (!co.supply) return enableSupply(state, co, strategy, 1);
-    co.supply.strategy = strategy;
-    co.supply.reorderPoint = supplyReorderPoint(co);
+    var prev = co.supply.strategy;
+    var res = supplyTargetCharge(state, co, function () {
+      co.supply.strategy = strategy;
+      return function () { co.supply.strategy = prev; };
+    });
+    if (!res.ok) return res;
     logHuman(state, '📦 ' + co.name + ' supply strategy: ' + SUPPLY_STRATEGIES[strategy].name + '.');
-    return { ok: true, strategy: strategy };
+    return { ok: true, strategy: strategy, charge: res.charge };
   }
   function setSupplyTier(state, co, tier) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     tier = clamp(Math.round(num(tier)), 0, 2);
     if (!co.supply) return enableSupply(state, co, 'balanced', tier);
-    co.supply.tier = tier;
-    co.supply.reorderPoint = supplyReorderPoint(co);
+    var prev = co.supply.tier;
+    var res = supplyTargetCharge(state, co, function () {
+      co.supply.tier = tier;
+      return function () { co.supply.tier = prev; };
+    });
+    if (!res.ok) return res;
     logHuman(state, '📦 ' + co.name + ' supplier: ' + SUPPLIER_TIERS[tier].name + '.');
-    return { ok: true, tier: tier };
+    return { ok: true, tier: tier, charge: res.charge };
   }
   function emergencySupplyOrder(state, co) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.supply) return { ok: false, error: 'Enable supply-chain management first (Supply tab).' };
     var eco = dailyEconomics(state, co);
     var qty = Math.max(3, supplyTargetDays(co) - num(co.supply.stock));
-    var premium = Math.round(clamp(qty * Math.max(eco.cogs, 1) * supplyProfile(co).intensity * 0.25, 100, 1000000));
+    /* expedited unit cost (0.6x value) exceeds liquidation value (0.5x) */
+    var premium = Math.round(clamp(qty * Math.max(eco.cogs, 1) * supplyProfile(co).intensity * 0.6, 100, 1000000));
     if (co.treasury < premium) return { ok: false, error: 'Expedited freight premium is ' + fmtMoney(premium, 0) + ' — treasury is short.' };
     co.treasury = r2(co.treasury - premium);
     co._extraToday = (co._extraToday || 0) + premium;
@@ -42465,7 +42903,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return { ok: true, qty: qty, premium: premium };
   }
   function integrateVertical(state, co) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.supply) return { ok: false, error: 'Enable supply-chain management first (Supply tab).' };
     if (co.supply.vertical) return { ok: false, error: 'Already vertically integrated.' };
     var supplier = verticalSupplierFor(state, co);
@@ -42485,7 +42923,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return { ok: true, cost: cost, supplier: supplier };
   }
   function disableSupply(state, co) {
-    var blk = controlBlock(co); if (blk) return { ok: false, error: blk };
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.supply) return { ok: false, error: 'Supply chain is not managed.' };
     var eco = dailyEconomics(state, co);
     var liquidation = Math.round(Math.max(0, num(co.supply.stock)) * Math.max(eco.cogs, 0) * supplyProfile(co).intensity * 0.5);
@@ -43872,7 +44310,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (hasLs && typeof window.saveLiveAutoSession === 'function') {
       try { window.saveLiveAutoSession(true); } catch (e) {}
       var auto = null;
-      try { auto = localStorage.getItem('INVESTSIM_AUTOSAVE_LIVE'); } catch (e) {}
+      try { var autoRaw = localStorage.getItem('INVESTSIM_AUTOSAVE_LIVE'); auto = autoRaw ? scenarioUnpack(autoRaw) : null; } catch (e) {}
       if (auto) {
         try {
           var parsed = JSON.parse(auto);
@@ -43895,7 +44333,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     try { marker = JSON.parse(stash); } catch (e) {}
     if (marker && marker.ref === 'autosave') {
       var auto = null;
-      try { if (typeof localStorage !== 'undefined') auto = localStorage.getItem('INVESTSIM_AUTOSAVE_LIVE'); } catch (e) {}
+      try { if (typeof localStorage !== 'undefined') { var autoRaw = localStorage.getItem('INVESTSIM_AUTOSAVE_LIVE'); auto = autoRaw ? scenarioUnpack(autoRaw) : null; } } catch (e) {}
       if (auto) {
         try {
           var parsed = JSON.parse(auto);
@@ -44143,7 +44581,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           });
         });
         h += '<button type="button" ' + (eraBlock ? 'disabled' : 'onclick="__coAction.foundForm(\'' + cat.id + '\')"') + ' class="rh-card p-3 flex items-center justify-between gap-2 text-left w-full" style="min-height:44px;' + ((afford && !eraBlock) ? '' : 'opacity:.55') + '">' +
-          '<span class="flex flex-col" style="flex:1 1 auto;min-width:0"><span class="text-sm font-extrabold text-white">' + cat.icon + ' ' + esc(cat.name) + '</span>' +
+          '<span class="flex flex-col" style="flex:1 1 auto;min-width:0"><span class="text-sm font-extrabold text-[#111111]">' + cat.icon + ' ' + esc(cat.name) + '</span>' +
           '<span class="text-[11px] text-[#8A919E]">' + esc(cat.tiers[0]) + ' → ' + esc(cat.tiers[6]) + '</span>' +
           '<span class="text-[11px] text-[#8A919E]">' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk</span>' +
           (eraBlock ? '<span class="text-[11px] text-[#fbbf24] font-bold">🚫 Not invented yet in ' + esc(eraBlock.years) + '</span>' : '') +
@@ -44234,7 +44672,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       statBox('MARKET SHARE', Math.round(marketShares(state, co).player * 100) + '%', 'share') +
       '</div>' +
       '<canvas id="coValChart" width="640" height="160" style="width:100%;height:80px"></canvas>' +
-      '<div class="text-[10px] text-[#8A919E]">Valuation history · peak ' + fmtCompact(co.peakValuation) + ' · invested ' + fmtCompact(co.totalInvested) + (co.totalDrawn ? ' · drawn ' + fmtCompact(co.totalDrawn) : '') + '</div></div>';
+      '<div class="text-[10px] text-[#8A919E]">Valuation history · peak ' + fmtCompact(Math.max(co.peakValuation || 0, val, (co.valHist || []).reduce(function (a, r) { return Math.max(a, r.val || 0); }, 0))) + ' · invested ' + fmtCompact(co.totalInvested) + (co.totalDrawn ? ' · drawn ' + fmtCompact(co.totalDrawn) : '') + '</div></div>';
     if (co.rivalBid) {
       h += '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #00C805"><div class="text-sm font-extrabold text-[#111111]">🤝 Buyout Offer — ' + fmtCompact(co.rivalBid.amount) + '</div>' +
         '<p class="text-[11px] text-[#8A919E]">' + esc(co.rivalBid.rivalName) + ' wants to buy ' + esc(co.name) + ' outright for <b class="text-white">' + fmtMoney(co.rivalBid.amount, 0) + '</b> (expires Day ' + co.rivalBid.expiresDay + '). Accepting sells the company for good.</p>' +
@@ -44554,7 +44992,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         return '<div class="flex justify-between text-xs"><span class="text-[#8A919E]">' + r[0] + '</span><span class="co-price font-bold ' + (r[1] >= 0 ? 'text-[#111111]' : 'text-[#d64545]') + '">' + fmtCompact(r[1]) + '</span></div>';
       }).join('') +
       '<div class="flex justify-between text-xs"><span class="text-[#8A919E]">Credit rating</span><span class="co-price font-bold text-[#111111]">' + creditGrade(co.creditScore) + ' (' + co.creditScore + ')</span></div>' +
-      '<p class="text-[11px] text-[#8A919E]">Invested ' + fmtCompact(co.totalInvested) + ' · drawn ' + fmtCompact(co.totalDrawn) + ' · peak valuation ' + fmtCompact(co.peakValuation) + '</p></div>';
+      '<p class="text-[11px] text-[#8A919E]">Invested ' + fmtCompact(co.totalInvested) + ' · drawn ' + fmtCompact(co.totalDrawn) + ' · peak valuation ' + fmtCompact(Math.max(co.peakValuation || 0, valuation(state, co))) + '</p></div>';
   }
   function starsHtml(co) {
     var s = starsFor(co);
@@ -45782,8 +46220,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var base = ui.mode + '|' + (ui.catId || '') + '|' + (ui.coId || '') + '|' + ui.tab + '|' + ui.entity;
     if (ui.mode === 'list') {
       var hh = holdcoOf(state);
-      return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : ''); }).join(',') +
-        '|' + Math.floor(state.day / 7) + '|' + (hh ? hh.subIds.join(',') + (hh.listed ? 'HL' : '') : '-') + '|' + endgamePlayerSig(state) +
+      var anyNeg = ensureCompanies(state).some(function (c) { return !c.bankrupt && c.negDays > 0; });
+      return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : '') + (c.negDays > 0 ? 'N' + c.negDays : ''); }).join(',') +
+        '|' + (anyNeg ? state.day : Math.floor(state.day / 7)) + '|' + (hh ? hh.subIds.join(',') + (hh.listed ? 'HL' : '') : '-') + '|' + endgamePlayerSig(state) +
         '|' + scenarioSig(state);
     }
     if (ui.mode === 'fund' || ui.mode === 'activist' || ui.mode === 'lobby') {
@@ -45867,6 +46306,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '#companyMount .co-price{flex:0 0 auto;white-space:nowrap}' +
       '#companyMount span,#companyMount p,#companyMount div,#companyMount label,#companyMount button{overflow-wrap:break-word}' +
       '#companyMount .text-white{color:#fff !important}#companyMount .text-black{color:#000 !important}' +
+      '#companyMount .text-\\[\\#111111\\]{color:#111111 !important}' +
       '#companyMount .bg-\\[\\#00C805\\]{background-color:#00C805 !important}' +
       '#companyMount .bg-\\[\\#1C2024\\]{background-color:#1C2024 !important}' +
       '#companyMount .bg-\\[\\#14181D\\]{background-color:#14181D !important}' +
@@ -46752,7 +47192,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     tickCompany: tickCompany, bankruptCompany: bankruptCompany, trailingAvgDailyProfit: trailingAvgDailyProfit,
     companyEquityForNetWorth: companyEquityForNetWorth,
     totalCompanyEquity: totalCompanyEquity,
-    controlPct: controlPct, playerShares: playerShares,
+    controlPct: controlPct, playerShares: playerShares, refreshControl: refreshControl,
+    effInsurance: effInsurance, effAccountant: effAccountant, effLegal: effLegal, effTaxStance: effTaxStance,
     relistCompanies: relistCompanies, makeRng: makeRng,
     renderCompanyTab: renderCompanyTab,
     ENTITIES: ENTITIES, ENTITY_IDS: ENTITY_IDS, STAFF_ROLES: STAFF_ROLES, SKILLS: SKILLS,
