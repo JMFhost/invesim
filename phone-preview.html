@@ -7331,6 +7331,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
               autoPayMortgage: false
             },
             isWorkingAtCasino: false,
+            autoClockCasino: false,
+            autoClockSkipShiftStartAbs: null,
+            fullTimeInvestor: false,
+            fullTimeInvestorThreshold: 500000,
             workExpDays: 0,
             totalCasinoWagesEarned: 0,
             payrollEtf: {
@@ -10640,7 +10644,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       // Night-shift window (Nov 18, 2026): the Casino job runs 7:00 PM-3:00 AM game time.
       const CASINO_SHIFT_START_MIN = 1140; // 19:00
       const CASINO_SHIFT_END_MIN = 180;    // 03:00 (next morning; the window wraps midnight)
-      const FULL_TIME_INVESTOR_THRESHOLD = 300000; // Net worth: retire from the Casino job for good.
+      const FULL_TIME_INVESTOR_THRESHOLD = 500000; // Net worth: retire from the Casino job for good.
 
       function isCasinoShiftWindow(minuteOfDay) {
         const m = ((Number(minuteOfDay) || 0) % 1440 + 1440) % 1440;
@@ -10651,27 +10655,160 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       function ensureFullTimeInvestorState(human) {
         if (!human || typeof human !== 'object') return false;
         if (typeof human.fullTimeInvestor !== 'boolean') human.fullTimeInvestor = false;
+        if (typeof human.autoClockCasino !== 'boolean') human.autoClockCasino = false;
+        if (!(typeof human.autoClockSkipShiftStartAbs === 'number' && isFinite(human.autoClockSkipShiftStartAbs))) human.autoClockSkipShiftStartAbs = null;
         return human.fullTimeInvestor;
       }
       window.ensureFullTimeInvestorState = ensureFullTimeInvestorState;
+      window.FULL_TIME_INVESTOR_THRESHOLD = FULL_TIME_INVESTOR_THRESHOLD;
 
-      // Full-Time Investor retirement: fires ONCE, the moment net worth
-      // crosses $300K on any recalculation (trades, daily steps, save loads).
+      // Absolute minute of the 7:00 PM start of the shift containing
+      // (day, minuteOfDay); null outside the 7 PM-3 AM window. A shift that
+      // started yesterday evening keeps yesterday's start after midnight,
+      // so "skip tonight" survives the day rollover.
+      function casinoShiftStartAbs(day, minuteOfDay) {
+        const m = ((Number(minuteOfDay) || 0) % 1440 + 1440) % 1440;
+        const d = Number(day) || 1;
+        if (m >= CASINO_SHIFT_START_MIN) return d * 1440 + CASINO_SHIFT_START_MIN;
+        if (m < CASINO_SHIFT_END_MIN) return (d - 1) * 1440 + CASINO_SHIFT_START_MIN;
+        return null;
+      }
+      window.casinoShiftStartAbs = casinoShiftStartAbs;
+
+      function autoClockNextText() {
+        if (typeof G === 'undefined' || !G || !G.human) return '';
+        const human = G.human;
+        ensureFullTimeInvestorState(human);
+        if (human.fullTimeInvestor) return 'Retired at $500,000+ net worth — auto clock is off for good.';
+        if (!human.autoClockCasino) return 'Off — clock in manually between 7:00 PM and 3:00 AM.';
+        if (human.inJail) return 'Paused in jail — auto clock resumes after release.';
+        if (human.isWorkingAtCasino) return 'On shift — auto clock-out at 3:00 AM, back on tomorrow at 7:00 PM.';
+        const startAbs = casinoShiftStartAbs(G.day, G.minuteOfDay);
+        if (startAbs !== null && human.autoClockSkipShiftStartAbs === startAbs) return 'You clocked out manually — staying out tonight, auto clock-in resumes at the next 7:00 PM shift.';
+        if (startAbs !== null) return 'Shift window is open — auto clock-in is active.';
+        return 'Next auto clock-in: tonight at 7:00 PM. Auto clock-out at 3:00 AM.';
+      }
+      window.autoClockNextText = autoClockNextText;
+
+      function renderAutoClockToggle(suffix) {
+        if (typeof G === 'undefined' || !G || !G.human) return '';
+        const human = G.human;
+        ensureFullTimeInvestorState(human);
+        const on = Boolean(human.autoClockCasino) && !human.fullTimeInvestor;
+        const retired = Boolean(human.fullTimeInvestor);
+        return `
+            <div class="w-full min-w-0 flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#141820] border ${on ? 'border-emerald-500/50' : 'border-[#242A34]'}">
+              <button type="button" id="autoClockToggle${suffix || ''}" aria-pressed="${on ? 'true' : 'false'}" ${retired ? 'disabled' : ''} onclick="toggleAutoClockCasino()" class="min-h-[44px] px-3.5 py-2 rounded-xl font-extrabold text-xs transition ${retired ? 'bg-[#1C2024] text-[#8A919E] opacity-60' : on ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-[#1C2024] hover:bg-[#262B31] text-amber-300 border border-amber-500/40'}">
+                🔁 Auto Clock-In/Out: ${on ? 'ON' : 'OFF'}
+              </button>
+              <div class="flex-1 min-w-[180px] text-[11px] leading-snug text-[#8A919E]">
+                <strong class="text-white">${on ? 'Auto shift armed.' : 'Auto shift off.'}</strong> ${autoClockNextText()}
+              </div>
+            </div>`;
+      }
+      window.renderAutoClockToggle = renderAutoClockToggle;
+
+      function clockInCasinoAuto() {
+        if (typeof G === 'undefined' || !G || !G.human) return false;
+        const human = G.human;
+        ensureFullTimeInvestorState(human);
+        if (!human.autoClockCasino || human.isWorkingAtCasino || human.inJail) return false;
+        checkFullTimeInvestorRetirement(G);
+        if (human.fullTimeInvestor || !human.autoClockCasino) return false;
+        const startAbs = casinoShiftStartAbs(G.day, G.minuteOfDay);
+        if (startAbs === null || human.autoClockSkipShiftStartAbs === startAbs) return false;
+        human.isWorkingAtCasino = true;
+        human.casinoHoursWorkedToday = 0;
+        const hrNow = getCasinoHourlyWage(human.workExpDays || 0);
+        const wageNow = getCasinoDailyWage(human.workExpDays || 0);
+        showToast('🔁 Auto Clock-In: Casino Night Shift', `Auto clock clocked you in for the 7:00 PM – 3:00 AM shift at $${hrNow}/hour ($${wageNow.toFixed(2)}/day). Investing and casino games are locked while on shift; auto clock-out is at 3:00 AM.`, true);
+        if (Array.isArray(human.logs)) human.logs.unshift(`Day ${G.day}: 🔁 Auto clock-in for the Casino night shift at $${hrNow}/hr ($${wageNow}/day pre-tax).`);
+        return true;
+      }
+      window.clockInCasinoAuto = clockInCasinoAuto;
+      window.maybeAutoClockInCasino = clockInCasinoAuto;
+
+      window.toggleAutoClockCasino = function(forceStateOpt = null) {
+        if (typeof G === 'undefined' || !G || !G.human) return false;
+        const human = G.human;
+        ensureFullTimeInvestorState(human);
+        checkFullTimeInvestorRetirement(G);
+        if (human.fullTimeInvestor) {
+          human.autoClockCasino = false;
+          showToast('🌴 Retired — Full-Time Investor', `Your net worth crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} — the Casino job and auto clock are closed for good. Investing is your career now!`, false);
+          renderAll();
+          return false;
+        }
+        const next = forceStateOpt !== null ? Boolean(forceStateOpt) : !Boolean(human.autoClockCasino);
+        human.autoClockCasino = next;
+        if (!next) {
+          showToast('🔁 Auto Clock OFF', human.isWorkingAtCasino ? 'Auto clock is off. You stay clocked in for this shift until 3:00 AM or until you quit manually.' : 'Auto clock is off — clock in manually between 7:00 PM and 3:00 AM.', true);
+          if (Array.isArray(human.logs)) human.logs.unshift(`Day ${G.day}: 🔁 Auto clock-in/out turned OFF.`);
+          renderAll();
+          return false;
+        }
+        if (Array.isArray(human.logs)) human.logs.unshift(`Day ${G.day}: 🔁 Auto clock-in/out turned ON (7:00 PM in, 3:00 AM out).`);
+        if (human.isWorkingAtCasino) {
+          showToast('🔁 Auto Clock ON', 'You are already on shift — auto clock-out at 3:00 AM, then auto clock-in every night at 7:00 PM.', true);
+        } else if (human.inJail) {
+          showToast('🔁 Auto Clock ON — Paused in Jail', 'Auto clock is armed but paused while you are in jail. It resumes after release.', true);
+        } else if (!clockInCasinoAuto()) {
+          const startAbs = casinoShiftStartAbs(G.day, G.minuteOfDay);
+          if (startAbs !== null && human.autoClockSkipShiftStartAbs === startAbs) {
+            showToast('🔁 Auto Clock ON — Out Tonight', 'You already clocked out manually tonight, so auto clock will not fight you. It resumes at the next 7:00 PM shift.', true);
+          } else {
+            showToast('🔁 Auto Clock ON', 'Auto clock-in tonight at 7:00 PM and auto clock-out at 3:00 AM, every night.', true);
+          }
+        }
+        renderAll();
+        return true;
+      };
+
+      // Full-Time Investor retirement (Dec 27, 2026: threshold raised
+      // $300K -> $500K by Jesse): fires ONCE, the moment net worth crosses
+      // $500K on any recalculation (trades, daily steps, save loads).
       // Wages are paid incrementally by the hourly hook, so no wages are ever
       // owed at this moment — clocking out here settles nothing and steals
-      // nothing. The lock is permanent: dropping back below $300K never
-      // restores the job.
+      // nothing; a mid-shift crossing ends the shift immediately, keeps
+      // experience, and turns auto clock off permanently. The $500K lock is
+      // permanent (stamped via fullTimeInvestorThreshold): dropping back
+      // below $500K never restores the job. Legacy saves locked under the
+      // old $300K bar carry no stamp: below $500K they are UNLOCKED once
+      // (badge kept), at/above $500K they stay locked and get stamped.
       function checkFullTimeInvestorRetirement(state) {
         const st = state || (typeof G !== 'undefined' ? G : null);
         if (!st || !st.human) return false;
         const human = st.human;
         ensureFullTimeInvestorState(human);
-        if (human.fullTimeInvestor) return false;
         const nw = Number(human.netWorth) || 0;
+        if (human.fullTimeInvestor && human.fullTimeInvestorThreshold !== FULL_TIME_INVESTOR_THRESHOLD) {
+          human.fullTimeInvestorThreshold = FULL_TIME_INVESTOR_THRESHOLD;
+          if (nw < FULL_TIME_INVESTOR_THRESHOLD) {
+            human.fullTimeInvestor = false;
+            // The badge was earned under the old bar — it stays earned.
+            if (human.achievements && human.achievements.unlocked && !human.achievements.unlocked.full_time_investor) {
+              human.achievements.unlocked.full_time_investor = st.day || 1;
+            }
+            showToast('💼 Casino Job Unlocked!', `The Full-Time Investor bar was raised to ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} net worth. At ${fmtMoney(nw)} you can work the Casino night shift again until you cross ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)}.`, true);
+            if (Array.isArray(human.logs)) human.logs.unshift(`Day ${st.day}: 💼 Casino job unlocked — Full-Time Investor threshold raised to ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} (net worth ${fmtMoney(nw)}).`);
+            return true;
+          }
+          human.autoClockCasino = false;
+          human.autoClockSkipShiftStartAbs = null;
+          human.isWorkingAtCasino = false;
+          return false;
+        }
+        if (human.fullTimeInvestor) return false;
         if (!(nw >= FULL_TIME_INVESTOR_THRESHOLD)) return false;
+        const wasWorking = Boolean(human.isWorkingAtCasino);
+        const wasAuto = Boolean(human.autoClockCasino);
         human.fullTimeInvestor = true;
+        human.fullTimeInvestorThreshold = FULL_TIME_INVESTOR_THRESHOLD;
         human.isWorkingAtCasino = false;
-        showToast('🌴 Full-Time Investor!', `Your net worth crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} (now ${fmtMoney(nw)}) — you've retired from the Casino job for good. Investing is your full-time career now!`, true);
+        human.casinoHoursWorkedToday = 0;
+        human.autoClockCasino = false;
+        human.autoClockSkipShiftStartAbs = null;
+        showToast('🌴 Full-Time Investor!', `Your net worth crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} (now ${fmtMoney(nw)}) — you've retired from the Casino job for good${wasWorking ? ' and your shift ended now (wages already paid hourly, experience kept)' : ''}${wasAuto ? '; auto clock is off permanently' : ''}. Investing is your full-time career now!`, true);
         if (Array.isArray(st.newsFeed)) st.newsFeed.unshift({ day: st.day, cat: 'MILESTONE', tag: '🌴 FULL-TIME INVESTOR', text: `You crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} net worth and retired from the Casino job forever! Investing is now your full-time career.` });
         if (Array.isArray(human.logs)) human.logs.unshift(`Day ${st.day}: 🌴 Retired as a Full-Time Investor (net worth crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)}) — the Casino job is closed for good.`);
         return true;
@@ -10702,12 +10839,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!G || !G.human || !G.human.isWorkingAtCasino) return false;
         G.human.isWorkingAtCasino = false;
         G.human.casinoHoursWorkedToday = 0;
+        G.human.autoClockSkipShiftStartAbs = null;
         const expDays = G.human.workExpDays || 0;
+        const autoNote = G.human.autoClockCasino ? ' Auto clock will clock you in again tonight at 7:00 PM.' : '';
         if (reason === 'daystep') {
-          showToast('🌙 Night Shift Ended', `The day advanced past your Casino night shift. You kept your ${expDays}d of experience — clock in again tonight to keep building seniority. Investing is unlocked!`, true);
+          showToast('🌙 Night Shift Ended', `The day advanced past your Casino night shift. You kept your ${expDays}d of experience — clock in again tonight to keep building seniority. Investing is unlocked!${autoNote}`, true);
           G.human.logs.unshift(`Day ${G.day}: 🌙 Casino night shift ended when the day advanced (kept ${expDays}d experience).`);
         } else {
-          showToast('🌙 Night Shift Ended (3:00 AM)', `Your Casino shift ended automatically at 3:00 AM. You kept your ${expDays}d of experience — clock in again tomorrow night to keep building seniority. Investing is unlocked!`, true);
+          showToast(G.human.autoClockCasino ? '🔁 Auto Clock-Out (3:00 AM)' : '🌙 Night Shift Ended (3:00 AM)', `Your Casino shift ended automatically at 3:00 AM. You kept your ${expDays}d of experience — clock in again tomorrow night to keep building seniority. Investing is unlocked!${autoNote}`, true);
           G.human.logs.unshift(`Day ${G.day}: 🌙 Casino night shift ended automatically at 3:00 AM (kept ${expDays}d experience).`);
         }
         return true;
@@ -14298,6 +14437,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       window.stepSimulationDay = stepSimulationDay;
       function stepSimulationDay(fromClockWrap = false) {
         if (!G) return;
+        const minuteBeforeDayStep = typeof G.minuteOfDay === 'number' ? G.minuteOfDay : 510;
         G.day += 1;
         // Clicking +1D fast-forwards directly to 8:30 AM (minute 510) the next day!
         if (!fromClockWrap) {
@@ -15452,6 +15592,32 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           // resets when you quit mid-shift or go to jail. The hours counter
           // resets every day.
           G.human.casinoHoursWorkedToday = 0;
+          // Auto clock + "+1 Day": the jump to 8:30 AM next day skips a whole
+          // night shift. If auto clock is armed and the player was off duty
+          // in daytime (not a manual-quit skip, jail, or retirement), credit
+          // that skipped shift in full — wages, payroll ETF, +1d experience —
+          // exactly as if the night had run minute by minute.
+          if (!fromClockWrap && G.human.autoClockCasino && !G.human.fullTimeInvestor) {
+            checkFullTimeInvestorRetirement(G);
+          }
+          if (!fromClockWrap && minuteBeforeDayStep >= CASINO_SHIFT_END_MIN && minuteBeforeDayStep < CASINO_SHIFT_START_MIN && G.human.autoClockCasino && !G.human.fullTimeInvestor && !G.human.inJail) {
+            const hrWage = getCasinoHourlyWage(G.human.workExpDays || 0);
+            const wageToday = Number((CASINO_HOURS_PER_DAY * hrWage).toFixed(2));
+            G.human.workExpDays = (G.human.workExpDays || 0) + 1;
+            G.human.cash = Number((G.human.cash + wageToday).toFixed(2));
+            G.human.totalCasinoWagesEarned = Number(((G.human.totalCasinoWagesEarned || 0) + wageToday).toFixed(2));
+            G.human.taxLedger.jobIncomeYtd = Number(((G.human.taxLedger.jobIncomeYtd || 0) + wageToday).toFixed(2));
+            humanPassiveToday += wageToday;
+            applyPayrollEtfContributions(wageToday);
+            G.human.autoClockSkipShiftStartAbs = null;
+            showToast('🔁 Auto Shift Worked', `Auto clock worked the skipped Casino night shift: +${fmtMoney(wageToday)} wages and +1d experience (now ${G.human.workExpDays}d). Next auto clock-in tonight at 7:00 PM.`, true);
+            G.human.logs.unshift(`Day ${G.day}: 🔁 Auto clock worked the skipped night shift (+${fmtMoney(wageToday)} wages, experience now ${G.human.workExpDays}d).`);
+            if (G.human.workExpDays % 252 === 0) {
+              const roleNow = getCasinoJobTitle(G.human.workExpDays);
+              showToast(`🎉 1-Year Casino Anniversary Raise (+$1/Hour)!`, `Promoted to ${roleNow}! You now earn $${getCasinoHourlyWage(G.human.workExpDays)}/hr ($${getCasinoDailyWage(G.human.workExpDays).toFixed(2)}/day before 30% annual tax & after living expenses)!`, true);
+              G.human.logs.unshift(`Day ${G.day}: 🎉 1-Year Casino Raise! Promoted to ${roleNow}.`);
+            }
+          }
         }
 
         if (G.human.cash > 0) {
@@ -16361,6 +16527,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           // day rolls over (the wrap returns before the hourly hook below).
           if (G.human && G.human.isWorkingAtCasino && !G.human.inJail) payCasinoHourlyWage();
           stepSimulationDay(true);
+          // Released from jail at the day rollover (or otherwise newly
+          // eligible) inside the shift window: auto clock resumes now.
+          clockInCasinoAuto();
           return;
         }
 
@@ -16381,6 +16550,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (G.minuteOfDay % 60 === 0 && G.human && G.human.isWorkingAtCasino && !G.human.inJail && isCasinoShiftWindow(G.minuteOfDay)) {
           payCasinoHourlyWage();
         }
+
+        // Auto clock-in (Dec 27, 2026): checked AFTER the hourly wage hook
+        // so a 7:00 PM auto clock-in never collects an unearned hour; the
+        // first wage lands at 8:00 PM, the eighth at 3:00 AM auto clock-out.
+        clockInCasinoAuto();
 
         // 2. 24-HOUR MARKETS UPDATE EVERY SINGLE MINUTE (Forex, Commodities, eREITs, Real Estate)
         for (const fx of (G.forexPairs || [])) {
@@ -16525,7 +16699,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       window.recalculateAllNetWorths = recalculateAllNetWorths;
       // =========================================================================
       // BONDS & T-BILLS (Nov 24, 2026) — TREASURIES ONLY. No corporate bonds.
-      // A safe place to park money, especially after the $300K retirement.
+      // A safe place to park money, especially after the $500K retirement.
       // State: G.human.bonds = { tbills: [], notes: [], totalInterestEarned,
       //   totalInvested, nextId }. T-Bill: { id, kind:'tbill', termKey, termWeeks,
       //   face, cost, yieldAtBuy, buyDay, maturityDay }. Note: { id, kind:'note',
@@ -16843,7 +17017,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         { id: 'first_rent',          icon: '🔑', name: 'Rent Check',          target: 'Collect your first rental income.' },
         { id: 'first_business',      icon: '🏪', name: 'Business Owner',      target: 'Buy your first small business.' },
         { id: 'first_casino_win',    icon: '🎰', name: 'Lucky Streak',        target: 'Win at a casino game.' },
-        { id: 'full_time_investor',  icon: '🌴', name: 'Full-Time Investor',  target: 'Retire from the casino job at $300,000 net worth.' },
+        { id: 'full_time_investor',  icon: '🌴', name: 'Full-Time Investor',  target: 'Retire from the casino job at $500,000 net worth.' },
         { id: 'founder',             icon: '🏢', name: 'Founder',             target: 'Found your first company.' },
         { id: 'ipo_day',             icon: '🔔', name: 'IPO Day',             target: 'Take one of your companies public.' },
         { id: 'tycoon',              icon: '🏙️', name: 'Tycoon',              target: 'Grow a company to $10,000,000 valuation.' },
@@ -17132,7 +17306,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         calcWorth(state.human, true);
         for (const ai of state.aiPlayers) calcWorth(ai, false);
         // Full-Time Investor retirement: fires the moment net worth crosses
-        // $300K on ANY recalculation (trades, daily steps, save loads).
+        // $500K on ANY recalculation (trades, daily steps, save loads);
+        // legacy $300K locks below $500K unlock once here too.
         checkFullTimeInvestorRetirement(state);
       }
 
@@ -17212,6 +17387,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           if (G.human.isWorkingAtCasino) { renderAll(); return; }
           // Retired Full-Time Investors can never work again (permanent).
           ensureFullTimeInvestorState(G.human);
+          checkFullTimeInvestorRetirement(G);
           if (G.human.fullTimeInvestor) {
             showToast('🌴 Retired — Full-Time Investor', `Your net worth crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} — you retired from the Casino job for good. Investing is your career now!`, false);
             return;
@@ -17226,6 +17402,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             return;
           }
           G.human.isWorkingAtCasino = true;
+          G.human.autoClockSkipShiftStartAbs = null;
           // Experience is PRESERVED across shifts now (no reset on clock-in).
           // It only resets when you quit mid-shift or go to jail.
           G.human.casinoHoursWorkedToday = 0;
@@ -17241,12 +17418,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         } else {
           if (!G.human.isWorkingAtCasino) { renderAll(); return; }
           G.human.isWorkingAtCasino = false;
+          // Manual clock-out with auto clock ON: stay out for the rest of
+          // tonight (auto resumes at the next 7:00 PM shift, no fighting).
+          if (G.human.autoClockCasino) G.human.autoClockSkipShiftStartAbs = casinoShiftStartAbs(G.day, G.minuteOfDay);
           // Quitting mid-shift immediately resets all working experience to 0!
           G.human.workExpDays = 0;
           G.human.casinoHoursWorkedToday = 0;
           showToast(
             `🛑 Quit Casino Job — Experience Reset to 0d!`,
-            `Investing across all markets is now unlocked! Your ${oldExp}d of Casino work experience was lost — if you work again later, you will start over at $10/hour ($80/day pre-tax).`,
+            `Investing across all markets is now unlocked! Your ${oldExp}d of Casino work experience was lost — if you work again later, you will start over at $10/hour ($80/day pre-tax).${G.human.autoClockCasino ? ' Auto clock stays out tonight and resumes at the next 7:00 PM shift.' : ''}`,
             true
           );
           G.human.logs.unshift(`Day ${G.day}: 🛑 Quit Casino job (lost ${oldExp}d work experience → resets to $10/hr on next shift) and resumed investing.`);
@@ -18791,7 +18971,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
               <div class="text-[11px] text-[#8A919E]">
                 <strong class="text-white">${roleTitle}</strong> • Exp: <strong class="text-amber-300 font-mono">${expDays}d</strong> • <span class="text-sky-300 font-mono">🤖 ${aiWorkingCount} AI Working</span>
                 ${retired
-                  ? `• Retired from the Casino night job (7:00 PM – 3:00 AM) at $300,000+ net worth — investing is your full-time career now!`
+                  ? `• Retired from the Casino night job (7:00 PM – 3:00 AM) at $500,000+ net worth — investing is your full-time career now!`
                   : isWorking
                   ? `• Next <strong class="text-[#00C805]">+$1/hr annual raise ($${nextHr}/hr • $${nextWage}/d, Max $1,000/d)</strong> in <strong class="text-white font-mono">${daysToNextRaise}d</strong> (Quitting mid-shift resets exp to 0d! Night shift 7:00 PM – 3:00 AM.)`
                   : `• Night shift <strong class="text-white">7:00 PM – 3:00 AM</strong> game time ($${curHr}/hour net, subject to 30% annual tax). Days stay free to invest — quitting mid-shift resets experience to 0d!`
@@ -18801,6 +18981,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             <button type="button" onclick="toggleWorkAtCasino()" class="px-3.5 py-1.5 rounded-xl font-extrabold text-xs transition ${retired ? 'bg-emerald-500 text-black' : isWorking ? 'bg-[#FF5000] hover:bg-[#ff6622] text-white' : 'bg-[#00C805] hover:bg-[#00E006] text-black'}">
               ${retired ? '🌴 Retired — Full-Time Investor' : isWorking ? '🛑 Quit Job (Resets Exp to 0d)' : `💼 Clock In: Night Shift ($${curHr}/hr Net)`}
             </button>
+            ${renderAutoClockToggle('_job')}
           `;
         }
 
@@ -30212,13 +30393,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
                   <span class="text-[10px] font-mono text-sky-300">🤖 ${aiWorkingCount} AI Rivals Working Here</span>
                 </div>
                 <div class="text-[11px] text-[#8A919E] mt-0.5">
-                  🌙 <strong class="text-white">Night shift: 7:00 PM – 3:00 AM game time.</strong> Work at the Casino for <strong class="text-[#00C805]">$${curHr}/hour net ($${curWage.toFixed(2)}/day)</strong> after living expenses (subject to 30% annual tax) — clock in only during shift hours; shifts end automatically at 3:00 AM and your days stay free to invest. Every <strong class="text-white">1 Year (252 trading days)</strong> gives a <strong class="text-amber-300">+$1/hour raise</strong> (<strong class="text-white">capped at $1,000/day</strong>). While working, <strong class="text-[#FF5000]">all new investments are locked</strong>. Experience is <strong class="text-white">kept across shifts</strong> — <strong class="text-rose-400">quitting mid-shift resets it to 0d!</strong> Cross <strong class="text-emerald-300">$300,000 net worth</strong> and you retire as a Full-Time Investor for good.
+                  🌙 <strong class="text-white">Night shift: 7:00 PM – 3:00 AM game time.</strong> Work at the Casino for <strong class="text-[#00C805]">$${curHr}/hour net ($${curWage.toFixed(2)}/day)</strong> after living expenses (subject to 30% annual tax) — clock in only during shift hours; shifts end automatically at 3:00 AM and your days stay free to invest. Every <strong class="text-white">1 Year (252 trading days)</strong> gives a <strong class="text-amber-300">+$1/hour raise</strong> (<strong class="text-white">capped at $1,000/day</strong>). While working, <strong class="text-[#FF5000]">all new investments are locked</strong>. Experience is <strong class="text-white">kept across shifts</strong> — <strong class="text-rose-400">quitting mid-shift resets it to 0d!</strong> Cross <strong class="text-emerald-300">$500,000 net worth</strong> and you retire as a Full-Time Investor for good.
                 </div>
               </div>
               <button type="button" id="btnToggleCasinoJob" onclick="toggleWorkAtCasino()" class="px-4 py-2 rounded-xl font-extrabold text-xs transition shadow-md ${retired ? 'bg-emerald-500 text-black' : isWorking ? 'bg-[#FF5000] hover:bg-[#ff6622] text-white' : 'bg-amber-400 hover:bg-amber-300 text-black'}">
                 ${retired ? '🌴 Retired — Full-Time Investor' : isWorking ? '🛑 Quit Casino Job (Loses All Exp → Resume Investing)' : `💼 Clock In: Night Shift ($${curHr}/hr Net)`}
               </button>
             </div>
+            ${renderAutoClockToggle('_casino')}
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
               <div class="p-2 rounded-lg bg-[#141820] border border-[#242A34]">
                 <div class="text-[9px] text-[#8A919E]">Current Role &amp; Net Pay (Cap $1,000/d)</div>
