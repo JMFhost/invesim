@@ -10860,7 +10860,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       window.getCasinoHourlyWage = getCasinoHourlyWage;
       function getCasinoHourlyWage(expDays) {
         const yearsWorked = Math.floor(Math.max(0, Number(expDays) || 0) / CASINO_RAISE_CYCLE_DAYS);
-        return Math.min(CASINO_MAX_DAILY_WAGE / CASINO_HOURS_PER_DAY, CASINO_BASE_HOURLY_WAGE + yearsWorked * CASINO_ANNUAL_RAISE_PER_HOUR);
+        return Math.min(CASINO_MAX_DAILY_WAGE / CASINO_HOURS_PER_DAY, (CASINO_BASE_HOURLY_WAGE + yearsWorked * CASINO_ANNUAL_RAISE_PER_HOUR) * ((typeof window.__eraWageFactor === 'function') ? window.__eraWageFactor() : 1)); /* Batch E era wage */
       }
 
       window.getCasinoDailyWage = getCasinoDailyWage;
@@ -11901,6 +11901,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!checkOptionsMarketOpenForTrading()) return;
         const st = G.stocks.find(s => s.ticker === G.activeTicker) || G.stocks[0];
         if (!st) return;
+        if (typeof window.__ownOptionBanned === 'function' && window.__ownOptionBanned(st.ticker)) {
+          showToast('⚖️ SEC Ban', 'Own-company options are banned after your insider-trading fine. Wait out the ban.', false);
+          return;
+        }
         const calc = calcStrategyPricing(selectedStrategySpec, st);
         if (!calc) return;
         const total = calc.netTotal;
@@ -11937,6 +11941,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }
         const debitCredit = total >= 0 ? `Net Debit ${fmtMoney(total)}` : `Net Credit ${fmtMoney(-total)}`;
         G.human.logs.unshift(`Day ${G.day}: ⚡ Strategy opened: ${calc.contracts}x ${calc.def.name} on ${st.ticker} (${calc.dte}d, ${calc.lotSize} sh/contract) — ${debitCredit}; max profit ${calc.maxProfit === Infinity ? 'Unlimited' : fmtMoney(calc.maxProfit)}, max loss ${fmtMoney(calc.maxLoss)}.`);
+        if (typeof window.__recordOwnOptionTrade === 'function') window.__recordOwnOptionTrade({ ticker: st.ticker, kind: 'STRATEGY ' + calc.def.name, notional: Math.abs(total) });
         showToast(`Strategy Opened — ${calc.def.name}`, `${calc.contracts}x on ${st.ticker} (${calc.dte}d). ${debitCredit}. Max profit: ${calc.maxProfit === Infinity ? 'Unlimited' : fmtMoney(calc.maxProfit)} • Max loss: ${fmtMoney(calc.maxLoss)}.`, true);
         recalculateAllNetWorths(G);
         renderAll();
@@ -14505,6 +14510,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           G.newsFeed.unshift({ day: G.day, cat: cEvent.reTierShock ? 'RISK' : 'COUNTRY', tag: '🇺🇸 COUNTRY NEWS', text: cEvent.text });
         }
 
+        /* Batch E market eras: sector rotation drift (0 in Expansion) */
+        if (typeof window.__eraSectorDrift === 'function') {
+          for (const secName of ['Technology','Healthcare','Financials','Energy','Consumer Discretionary','Industrials','Utilities','Real Estate','Materials','Communication Services','Consumer Staples']) {
+            const ed = window.__eraSectorDrift(secName);
+            if (ed) activeSectorBoost[secName] = (activeSectorBoost[secName] || 0) + ed;
+          }
+        }
+        const eraVolMult = (typeof window.__eraVolMult === 'function') ? window.__eraVolMult() : 1;
         if (G.day % 8 === 0) {
           G.macro.inflation = Number(Math.max(1.2, Math.min(8.2, G.macro.inflation + rng.normal(0, 0.35))).toFixed(1));
           const rShift = G.macro.inflation > 3.4 ? 0.25 : (G.macro.inflation < 2.2 ? -0.25 : 0);
@@ -14546,7 +14559,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
         for (let i = 0; i < G.stocks.length; i++) {
           const st = G.stocks[i];
-          if (st.isPlayerCompany) continue; /* priced by the company tick (ph-company.js) */
+          if (st.isPlayerCompany || st.isRivalCompany) continue; /* priced by the company tick (ph-company.js) */
           st.prevClose = st.price;
           const cEco = countryEconomyMap.get(st.country || 'US');
           const countryDrift = cEco ? (cEco.stockDrift || 0) : cycleDrift;
@@ -14554,7 +14567,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
           // Fast path for non-cohort unheld stocks so 14,275 stocks step in <15ms
           if ((i % 5 !== fullMathCohort) && !humanHeldTickers.has(st.ticker)) {
-            const fastVol = (st.annualVol || 0.25) / 15.87;
+            const fastVol = (st.annualVol || 0.25) / 15.87 * eraVolMult; /* Batch E era vol */
             const fastMove = countryDrift + (activeSectorBoost[st.sector] || 0) + ((rng.next() - 0.498) * fastVol * 2.1);
             st.price = Math.max(0.25, Number((st.price * (1 + fastMove)).toFixed(2)));
             st.changePct = Number((((st.price - st.prevClose) / Math.max(0.01, st.prevClose)) * 100).toFixed(2));
@@ -14564,7 +14577,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             continue;
           }
 
-          const dailyVol = st.annualVol / Math.sqrt(252);
+          const dailyVol = st.annualVol / Math.sqrt(252) * eraVolMult; /* Batch E era vol */
           const drift = countryDrift + ((st.buyPct - 50) * 0.000018) + (activeSectorBoost[st.sector] || 0);
 
           let jump = 0;
@@ -15519,8 +15532,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const scarcityBoost = (1.0 - availSupplyRatio) * 0.0018;
         const fgDemandFactor = ((G.macro.fearGreed || 55) - 50) * 0.000015;
         const ratePressure = -(G.macro.fedRate - 4.75) * 0.00008;
-        const cycleReImpact = G.macro.cyclePhase.includes('Recession') ? -0.00015
-          : (G.macro.cyclePhase.includes('Tightening') ? -0.00005 : 0.00012);
+        const cycleReImpact = (G.macro.cyclePhase.includes('Recession') ? -0.00015
+          : (G.macro.cyclePhase.includes('Tightening') ? -0.00005 : 0.00012))
+          + ((typeof window.__eraPropDrift === 'function') ? window.__eraPropDrift() : 0); /* Batch E era */
 
         let sumMult = 0;
         const tierKeys = ['MICRO', 'SFH', 'SMALL_APT', 'SINGLE_COMM', 'MEDICAL', 'WAREHOUSE', 'COMMERCIAL', 'LARGE_APT', 'HOTEL', 'TROPHY'];
@@ -15634,7 +15648,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
         for (const [ticker, pos] of Object.entries(G.human.stocks)) {
           const st = stockMap.get(ticker);
-          if (!st || st.isPlayerCompany) continue; /* player company pays quarterly dividends itself */
+          if (!st || st.isPlayerCompany || st.isRivalCompany) continue; /* company listings pay quarterly dividends themselves */
           if (pos.shares > 0 && st.divYield > 0) {
             const div = (pos.shares * st.price * (st.divYield / 100)) / 252;
             if (!applyDripReinvestment('STOCK', ticker, div, st.price)) G.human.cash += div;
@@ -16744,7 +16758,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         return 4.50;
       }
       function bondYieldForTerm(termKey) {
-        return Math.max(0.25, Math.min(15, bondCurrentFedRate() + bondTermPremiumPct(termKey)));
+        return Math.max(0.25, Math.min(15, bondCurrentFedRate() + bondTermPremiumPct(termKey) + ((typeof window.__eraRateShift === 'function') ? window.__eraRateShift() : 0))); /* Batch E era */
       }
       function bondTbillCost(face, days, yieldPct) {
         return Math.max(0.01, Number((face / (1 + (yieldPct / 100) * (days / 360))).toFixed(2)));
@@ -18635,6 +18649,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!checkOptionsMarketOpenForTrading()) return;
         const st = G.stocks.find(s => s.ticker === G.activeTicker) || G.stocks[0];
         if (!st) return;
+        if (typeof window.__ownOptionBanned === 'function' && window.__ownOptionBanned(st.ticker)) {
+          showToast('⚖️ SEC Ban', 'Own-company options are banned after your insider-trading fine. Wait out the ban.', false);
+          return;
+        }
         const strikes = getOptionStrikesForStock(st);
         const strike = strikes[selectedOptionSpec.strikeIdx] || strikes[4];
         const dte = Number(document.getElementById('optExpirySelect').value) || 30;
@@ -18683,6 +18701,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           });
           showToast('Option Written (Short)', `Collected ${fmtMoney(totalPrem)} premium writing ${contracts}x ${st.ticker} $${strike} ${selectedOptionSpec.type}.`, true);
         }
+        if (typeof window.__recordOwnOptionTrade === 'function') window.__recordOwnOptionTrade({ ticker: st.ticker, kind: selectedOptionSpec.action + ' ' + selectedOptionSpec.type, notional: totalPrem });
         recalculateAllNetWorths(G);
         renderAll();
       }
@@ -18711,6 +18730,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           showToast('Short Option Closed', `Bought back ${opt.ticker} $${opt.strike} ${opt.type} for ${fmtMoney(curVal)}.`, true);
         }
         G.human.options.splice(idx, 1);
+        if (typeof window.__recordOwnOptionTrade === 'function') window.__recordOwnOptionTrade({ ticker: opt.ticker, kind: 'CLOSE ' + opt.type, notional: curVal });
         recalculateAllNetWorths(G);
         renderAll();
       };
@@ -18808,7 +18828,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const cycEl = document.getElementById('macroCycleBadge');
         if (cycEl) {
           const phase = G.macro.cyclePhase || 'Expansion';
-          cycEl.textContent = `Cycle: ${phase}`;
+          const eraLbl = (typeof window.__eraLabel === 'function') ? window.__eraLabel() : '';
+          cycEl.textContent = eraLbl ? `Cycle: ${phase} • ${eraLbl}` : `Cycle: ${phase}`;
           const isBad = phase.includes('Recession') || phase.includes('Slump') || phase.includes('Tightening');
           cycEl.className = `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isBad ? 'bg-[#FF5000]/15 text-[#FF5000]' : 'bg-[#00C805]/15 text-[#00C805]'}`;
         }
@@ -32935,6 +32956,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           money: state.money || null,
           endgame: state.endgame || null,
           holdco: state.holdco || null,
+          livingMarket: state.livingMarket || null, /* Batch E */
           compactAi,
           commodities: state.commodities,
           compactEtfs,
@@ -33114,6 +33136,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (snap.money && typeof snap.money === 'object') base.money = snap.money;
         if (snap.endgame && typeof snap.endgame === 'object') base.endgame = snap.endgame;
         if (snap.holdco && typeof snap.holdco === 'object') base.holdco = snap.holdco;
+        if (snap.livingMarket && typeof snap.livingMarket === 'object') base.livingMarket = snap.livingMarket; /* Batch E */
         if (window.__company && typeof window.__company.relistCompanies === 'function') {
           try { window.__company.relistCompanies(base); } catch (e) {}
         }
@@ -38042,7 +38065,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var fg = num(macro.fearGreed, 55);
     var f = 0.92 + (fg / 100) * 0.16;
     if (cat && cat.rate) f -= Math.max(0, num(macro.fedRate, 4.5) - 5) * 0.012 * cat.rate;
-    return clamp(f, 0.78, 1.12);
+    return clamp(f, 0.78, 1.12) * eraCatFactor(state, cat); /* Batch E era (1 in Expansion) */
   }
   function seasonalFactor(state, cat) {
     if (!cat || !cat.season) return 1;
@@ -38149,6 +38172,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.union && co.union.contract) payroll *= 1.04; /* union benefits */
     if (co.strikeDays > 0) payroll *= 0.3;
     payroll *= loc.wageFactor;
+    payroll *= eraWageFactor(state); /* Batch E era wage level (1 in Expansion) */
     var mgrSalaries = managerSalaries(co);
     var ent = entityOf(co);
     var payrollTax = payroll * 0.04 * ent.payrollTaxFactor;
@@ -38456,6 +38480,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         var lastPrice = co.priceHist && co.priceHist.length ? co.priceHist[co.priceHist.length - 1].close : 25;
         state.stocks.push(buildListedStock(state, co, lastPrice));
       }
+      /* Batch E: rebuild listed-rival stocks from rival records */
+      (co.rivals || []).forEach(function (r) {
+        if (r.listed && r.ticker && !findStock(state, r.ticker)) {
+          var lp = r.priceHist && r.priceHist.length ? r.priceHist[r.priceHist.length - 1].close : 25;
+          state.stocks.push(buildRivalStock(state, co, r, lp));
+        }
+      });
     });
   }
   function delistCompany(state, co, reason) {
@@ -38550,7 +38581,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     for (var i = 0; i < list.length; i++) {
       if (list[i] !== selfCo && list[i].ticker === ticker && !list[i].bankrupt) return true;
     }
-    return false;
+    return rivalTickerTaken(state, ticker); /* Batch E listed rivals */
   }
   function doIpo(state, co, opts) {
     opts = opts || {};
@@ -38623,6 +38654,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (shares <= 0) return { ok: false, error: 'No public float available to buy back.' };
     var cost = r2(shares * st.price);
     co.treasury = r2(co.treasury - cost);
+    co.lastCorpActionDay = state.day; /* Batch E insider material window */
     co.sharesOut -= shares;
     st.shares = co.sharesOut;
     st.mktCap = st.price * co.sharesOut;
@@ -38647,6 +38679,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var offerPrice = r2(st.price * (1 - discount));
     var proceeds = r2(newShares * offerPrice * 0.95);
     co.sharesOut += newShares;
+    co.lastCorpActionDay = state.day; /* Batch E insider material window */
     co.treasury = r2(co.treasury + proceeds);
     co.lastSecondaryDay = state.day;
     st.price = Math.max(0.10, r2(st.price * (1 - pctOfShares * 0.0015)));
@@ -38663,6 +38696,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     refreshControl(state, co);
     if (!co.control) return { ok: false, error: 'You no longer control this company.' };
     co.divPayoutPct = pct;
+    co.lastCorpActionDay = state.day; /* Batch E insider material window */
     return { ok: true, pct: pct };
   }
 
@@ -39716,9 +39750,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* price: mean-revert to fundamental + market drift + noise + earnings jump */
     var fundamental = Math.max(0.10, equityVal / Math.max(1, co.sharesOut));
     var macro = state.macro || {};
-    var marketDrift = ((num(macro.fearGreed, 55) - 55) / 100) * 0.0012;
+    var marketDrift = ((num(macro.fearGreed, 55) - 55) / 100) * 0.0012 + eraSectorDrift(state, cat.sector);
     var reversion = clamp((fundamental / st.price - 1) * 0.035, -0.06, 0.06);
-    var noiseMove = rng.normal(0, cat.vol * 0.16);
+    var noiseMove = rng.normal(0, cat.vol * 0.16 * eraVolMult(state));
     var move = clamp(reversion + marketDrift + noiseMove + jump, -0.18, 0.22);
     st.prevClose = st.price;
     st.price = Math.max(0.10, r2(st.price * (1 + move)));
@@ -39733,6 +39767,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     st.intrinsicValue = r2(fundamental);
     st.targetPrice = r2(fundamental * 1.08);
     st.rsi = clamp(50 + st.changePct * 4, 5, 95);
+    /* Batch E: own-company option IV from fundamentals (leverage, morale, era) */
+    st.annualVol = clamp((0.18 + cat.vol * 1.1) * eraVolMult(state) * clamp(1 + (co.debt / Math.max(1, assetValue(co))) * 0.35, 1, 1.5) * clamp(1.2 - co.morale / 250, 0.85, 1.2), 0.12, 1.1);
     var bar = { day: state.day, open: st.prevClose, high: r2(Math.max(st.prevClose, st.price) * 1.004), low: r2(Math.min(st.prevClose, st.price) * 0.996), close: st.price, vol: Math.round(co.sharesOut * (0.004 + Math.abs(move) * 0.12)) };
     st.history.push(bar);
     if (st.history.length > 300) st.history.shift();
@@ -39742,12 +39778,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function processCompaniesDaily(state, rng) {
     if (!state) return;
     rng = rng || browserRng;
+    eraTick(state, rng); /* Batch E market eras (Expansion = neutral) */
     relistCompanies(state);
     var h = holdcoOf(state);
     if (h && h.listed && h.ticker && !findStock(state, h.ticker)) {
       state.stocks.push(buildHoldcoStock(state, h.priceHist.length ? h.priceHist[h.priceHist.length - 1].close : 25));
     }
-    ensureCompanies(state).slice().forEach(function (co) { tickCompany(state, co, rng); });
+    ensureCompanies(state).slice().forEach(function (co) { tickCompany(state, co, rng); livingMarketCompanyTick(state, co, rng); });
+    insiderTick(state, rng); /* Batch E SEC heat */
     holdcoTick(state, rng);
     /* money state stays absent (save-identical) until the player opts in
        or a listed company could draw an activist attack */
@@ -40133,6 +40171,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.rivals.forEach(function (r, i) { if (r.id === rivalId) idx = i; });
     if (idx < 0) return { ok: false, error: 'That rival is gone.' };
     var r = co.rivals[idx];
+    if (r.listed) return takeoverListedRival(state, co, rivalId, premiumPct, rng); /* Batch E */
     if (state.day < (r.cooldownDay || 0)) return { ok: false, error: r.name + ' will not talk until Day ' + r.cooldownDay + ' after your last offer.' };
     var premium = clamp(num(premiumPct, 30), 0, 100);
     var price = Math.round(rivalValuation(r) * (1 + premium / 100));
@@ -40256,6 +40295,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         r.price = clamp(r.price + (targetPrice - r.price) * 0.01, 0.75, 1.3);
       }
       if (r.health < 18 && rng.next() < 0.01) {
+        if (r.listed) delistRival(state, co, r, 'the company went bankrupt and shares are worthless.', 0); /* Batch E */
         pushEvent(state, co, '💀 Rival ' + r.name + ' went bankrupt and exited the ' + cat.name + ' market. Their customers are up for grabs!', true, true);
         if (co.priceWar && co.priceWar.rivalId === r.id) co.priceWar = null;
         return false;
@@ -41736,7 +41776,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
     } else {
       var fg = num(state.macro && state.macro.fearGreed, 55);
-      var mkt = (fg - 55) / 100 * 0.004 + rng.normal(0, 0.011);
+      var mkt = (fg - 55) / 100 * 0.004 + rng.normal(0, 0.011) + (eraOf(state).rev - 1) * 0.004; /* Batch E era beta */
       ret = spec.beta * mkt * f.leverage + spec.alpha / 365 + rng.normal(0, spec.vol / Math.sqrt(365));
     }
     /* financing cost on borrowed gross */
@@ -41986,11 +42026,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   var targetCache = { day: -1, list: [] };
   function activistTargets(state) {
     if (targetCache.day === state.day && targetCache.list.length) return targetCache.list;
+    var cooldowns = moneyView(state).activistCooldownUntil || {};
     var pool = (state.stocks || []).filter(function (s) {
-      return s && !s.isPlayerCompany && s.price > 0 && s.shares > 0 && s.mktCap >= 10000000 && s.mktCap <= 3000000000;
+      return s && !s.isPlayerCompany && s.price > 0 && s.shares > 0 && s.mktCap <= 3000000000 &&
+        (s.mktCap >= 10000000 || (s.isRivalCompany && s.mktCap >= 1000000)) && /* Batch E listed rivals */
+        !(cooldowns[s.ticker] && state.day < cooldowns[s.ticker]); /* unattackable names are not targets */
     });
     var scored = pool.map(function (s) { return { st: s, vuln: vulnerabilityScore(s) }; });
-    scored.sort(function (a, b) { return b.vuln - a.vuln; });
+    scored.sort(function (a, b) { return ((b.st.isRivalCompany ? 1 : 0) - (a.st.isRivalCompany ? 1 : 0)) || (b.vuln - a.vuln); }); /* Batch E: rivals first */
     /* mix: most vulnerable across sizes, not only micro-caps */
     var out = [];
     var seenTier = {};
@@ -42101,6 +42144,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       st.price = Math.max(0.10, r2(st.price * (1 + pop)));
       st.mktCap = st.price * st.shares;
       st.roe = Number((num(st.roe, 10) + rng.range(2, 6)).toFixed(1));
+      if (st.isRivalCompany) { /* Batch E: reforms land on the rival itself */
+        ensureCompanies(state).forEach(function (co) { (co.rivals || []).forEach(function (r) {
+          if (r.id === st.rivalId) { r.health = clamp(r.health + 8, 0, 100); r.sat = clamp(r.sat + 3, 0, 100); r.brand = clamp(r.brand + 4, 0, 100); }
+        }); });
+      }
       st.buyPct = clamp(num(st.buyPct, 55) + 10, 5, 95);
       if (c.demand === 'dividend' || c.demand === 'buyback') {
         var cashBack = Math.round(Math.min(c.shares, num(state.human.stocks[c.ticker] && state.human.stocks[c.ticker].shares)) * st.price * (c.demand === 'dividend' ? 0.03 : 0.05));
@@ -44681,6 +44729,573 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       points >= 200 ? 'C' : points >= 125 ? 'D' : points > 0 ? 'F' : '—';
   }
 
+
+  /* =========================================================================
+     LIVING MARKET (Dec 28, 2026) — Batch E. Jesse "Do all" Dec 27:
+     (1) LISTED RIVAL COMPANIES — rivals IPO when they qualify, trade in
+         Stocks, pay earnings/dividends, can be bought/shorted/activist-
+         attacked/taken over, delist or go bankrupt.
+     (2) OPTIONS ON YOUR OWN COMPANY — chain already prices any ticker via
+         pristine Black-Scholes; Batch E adds fundamentals-driven vol and
+         an insider-trading risk mechanic (SEC heat/fines/ban).
+     (3) MARKET ERAS — macro regimes cycling over game-years with sector
+         rotation; effects on company revenue, stock drift/vol, fund
+         returns, property drift, bond yields, wages.
+     Migration-inert: state.livingMarket is absent until the first daily
+     tick (time trigger) or first own-company option trade; the starting
+     era (Expansion) has every factor exactly neutral, so untouched-save
+     economics are byte-identical to the pre-Batch-E engine. Rival listed
+     fields appear only at a rival IPO. Scenarios override eras (all era
+     factors collapse to neutral while a scenario is active).
+     Pristine hooks (documented): stock-loop + dividend-loop skip
+     isRivalCompany; era sector drift/vol merged into the daily stock
+     tick; era property drift; bondYieldForTerm era shift; casino wage
+     era factor; insider hook calls in executeOptionOrder /
+     closeHumanOptionPosition / executeStrategyOrder + own-option ban
+     check; snapshot/restore of state.livingMarket; macro badge era label.
+     ========================================================================= */
+  var ERAS = {
+    expansion:  { name: 'Expansion', icon: '🌱', dur: [720, 1260], rev: 1.00, wage: 1.00, vol: 1.00, rateShift: 0,     propDrift: 0,        fg: 55, sectors: {}, blurb: 'Steady growth. The baseline economy — no era tailwind or headwind.' },
+    bull:       { name: 'Bull Market', icon: '🐂', dur: [540, 1080], rev: 1.06, wage: 1.03, vol: 0.90, rateShift: 0.25,  propDrift: 0.00020,  fg: 68, sectors: { 'Technology': 0.0006, 'Communication Services': 0.0004, 'Consumer Discretionary': 0.0004, 'Financials': 0.0003, 'Consumer Staples': -0.0002, 'Utilities': -0.0002 }, blurb: 'Risk-on: growth sectors lead, company revenue +6%, wages creep up.' },
+    mania:      { name: 'Bull Mania', icon: '🚀', dur: [360, 720],  rev: 1.09, wage: 1.05, vol: 1.25, rateShift: 0.50,  propDrift: 0.00035,  fg: 82, sectors: { 'Technology': 0.0010, 'Communication Services': 0.0007, 'Financials': 0.0005, 'Consumer Discretionary': 0.0005, 'Consumer Staples': -0.0004, 'Utilities': -0.0004, 'Healthcare': -0.0002 }, blurb: 'Euphoria. Everything rips, volatility rises, and the fall gets closer.' },
+    correction: { name: 'Correction', icon: '📉', dur: [270, 540],  rev: 0.97, wage: 1.00, vol: 1.35, rateShift: -0.25, propDrift: -0.00010, fg: 38, sectors: { 'Technology': -0.0006, 'Consumer Discretionary': -0.0004, 'Consumer Staples': 0.0002, 'Utilities': 0.0002, 'Healthcare': 0.0001 }, blurb: 'A sharp pullback. Defensives hold up; growth gets repriced.' },
+    bear:       { name: 'Bear Market', icon: '🐻', dur: [450, 900],  rev: 0.93, wage: 0.98, vol: 1.50, rateShift: -0.50, propDrift: -0.00030, fg: 28, sectors: { 'Technology': -0.0007, 'Consumer Discretionary': -0.0007, 'Real Estate': -0.0006, 'Consumer Staples': 0.0003, 'Utilities': 0.0003, 'Healthcare': 0.0002 }, blurb: 'Sustained decline. Company revenue -7%, property slides, cash is king.' },
+    recession:  { name: 'Recession', icon: '🌧️', dur: [360, 720],  rev: 0.90, wage: 0.96, vol: 1.60, rateShift: -1.00, propDrift: -0.00045, fg: 20, sectors: { 'Consumer Discretionary': -0.0008, 'Industrials': -0.0007, 'Real Estate': -0.0007, 'Financials': -0.0006, 'Consumer Staples': 0.0002, 'Utilities': 0.0002, 'Healthcare': 0.0001 }, blurb: 'The economy contracts. Revenue -10%, wages fall, rates get cut hard.' },
+    recovery:   { name: 'Recovery', icon: '🌤️', dur: [450, 900],  rev: 1.04, wage: 1.01, vol: 1.10, rateShift: -0.25, propDrift: 0.00015,  fg: 58, sectors: { 'Industrials': 0.0005, 'Consumer Discretionary': 0.0005, 'Financials': 0.0004, 'Real Estate': 0.0004, 'Technology': 0.0003 }, blurb: 'The healing phase. Cyclicals lead the way back up.' },
+    stagflation:{ name: 'Stagflation', icon: '🔥', dur: [450, 900],  rev: 0.95, wage: 1.04, vol: 1.40, rateShift: 1.25,  propDrift: -0.00005, fg: 32, sectors: { 'Energy': 0.0006, 'Materials': 0.0005, 'Consumer Staples': 0.0002, 'Technology': -0.0005, 'Consumer Discretionary': -0.0005, 'Real Estate': -0.0004 }, blurb: 'Inflation with no growth. Energy wins, rates spike, margins squeeze.' }
+  };
+  var ERA_TRANSITIONS = {
+    expansion: [['bull', 0.45], ['mania', 0.20], ['correction', 0.20], ['stagflation', 0.15]],
+    bull: [['mania', 0.35], ['correction', 0.35], ['expansion', 0.30]],
+    mania: [['correction', 0.55], ['bear', 0.30], ['expansion', 0.15]],
+    correction: [['recovery', 0.45], ['bear', 0.30], ['expansion', 0.25]],
+    bear: [['recession', 0.40], ['recovery', 0.60]],
+    recession: [['recovery', 0.75], ['bear', 0.25]],
+    recovery: [['expansion', 0.70], ['bull', 0.30]],
+    stagflation: [['recession', 0.40], ['correction', 0.30], ['recovery', 0.30]]
+  };
+  /* category revenue sensitivity to the era (1 = full era rev factor) */
+  var ERA_CAT_SENS = {
+    grocery: 0.35, pharmacy: 0.4, medcourier: 0.45, daycare: 0.5, tutoring: 0.55,
+    cleaning: 0.7, salon: 0.85, courier: 1.0, gigcourier: 1.15, lastmile: 1.05,
+    landscaping: 1.0, autorepair: 0.8, retail: 1.3, fitness: 1.1, petcare: 0.8,
+    restaurant: 1.25, coffee: 1.1, bakery: 0.8, bar: 1.2, farming: 0.6, fishing: 0.7,
+    construction: 1.35, realestate: 1.35, propertymgmt: 0.9, hotel: 1.4,
+    cardealership: 1.35, carrental: 1.2, taxi: 1.0, trucking: 1.1,
+    lawfirm: 0.75, accounting: 0.7, insurance: 0.8, bank: 1.15, dental: 0.5,
+    tech: 1.45, gamestudio: 1.3, media: 1.25, movie: 1.3, music: 1.15,
+    fashion: 1.3, jewelry: 1.4, manufacturing: 1.2, mining: 1.1, oilgas: 1.0,
+    solar: 1.25, airlines: 1.4, shipping: 1.15, sports: 1.3, casino: 1.25, space: 1.5
+  };
+  function eraOf(state) {
+    if (!state || !state.livingMarket || !ERAS[state.livingMarket.era]) return ERAS.expansion;
+    return ERAS[state.livingMarket.era];
+  }
+  function eraIdOf(state) {
+    return (state && state.livingMarket && ERAS[state.livingMarket.era]) ? state.livingMarket.era : 'expansion';
+  }
+  function eraActive(state) { return !!(state && state.livingMarket && !scenarioOf(state)); }
+  function eraCatFactor(state, cat) {
+    if (!eraActive(state) || !cat) return 1;
+    var era = eraOf(state);
+    if (era.rev === 1) return 1;
+    var sens = ERA_CAT_SENS[cat.id] !== undefined ? ERA_CAT_SENS[cat.id] : 1;
+    return clamp(1 + (era.rev - 1) * sens, 0.8, 1.2);
+  }
+  function eraWageFactor(state) { return eraActive(state) ? eraOf(state).wage : 1; }
+  function eraVolMult(state) { return eraActive(state) ? eraOf(state).vol : 1; }
+  function eraRateShift(state) { return eraActive(state) ? eraOf(state).rateShift : 0; }
+  function eraPropDrift(state) { return eraActive(state) ? eraOf(state).propDrift : 0; }
+  function eraSectorDrift(state, sector) {
+    if (!eraActive(state)) return 0;
+    return eraOf(state).sectors[sector] || 0;
+  }
+  function ensureLivingMarket(state, rng) {
+    if (!state) return null;
+    if (!state.livingMarket || typeof state.livingMarket !== 'object') {
+      /* deterministic first era length: creating the state must not
+         consume sim RNG (untouched-save economics stay byte-identical) */
+      state.livingMarket = {
+        era: 'expansion', eraSinceDay: state.day || 1,
+        eraEndsDay: (state.day || 1) + 900,
+        eraHistory: [],
+        insider: { heat: 0, investigations: 0, finesPaid: 0, banUntilDay: 0, flaggedNotional: 0, trades: [] }
+      };
+    }
+    var lm = state.livingMarket;
+    if (!ERAS[lm.era]) lm.era = 'expansion';
+    if (!Array.isArray(lm.eraHistory)) lm.eraHistory = [];
+    if (!lm.insider || typeof lm.insider !== 'object')
+      lm.insider = { heat: 0, investigations: 0, finesPaid: 0, banUntilDay: 0, flaggedNotional: 0, trades: [] };
+    if (!Array.isArray(lm.insider.trades)) lm.insider.trades = [];
+    return lm;
+  }
+  /* non-mutating view for renders */
+  function livingMarketView(state) {
+    if (state && state.livingMarket) return state.livingMarket;
+    return { era: 'expansion', eraSinceDay: state ? state.day : 1, eraEndsDay: 0, eraHistory: [],
+      insider: { heat: 0, investigations: 0, finesPaid: 0, banUntilDay: 0, flaggedNotional: 0, trades: [] } };
+  }
+  function eraEvent(state, text, good) {
+    if (state.newsFeed) {
+      state.newsFeed.unshift({ day: state.day, cat: 'MARKET', tag: '🌐 MARKET ERA', text: text });
+      if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+    }
+    logHuman(state, text);
+  }
+  function eraTick(state, rng) {
+    if (scenarioOf(state)) return; /* scripted scenario arcs override eras */
+    var lm = ensureLivingMarket(state, rng);
+    var era = ERAS[lm.era];
+    /* sentiment drifts toward the era's fear/greed anchor */
+    if (state.macro && typeof state.macro.fearGreed === 'number' && lm.era !== 'expansion') {
+      var fg = state.macro.fearGreed;
+      state.macro.fearGreed = Math.round(clamp(fg + clamp(era.fg - fg, -1, 1) * 0.25, 5, 98));
+    }
+    if (state.day < lm.eraEndsDay) return;
+    var opts = ERA_TRANSITIONS[lm.era] || ERA_TRANSITIONS.expansion;
+    var roll = rng.next(), next = opts[opts.length - 1][0], acc = 0;
+    for (var i = 0; i < opts.length; i++) { acc += opts[i][1]; if (roll < acc) { next = opts[i][0]; break; } }
+    lm.eraHistory.push({ era: lm.era, fromDay: lm.eraSinceDay, toDay: state.day });
+    if (lm.eraHistory.length > 24) lm.eraHistory.shift();
+    lm.era = next;
+    lm.eraSinceDay = state.day;
+    lm.eraEndsDay = state.day + rng.int(ERAS[next].dur[0], ERAS[next].dur[1]);
+    if (state.macro && typeof state.macro.fedRate === 'number') {
+      state.macro.fedRate = Number(clamp(state.macro.fedRate + ERAS[next].rateShift * 0.4, 1.5, 9).toFixed(2));
+    }
+    eraEvent(state, ERAS[next].icon + ' MARKET ERA: ' + ERAS[next].name + ' — ' + ERAS[next].blurb,
+      ['expansion', 'bull', 'recovery'].indexOf(next) >= 0);
+  }
+
+  /* ---------- listed rival companies ---------- */
+  var RIVAL_CEO_NAMES = ['Marcus Vale', 'Priya Nair', 'Tom Beckett', 'Lena Ortiz', 'Victor Chen', 'Sara Lindqvist', 'Omar Haddad', 'Grace Liu', 'Hank Mercer', 'Ivy Zhao'];
+  function rivalDailyProfit(state, co, r) {
+    var cat = CAT_MAP[co.catId];
+    if (!cat) return 0;
+    var postureF = r.posture === 'quality' ? 1.08 : r.posture === 'price' ? 0.92 : r.posture === 'brand' ? 1.03 : 1;
+    return r.assets * catRoi(cat) / 365 * clamp(r.health / 60, 0.35, 1.45) * postureF * eraCatFactor(state, cat);
+  }
+  function rivalFundamental(state, co, r) {
+    return rivalValuation(r) + Math.max(0, num(r.treasury));
+  }
+  function rivalTickerFor(state, r) {
+    var base = r.name.replace(/[^A-Za-z ]/g, '').split(' ')
+      .map(function (w) { return w[0] || ''; }).join('').toUpperCase().slice(0, 4) || 'RIV';
+    var cand = base, n = 0;
+    while (tickerTaken(state, cand, null) || rivalTickerTaken(state, cand)) {
+      n++;
+      cand = (base + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[n % 26]).slice(0, 5);
+      if (n > 60) { cand = 'RV' + n; break; }
+    }
+    return cand;
+  }
+  function rivalTickerTaken(state, ticker) {
+    var found = false;
+    ensureCompanies(state).forEach(function (co) {
+      (co.rivals || []).forEach(function (r) { if (r.listed && r.ticker === ticker) found = true; });
+    });
+    return found;
+  }
+  function buildRivalStock(state, co, r, price) {
+    var cat = CAT_MAP[co.catId];
+    var mktCap = price * r.sharesOut;
+    var tier = mktCap >= 2e11 ? 'MEGA' : mktCap >= 1e10 ? 'LARGE' : mktCap >= 2e9 ? 'MID' : mktCap >= 3e8 ? 'SMALL' : 'MINI';
+    var annProfit = Math.max(0, rivalDailyProfit(state, co, r)) * 365;
+    var eps = r.sharesOut ? annProfit / r.sharesOut : 0;
+    return {
+      id: 920000 + Math.abs(hashSeed(r.id)) % 70000,
+      country: 'US', countryName: 'United States', countryFlag: '🇺🇸', exchange: 'NASDAQ',
+      ticker: r.ticker, name: r.name, tier: tier,
+      sector: cat.sector, subIndustry: cat.name, hqCity: PLACE_MAP[r.city] ? PLACE_MAP[r.city].name : 'Your City',
+      ceoName: r.ceoName || 'Rival CEO',
+      employees: Math.max(1, Math.round(r.assets / 10000 * cat.emp)),
+      foundedYear: 2026, yearsInBusiness: Math.max(0, Math.floor((state.day - r.bornDay) / 365)),
+      yearlyHistory: [], price: r2(price), prevClose: r2(price), changePct: 0,
+      high52: r2(price), low52: r2(price), shares: r.sharesOut, mktCap: mktCap,
+      pe: eps > 0.01 ? Number((price / eps).toFixed(1)) : 0, pb: 2.5,
+      eps: Number(eps.toFixed(2)), bookValPerShare: r2(price / 2.5),
+      annualDivPerShare: 0, divYield: 0, payoutRatio: (r.divPayoutPct || 0) / 100, divGrowthYears: 0,
+      isDividendTrap: false, quarterlyReports: [],
+      revGrowth: Math.round(clamp((r.health - 45) * 0.6, -15, 45)),
+      grossMargin: Math.min(0.85, cat.margin + 0.25), netMargin: cat.margin * clamp(r.health / 65, 0.3, 1.3),
+      roe: Math.round(clamp(4 + r.health * 0.22, 1, 30)),
+      debtToEquity: Number(clamp(1.6 - r.health / 80, 0.2, 2.5).toFixed(2)),
+      beta: clamp(0.7 + cat.vol * 1.6, 0.5, 2.2), annualVol: clamp(0.18 + cat.vol * 1.1, 0.15, 0.85),
+      shortInterest: 4, rsi: 55,
+      buyPct: Math.round(clamp(38 + r.health * 0.45, 15, 88)),
+      rating: r.health >= 65 ? 'Buy' : r.health >= 45 ? 'Hold' : 'Sell',
+      targetPrice: r2(price * 1.08), intrinsicValue: r2(price),
+      sentimentBias: 0, sentimentBiasDays: 0,
+      earningsDays: 90, isRecentIpo: true, ipoDay: r.ipoDay || state.day,
+      history: (r.priceHist && r.priceHist.length ? r.priceHist.slice() :
+        [{ day: state.day, open: r2(price), high: r2(price), low: r2(price), close: r2(price), vol: Math.round(r.sharesOut * 0.01) }]),
+      isRivalCompany: true, rivalId: r.id, companyId: co.id
+    };
+  }
+  function rivalIpoEligible(state, co, r) {
+    return !r.listed && state.day - r.bornDay >= 180 && r.health >= 55 && r.sat >= 50 &&
+      rivalValuation(r) >= 1000000 && state.day >= (r.ipoCooldownDay || 0);
+  }
+  function rivalIpo(state, co, r, rng) {
+    rng = rng || browserRng;
+    var val = rivalValuation(r);
+    var price = 25;
+    var s0 = Math.max(10000, Math.round(val / price));
+    price = r2(val / s0);
+    var primaryShares = Math.round(s0 * 0.15 / 0.85);
+    var raise = primaryShares * price * 0.95;
+    r.ticker = rivalTickerFor(state, r);
+    r.listed = true;
+    r.ipoDay = state.day;
+    r.sharesOut = s0 + primaryShares;
+    r.treasury = r2(num(r.treasury) + raise);
+    r.assets = Math.round(r.assets + raise * 0.7); /* IPO money invested in the business */
+    r.lastEarningsDay = state.day;
+    r.qProfitAccum = 0;
+    var pers = r.posture === 'quality' ? 'steady' : r.posture === 'price' ? 'cost' : r.posture === 'brand' ? 'empire' : 'growth';
+    r.ceoPersonality = pers;
+    r.ceoName = rng.pick(RIVAL_CEO_NAMES);
+    r.divPayoutPct = { steady: 40, cost: 50, growth: 10, empire: 20 }[pers];
+    r.priceHist = [{ day: state.day, open: price, high: price, low: price, close: price, vol: Math.round(r.sharesOut * 0.06) }];
+    state.stocks.push(buildRivalStock(state, co, r, price));
+    pushEvent(state, co, '🔔 RIVAL IPO: ' + r.name + ' listed as ' + r.ticker + ' at ' + fmtMoney(price) + '/share (' + fmtCompact(price * r.sharesOut) + ' market cap). CEO ' + r.ceoName + ' (' + CEO_PERSONALITIES[pers].name + '). You can buy, short, or activist-attack them in Stocks.', false, true);
+    logHuman(state, '🔔 Rival ' + r.name + ' IPO\'d as ' + r.ticker + ' at ' + fmtMoney(price) + '.');
+    return { ok: true, ticker: r.ticker, price: price, sharesOut: r.sharesOut };
+  }
+  /* delist a rival listing; payoutPerShare > 0 pays long holders (takeover /
+     go-private), 0 = bankruptcy wipe. Shorts settle at payoutPerShare. */
+  function delistRival(state, co, r, reason, payoutPerShare) {
+    if (!r.listed) return;
+    var ticker = r.ticker;
+    var st = findStock(state, ticker);
+    var pos = state.human.stocks && state.human.stocks[ticker];
+    if (pos && num(pos.shares) !== 0) {
+      var sh = num(pos.shares);
+      if (sh > 0 && payoutPerShare > 0) {
+        var proceeds = r2(sh * payoutPerShare);
+        state.human.cash = r2(state.human.cash + proceeds);
+        if (state.human.taxLedger) state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + (proceeds - sh * num(pos.avgPrice));
+        logHuman(state, '💵 ' + r.name + ' (' + ticker + ') delisted: your ' + sh.toLocaleString() + ' shares paid out ' + fmtMoney(proceeds, 0) + '.');
+      } else if (sh < 0) {
+        var cover = r2(Math.abs(sh) * payoutPerShare);
+        state.human.cash = r2(state.human.cash - cover);
+        if (state.human.taxLedger) state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + (Math.abs(sh) * num(pos.avgPrice) - cover);
+        logHuman(state, '💵 ' + r.name + ' (' + ticker + ') delisted: short covered for ' + fmtMoney(cover, 0) + '.');
+      } else if (sh > 0) {
+        if (state.human.taxLedger) state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) - sh * num(pos.avgPrice);
+        logHuman(state, '💀 ' + r.name + ' (' + ticker + ') delisted worthless: your ' + sh.toLocaleString() + ' shares are gone.');
+      }
+      delete state.human.stocks[ticker];
+    }
+    if (st) {
+      var idx = state.stocks.indexOf(st);
+      if (idx >= 0) state.stocks.splice(idx, 1);
+      (state.aiPlayers || []).forEach(function (ai) {
+        var p = ai.stocks && ai.stocks[ticker];
+        if (p && payoutPerShare > 0 && num(p.shares) > 0) ai.cash = r2(num(ai.cash) + p.shares * payoutPerShare);
+        if (ai.stocks) delete ai.stocks[ticker];
+      });
+      (state.etfs || []).forEach(function (etf) {
+        if (etf.holdings) etf.holdings = etf.holdings.filter(function (h) { return h.ticker !== ticker; });
+      });
+      if (state.activeTicker === ticker && state.stocks[0]) state.activeTicker = state.stocks[0].ticker;
+    }
+    r.listed = false;
+    r.ticker = null;
+    r.sharesOut = 0;
+    r.priceHist = [];
+    if (reason) pushEvent(state, co, r.name + ' (' + ticker + ') delisted: ' + reason, payoutPerShare > 0, true);
+  }
+  function mergeRivalInto(state, co, r) {
+    var cat = CAT_MAP[co.catId];
+    var topOwned = 0;
+    for (var k = 6; k >= 0; k--) if ((co.tiers[k] || 0) > 0) { topOwned = k; break; }
+    var remaining = r.assets;
+    var addedTiers = 0;
+    for (var kk = Math.min(6, topOwned + 1); kk >= 0 && remaining > 0; kk--) {
+      var cost = tierCost(cat, kk);
+      var n = Math.floor(remaining / cost);
+      if (n > 0) { co.tiers[kk] = (co.tiers[kk] || 0) + n; addedTiers += n; remaining -= n * cost; }
+    }
+    if (addedTiers === 0) { co.tiers[0] = (co.tiers[0] || 0) + 1; addedTiers = 1; }
+    var rivalStaff = Math.max(1, Math.round(r.assets / 10000 * cat.emp * 0.8));
+    co.staff.workers.standard += rivalStaff;
+    var hasCity = co.locations.some(function (l) { return l.id === r.city; });
+    if (!hasCity && PLACE_MAP[r.city]) co.locations.push({ id: r.city, level: 1, sinceDay: state.day });
+    var idx = co.rivals.indexOf(r);
+    if (idx >= 0) co.rivals.splice(idx, 1);
+    return { addedTiers: addedTiers, staffMerged: rivalStaff };
+  }
+  function playerRivalShares(state, r) {
+    if (!r.listed || !r.ticker) return 0;
+    var pos = state.human.stocks && state.human.stocks[r.ticker];
+    return pos ? num(pos.shares) : 0;
+  }
+  function playerRivalStakePct(state, r) {
+    if (!r.listed || !r.sharesOut) return 0;
+    return Math.max(0, playerRivalShares(state, r)) / r.sharesOut * 100;
+  }
+  /* hostile/friendly takeover of a LISTED rival at a premium to current
+     market value (repriced at execution — no stale-offer drain). Player's
+     own stake is paid out at the offer price like every other holder. */
+  function takeoverListedRival(state, co, rivalId, premiumPct, rng) {
+    ensureEmpire(co, state);
+    rng = rng || browserRng;
+    var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
+    var r = null;
+    co.rivals.forEach(function (x) { if (x.id === rivalId) r = x; });
+    if (!r) return { ok: false, error: 'That rival is gone.' };
+    if (!r.listed) return { ok: false, error: r.name + ' is private — use a buyout offer.' };
+    if (state.day < (r.cooldownDay || 0)) return { ok: false, error: r.name + ' board will not talk until Day ' + r.cooldownDay + '.' };
+    var st = findStock(state, r.ticker);
+    if (!st) return { ok: false, error: 'Listing not found.' };
+    var premium = clamp(num(premiumPct, 30), 0, 100);
+    var equityValue = Math.max(st.mktCap, rivalFundamental(state, co, r));
+    var price = Math.round(equityValue * (1 + premium / 100));
+    var perShare = price / Math.max(1, r.sharesOut);
+    var integration = Math.round(price * 0.03);
+    var stakePct = playerRivalStakePct(state, r);
+    /* controlling stake = forced merger, board cannot refuse */
+    var forced = stakePct > 50;
+    var minorityCost = forced ? Math.round((r.sharesOut - Math.max(0, playerRivalShares(state, r))) * perShare) : price;
+    var total = minorityCost + integration;
+    if (co.treasury < total) return { ok: false, error: 'Takeover needs ' + fmtMoney(total, 0) + ' treasury (has ' + fmtMoney(co.treasury, 0) + ').' };
+    if (!forced) {
+      var acceptProb = clamp(0.10 + (premium / 100) * 0.8 + (50 - r.health) / 100 * 0.3 + stakePct * 0.006, 0.05, 0.95);
+      if (rng.next() >= acceptProb) {
+        r.cooldownDay = state.day + 45;
+        st.price = Math.max(0.10, r2(st.price * 1.06)); /* bid speculation pop */
+        st.mktCap = st.price * r.sharesOut;
+        pushEvent(state, co, '🤝 ' + r.name + ' board REJECTED your ' + premium + '%-premium takeover bid (' + fmtCompact(price) + '). The stock popped on bid speculation.', false, true);
+        return { ok: true, accepted: false, price: price, acceptProb: acceptProb };
+      }
+    }
+    co.treasury = r2(co.treasury - total);
+    var name = r.name, ticker = r.ticker;
+    delistRival(state, co, r, 'acquired by ' + co.name + ' at ' + fmtMoney(perShare) + '/share (+' + premium + '% premium).', perShare);
+    co.brand = clamp(co.brand + r.brand * 0.15, 0, 100); /* customer/brand synergy */
+    co.sat = clamp((co.sat + r.sat) / 2 + 2, 0, 100);
+    var merged = mergeRivalInto(state, co, r);
+    var shareAfter = marketShares(state, co).player;
+    var fine = 0;
+    if (shareAfter > 0.45) {
+      co.antitrustStrikes += 1;
+      fine = Math.round(price * 0.02);
+      co.treasury = r2(co.treasury - fine);
+      pushEvent(state, co, '🏛️ Antitrust regulators fined the ' + name + ' takeover ' + fmtCompact(fine) + ' — you now hold ' + Math.round(shareAfter * 100) + '% of the market (strike ' + co.antitrustStrikes + '/3).', false, true);
+    }
+    pushEvent(state, co, '🤝 TAKEOVER: ' + co.name + ' acquired listed rival ' + name + ' (' + ticker + ') for ' + fmtCompact(price) + '. Market share now ' + Math.round(shareAfter * 100) + '%.', true, true);
+    logHuman(state, '🤝 ' + co.name + ' took over ' + name + ' (' + ticker + ') for ' + fmtMoney(price, 0) + ' equity value.');
+    return { ok: true, accepted: true, price: price, total: total, perShare: perShare, forced: forced, shareAfter: shareAfter, fine: fine, addedTiers: merged.addedTiers };
+  }
+  function tickListedRival(state, co, r, rng) {
+    var st = findStock(state, r.ticker);
+    if (!st) { /* listing lost (restore edge): rebuild */
+      var last = r.priceHist && r.priceHist.length ? r.priceHist[r.priceHist.length - 1].close : 25;
+      st = buildRivalStock(state, co, r, last);
+      state.stocks.push(st);
+    }
+    var cat = CAT_MAP[co.catId];
+    var dailyProfit = rivalDailyProfit(state, co, r) * (1 + rng.normal(0, cat.vol * 0.5));
+    r.qProfitAccum = num(r.qProfitAccum) + dailyProfit;
+    r.treasury = r2(num(r.treasury) + dailyProfit);
+    var jump = 0;
+    if (state.day - (r.lastEarningsDay || r.ipoDay || state.day) >= 90) {
+      var qProfit = num(r.qProfitAccum);
+      var expected = Math.max(1, rivalDailyProfit(state, co, r) * 90);
+      var surprise = clamp(((qProfit - expected) / expected) * 100, -80, 120);
+      jump = clamp(surprise * 0.004, -0.25, 0.30);
+      var epsQ = r.sharesOut ? qProfit / r.sharesOut : 0;
+      st.eps = Number((epsQ * 4).toFixed(2));
+      st.quarterlyReports.unshift({
+        quarterLabel: 'Day ' + state.day, epsEst: Number((expected / r.sharesOut).toFixed(2)),
+        epsActual: Number(epsQ.toFixed(2)), surprisePct: Number(surprise.toFixed(1)),
+        revMillions: Number((expected / Math.max(0.05, cat.margin) / 1e6).toFixed(1)),
+        guidance: surprise >= 5 ? 'Raised Guidance' : (surprise <= -5 ? 'Lowered Guidance' : 'Reaffirmed Guidance'),
+        divAction: r.divPayoutPct > 0 ? 'Dividend ' + r.divPayoutPct + '% payout' : 'No Dividend',
+        stockMovePct: Number((jump * 100).toFixed(2))
+      });
+      if (st.quarterlyReports.length > 8) st.quarterlyReports.length = 8;
+      pushEvent(state, co, r.name + ' (' + r.ticker + ') quarterly earnings: profit ' + fmtCompact(qProfit) + ' (' + (surprise >= 0 ? '+' : '') + surprise.toFixed(1) + '% vs expected).', surprise >= 0, Math.abs(surprise) > 25);
+      if (qProfit > 0 && r.divPayoutPct > 0) {
+        var totalDiv = Math.min(Math.max(0, num(r.treasury)) * 0.9, qProfit * r.divPayoutPct / 100);
+        if (totalDiv > 0) {
+          var perShare = totalDiv / r.sharesOut;
+          r.treasury = r2(num(r.treasury) - totalDiv);
+          var humanShares = Math.max(0, playerRivalShares(state, r));
+          var humanDiv = perShare * humanShares;
+          if (humanDiv > 0) {
+            state.human.cash = r2(state.human.cash + humanDiv);
+            if (state.human.taxLedger) state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + humanDiv;
+            achFlag(state, 'dividend');
+            logHuman(state, '💵 ' + r.name + ' dividend: +' + fmtMoney(humanDiv) + ' (' + fmtMoney(perShare, 3) + '/share).');
+          }
+          var shortShares = Math.min(0, playerRivalShares(state, r));
+          if (shortShares < 0) {
+            var owed = perShare * Math.abs(shortShares);
+            state.human.cash = r2(state.human.cash - owed);
+            logHuman(state, '💵 ' + r.name + ' dividend: you owe ' + fmtMoney(owed) + ' on your short position.');
+          }
+          (state.aiPlayers || []).forEach(function (ai) {
+            var pos = ai.stocks && ai.stocks[r.ticker];
+            if (pos && pos.shares > 0) ai.cash = r2(num(ai.cash) + perShare * pos.shares);
+          });
+          st.annualDivPerShare = Number((perShare * 4).toFixed(3));
+          pushEvent(state, co, r.name + ' paid a dividend of ' + fmtMoney(perShare, 3) + '/share (' + fmtCompact(totalDiv) + ' total).', true, false);
+        }
+      } else {
+        st.annualDivPerShare = 0;
+      }
+      /* CEO personality steers the rival */
+      var pers = CEO_PERSONALITIES[r.ceoPersonality] || CEO_PERSONALITIES.steady;
+      r.price = clamp(r.price + (pers.price - r.price) * 0.15, 0.75, 1.3);
+      r.quality = clamp(r.quality + (pers.quality - r.quality) * 0.15, 0, 3);
+      r.brand = clamp(r.brand + (pers.mkt - 1) * 3, 0, 100);
+      r.lastEarningsDay = state.day;
+      r.qProfitAccum = 0;
+    }
+    var fundamental = Math.max(0.10, rivalFundamental(state, co, r) / Math.max(1, r.sharesOut));
+    var macro = state.macro || {};
+    var marketDrift = ((num(macro.fearGreed, 55) - 55) / 100) * 0.0012 + eraSectorDrift(state, cat.sector);
+    var reversion = clamp((fundamental / st.price - 1) * 0.035, -0.06, 0.06);
+    var noiseMove = rng.normal(0, cat.vol * 0.16 * eraVolMult(state));
+    var move = clamp(reversion + marketDrift + noiseMove + jump, -0.18, 0.22);
+    st.prevClose = st.price;
+    st.price = Math.max(0.10, r2(st.price * (1 + move)));
+    st.changePct = Number((((st.price - st.prevClose) / Math.max(0.01, st.prevClose)) * 100).toFixed(2));
+    st.shares = r.sharesOut;
+    st.mktCap = st.price * r.sharesOut;
+    if (st.price > st.high52) st.high52 = st.price;
+    if (st.price < st.low52) st.low52 = st.price;
+    st.employees = Math.max(1, Math.round(r.assets / 10000 * cat.emp));
+    st.divYield = st.annualDivPerShare > 0 ? Number(((st.annualDivPerShare / st.price) * 100).toFixed(2)) : 0;
+    st.pe = st.eps > 0.01 ? Number((st.price / st.eps).toFixed(1)) : 0;
+    st.intrinsicValue = r2(fundamental);
+    st.targetPrice = r2(fundamental * 1.08);
+    st.rsi = clamp(50 + st.changePct * 4, 5, 95);
+    st.roe = Math.round(clamp(4 + r.health * 0.22, 1, 30));
+    st.buyPct = Math.round(clamp(38 + r.health * 0.45, 15, 88));
+    st.annualVol = clamp((0.18 + cat.vol * 1.1) * eraVolMult(state) * clamp(1.25 - r.health / 200, 0.8, 1.25), 0.12, 1.1);
+    var bar = { day: state.day, open: st.prevClose, high: r2(Math.max(st.prevClose, st.price) * 1.004), low: r2(Math.min(st.prevClose, st.price) * 0.996), close: st.price, vol: Math.round(r.sharesOut * (0.004 + Math.abs(move) * 0.12)) };
+    st.history.push(bar);
+    if (st.history.length > 300) st.history.shift();
+    if (!Array.isArray(r.priceHist)) r.priceHist = [];
+    r.priceHist.push(bar);
+    if (r.priceHist.length > 180) r.priceHist.shift();
+    /* distressed delisting: tiny cap + weak health -> go private, holders paid */
+    if (st.mktCap < 400000 && r.health < 35 && rng.next() < 0.02) {
+      var payout = r2(st.price * 1.1);
+      delistRival(state, co, r, 'taken private by its board at ' + fmtMoney(payout) + '/share after a long slump.', payout);
+      r.ipoCooldownDay = state.day + 365;
+      r.treasury = 0;
+    }
+  }
+  function livingMarketCompanyTick(state, co, rng) {
+    if (!co || co.bankrupt) return;
+    ensureEmpire(co, state);
+    (co.rivals || []).slice().forEach(function (r) {
+      if (r.listed) tickListedRival(state, co, r, rng);
+      else if (rivalIpoEligible(state, co, r) && (state.day + Math.abs(hashSeed(r.id)) % 90) % 90 === 0 && rng.next() < 0.4) {
+        rivalIpo(state, co, r, rng);
+      }
+    });
+  }
+
+  /* ---------- options on your own company: insider risk ---------- */
+  function ownCompanyByTicker(state, ticker) {
+    var found = null;
+    ensureCompanies(state).forEach(function (co) {
+      if (co.listed && co.ticker === ticker && !co.bankrupt) found = co;
+    });
+    return found;
+  }
+  function insiderMaterialInfo(state, co) {
+    var reasons = [];
+    var daysToEarnings = (num(co.lastEarningsDay, state.day) + 90) - state.day;
+    if (daysToEarnings >= 0 && daysToEarnings <= 15) reasons.push('earnings in ' + daysToEarnings + 'd');
+    if ((co.lawsuits || []).length) reasons.push('open lawsuit');
+    if (co.union && co.union.demanding) reasons.push('union demands');
+    if (co.protest) reasons.push('active protest');
+    if (co.strikeDays > 0) reasons.push('strike');
+    if (co.activistAttack) reasons.push('activist attack');
+    if (co.ceoProposal) reasons.push('pending CEO proposal');
+    if (co.priceWar) reasons.push('price war');
+    if (co.lastCorpActionDay && state.day - co.lastCorpActionDay <= 10) reasons.push('recent buyback/offering');
+    if (co.negDays > 0) reasons.push('company underwater');
+    return { material: reasons.length > 0, reasons: reasons, daysToEarnings: daysToEarnings };
+  }
+  function ownOptionBanned(state, ticker) {
+    if (!state || !state.livingMarket) return false;
+    var co = ownCompanyByTicker(state, ticker);
+    if (!co) return false;
+    return state.day < num(state.livingMarket.insider && state.livingMarket.insider.banUntilDay);
+  }
+  /* called from pristine option trade hooks; info {ticker, kind, notional} */
+  function recordOwnOptionTrade(state, info) {
+    if (!state || !info || !info.ticker) return null;
+    var co = ownCompanyByTicker(state, info.ticker);
+    if (!co) return null;
+    var lm = ensureLivingMarket(state, browserRng);
+    var ins = lm.insider;
+    var mi = insiderMaterialInfo(state, co);
+    var notional = Math.abs(num(info.notional));
+    var heatAdd = mi.material ? 16 + clamp(notional / Math.max(1, valuation(state, co)) * 400, 0, 22) : 2;
+    if (mi.material && co.options && co.options.poolPct > 0) heatAdd += 4; /* employees talk */
+    ins.heat = clamp(num(ins.heat) + heatAdd, 0, 100);
+    if (mi.material) ins.flaggedNotional = r2(num(ins.flaggedNotional) + notional);
+    ins.trades.unshift({ day: state.day, ticker: info.ticker, kind: info.kind || 'trade', notional: Math.round(notional), flagged: mi.material, reasons: mi.reasons.join(', ') });
+    if (ins.trades.length > 30) ins.trades.length = 30;
+    if (mi.material && typeof window !== 'undefined' && typeof window.showToast === 'function') {
+      window.showToast('⚠️ Insider Risk', 'You traded options on ' + co.name + ' with material nonpublic info (' + mi.reasons.join(', ') + '). SEC heat: ' + Math.round(ins.heat) + '/100.', false);
+    }
+    logHuman(state, '⚖️ Own-company option trade on ' + info.ticker + ' (' + (info.kind || 'trade') + ', ' + fmtCompact(notional) + ')' +
+      (mi.material ? ' — FLAGGED: ' + mi.reasons.join(', ') + '. SEC heat ' + Math.round(ins.heat) + '/100.' : '.'));
+    return { heat: ins.heat, flagged: mi.material, reasons: mi.reasons };
+  }
+  function insiderTick(state, rng) {
+    if (!state.livingMarket) return;
+    var ins = state.livingMarket.insider;
+    if (!ins) return;
+    ins.heat = Math.max(0, num(ins.heat) - 0.15);
+    if (ins.heat > 45 && rng.next() < (ins.heat - 45) / 220) {
+      var nw = Math.max(0, num(state.human.netWorth, num(state.human.cash)));
+      /* disgorgement + penalty: ~1x flagged premium notional (real SEC
+         insider penalties run to 3x profit; premium understates profit) */
+      var fine = Math.round(clamp(Math.max(25000, num(ins.flaggedNotional) * 1.0, nw * 0.01), 25000, Math.max(25000, nw * 0.15)));
+      state.human.cash = r2(state.human.cash - fine);
+      ins.finesPaid = r2(num(ins.finesPaid) + fine);
+      ins.investigations = num(ins.investigations) + 1;
+      ins.banUntilDay = state.day + 90;
+      ins.heat = 20;
+      ins.flaggedNotional = 0;
+      ensureCompanies(state).forEach(function (co) {
+        if (co.listed && co.control) {
+          co.rep = clamp(co.rep - 8, 0, 100);
+          if (co.options && co.options.poolPct > 0) co.morale = clamp(co.morale - 6, 0, 100);
+          pushEvent(state, co, '⚖️ SEC INVESTIGATION: insider-trading fine of ' + fmtCompact(fine) + ' for options trades on your own company around material events. Own-company options banned for 90 days; reputation hit.', false, true);
+        }
+      });
+      if (state.newsFeed) {
+        state.newsFeed.unshift({ day: state.day, cat: 'COMPANY', tag: '⚖️ SEC INSIDER FINE', text: 'Regulators fined you ' + fmtCompact(fine) + ' for trading options on your own company with material nonpublic information. Own-company options are banned for 90 days.' });
+        if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+      }
+      logHuman(state, '⚖️ SEC insider-trading fine: -' + fmtMoney(fine, 0) + '. Own-company options banned until Day ' + ins.banUntilDay + '.');
+      if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+        window.showToast('⚖️ SEC Fine', 'Insider-trading fine ' + fmtMoney(fine, 0) + '. Own-company options banned 90 days.', false);
+      }
+    }
+  }
+  function livingMarketSig(state) {
+    var lm = livingMarketView(state);
+    var listed = 0;
+    ensureCompanies(state).forEach(function (co) {
+      (co.rivals || []).forEach(function (r) { if (r.listed) listed++; });
+    });
+    return 'LM' + lm.era + ':' + listed + ':' + Math.floor(num(lm.insider.heat) / 10) + ':' +
+      (state.day < num(lm.insider.banUntilDay) ? 'ban' : '-');
+  }
+
   /* =========================================================================
      UI — tab-company mount. Structural rebuild only when the view signature
      changes; per-tick updates write live text spans, so inputs the player
@@ -44723,6 +45338,45 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '<div class="flex items-center justify-between gap-2"><span class="flex gap-1 flex-wrap">' + statusBadges(state, co) + '</span>' +
       '<span class="text-[11px] font-bold ' + (daily >= 0 ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + (daily >= 0 ? '+' : '') + fmtCompact(daily) + '/day</span></div></button>';
   }
+  /* ---------- Batch E UI: era card, listed rivals, insider ---------- */
+  function eraCardHtml(state) {
+    var lm = livingMarketView(state);
+    var era = ERAS[lm.era] || ERAS.expansion;
+    var ins = lm.insider || {};
+    var listedRivals = [];
+    ensureCompanies(state).forEach(function (co) {
+      (co.rivals || []).forEach(function (r) { if (r.listed) listedRivals.push(r.name + ' (' + r.ticker + ')'); });
+    });
+    var sectorBits = Object.keys(era.sectors).slice(0, 4).map(function (s) {
+      return s + ' ' + (era.sectors[s] > 0 ? '▲' : '▼');
+    }).join(' · ');
+    return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">' + era.icon + ' Market Era: ' + era.name + '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">' + esc(era.blurb) + ' Since Day ' + lm.eraSinceDay + ' · company revenue ×' + era.rev.toFixed(2) +
+      ' · wages ×' + era.wage.toFixed(2) + ' · volatility ×' + era.vol.toFixed(2) +
+      (era.rateShift ? ' · rates ' + (era.rateShift > 0 ? '+' : '') + era.rateShift.toFixed(2) + '%' : '') +
+      (sectorBits ? '<br>Sector rotation: ' + esc(sectorBits) : '') + '</p>' +
+      '<p class="text-[11px] text-[#8A919E]">Listed rivals: ' + (listedRivals.length ? esc(listedRivals.join(', ')) : 'none yet — strong rivals IPO on their own.') +
+      (num(ins.heat) > 5 ? '<br><span class="text-[#fbbf24] font-bold">⚖️ SEC insider heat: ' + Math.round(ins.heat) + '/100' +
+        (state.day < num(ins.banUntilDay) ? ' · own-company options BANNED until Day ' + ins.banUntilDay : '') + '</span>' : '') + '</p></div>';
+  }
+  function ownOptionsHtml(state, co) {
+    if (!co.listed) return '';
+    var lm = livingMarketView(state);
+    var ins = lm.insider || {};
+    var mi = insiderMaterialInfo(state, co);
+    var banned = state.day < num(ins.banUntilDay);
+    var st = findStock(state, co.ticker);
+    return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🎯 Options on ' + esc(co.ticker) + ' (your company)</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('IMPLIED VOL', st ? Math.round(st.annualVol * 100) + '%' : '—', null) +
+      statBox('SEC HEAT', Math.round(num(ins.heat)) + ' / 100', null, num(ins.heat) > 45 ? 'text-[#ff6b6b]' : num(ins.heat) > 20 ? 'text-[#fbbf24]' : 'text-[#00C805]') +
+      statBox('EARNINGS IN', Math.max(0, mi.daysToEarnings) + ' days', null) +
+      statBox('INSIDER STATUS', banned ? 'BANNED til Day ' + ins.banUntilDay : mi.material ? '⚠️ MATERIAL INFO' : 'Clear', null, banned || mi.material ? 'text-[#fbbf24]' : 'text-[#00C805]') +
+      '</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Full chain in the Options tab — calls, puts, spreads, Greeks. But you run this company: trading its options around earnings, lawsuits, strikes, buybacks or offerings builds SEC heat. Investigations mean fines, a 90-day own-options ban, and reputation damage.' +
+      (mi.material ? ' <b class="text-[#fbbf24]">Right now: ' + esc(mi.reasons.join(', ')) + '.</b>' : '') + '</p>' +
+      '<button type="button" onclick="__coAction.ownOptions(\'' + esc(co.ticker) + '\')" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Open ' + esc(co.ticker) + ' Options Chain</button></div>';
+  }
   function listHtml(state) {
     var list = ensureCompanies(state).filter(function (c) { return !c.bankrupt; });
     var dead = ensureCompanies(state).filter(function (c) { return c.bankrupt; });
@@ -44737,7 +45391,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     } else {
       h += '<div class="flex flex-col gap-2">' + list.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
     }
-    h += moneyListCardHtml(state) + endgameListCardHtml(state) + holdcoListHtml(state) + franchiseOffersHtml(state);
+    h += eraCardHtml(state) + moneyListCardHtml(state) + endgameListCardHtml(state) + holdcoListHtml(state) + franchiseOffersHtml(state);
     if (dead.length) {
       h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">GRAVEYARD</div><div class="flex flex-col gap-2" style="opacity:.55">' +
         dead.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
@@ -44925,6 +45579,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
       h += '</div>';
     }
+    h += ownOptionsHtml(state, co); /* Batch E */
     /* events */
     if (co.events.length) {
       h += '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-sm font-extrabold text-white">Recent Events</div>' +
@@ -45204,19 +45859,29 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var share = ms.rivals[i] || 0;
       var val = rivalValuation(r);
       var cd = state.day < (r.cooldownDay || 0);
+      var rst = r.listed ? findStock(state, r.ticker) : null;
+      var stakePct = r.listed ? playerRivalStakePct(state, r) : 0;
       h += '<div class="bg-[#14181D] rounded-lg px-3 py-2 flex flex-col gap-1">' +
-        '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white">' + esc(r.name) + '</span>' +
+        '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white">' + esc(r.name) +
+        (r.listed ? ' <span class="px-2 py-0.5 rounded-full bg-[#0d2a3a] text-[#38bdf8] text-[10px] font-bold">PUBLIC ' + esc(r.ticker) + '</span>' : '') + '</span>' +
         '<span class="co-price text-sm font-extrabold text-white">' + Math.round(share * 100) + '%</span></div>' +
         '<div class="text-[11px] text-[#8A919E]">' + esc(r.posture) + ' strategy · price ' + Math.round(r.price * 100) + '% · quality ' + r.quality.toFixed(1) + '/3 · ' +
         '★ ' + (1 + r.sat / 25).toFixed(1) + ' · health ' + Math.round(r.health) + ' · HQ ' + esc(PLACE_MAP[r.city] ? PLACE_MAP[r.city].name : r.city) +
-        ' · value ~' + fmtCompact(val) + '</div>' +
-        '<div class="grid grid-cols-2 gap-2">' +
-        '<button type="button" ' + (cd ? 'disabled' : 'onclick="__coAction.buyout(\'' + r.id + '\',20)"') + ' class="px-2 py-2 rounded-lg font-extrabold text-xs ' + (cd ? 'bg-[#1C2024] text-[#5A616B]' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + (cd ? 'Won’t talk til Day ' + r.cooldownDay : 'Offer Buyout +20% · ' + fmtCompact(val * 1.2)) + '</button>' +
-        '<button type="button" ' + (cd ? 'disabled' : 'onclick="__coAction.buyout(\'' + r.id + '\',45)"') + ' class="px-2 py-2 rounded-lg font-extrabold text-xs ' + (cd ? 'bg-[#1C2024] text-[#5A616B]' : 'bg-[#00C805] text-black') + '" style="min-height:44px">Offer +45% · ' + fmtCompact(val * 1.45) + '</button></div></div>';
+        ' · value ~' + fmtCompact(val) +
+        (rst ? '<br>📈 ' + esc(r.ticker) + ' ' + fmtMoney(rst.price) + ' · cap ' + fmtCompact(rst.mktCap) + ' · CEO ' + esc(r.ceoName || '') + ' · div ' + (r.divPayoutPct || 0) + '% payout' +
+          (stakePct > 0 ? ' · <b class="text-[#00C805]">you own ' + stakePct.toFixed(1) + '%</b>' : '') : '') + '</div>' +
+        (r.listed
+          ? '<div class="grid grid-cols-2 gap-2">' +
+            '<button type="button" onclick="__coAction.tradeRival(\'' + esc(r.ticker) + '\')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Trade ' + esc(r.ticker) + ' in Stocks</button>' +
+            '<button type="button" ' + (cd ? 'disabled' : 'onclick="__coAction.buyout(\'' + r.id + '\',' + (stakePct > 50 ? '10' : '35') + ')"') + ' class="px-2 py-2 rounded-lg font-extrabold text-xs ' + (cd ? 'bg-[#1C2024] text-[#5A616B]' : 'bg-[#00C805] text-black') + '" style="min-height:44px">' +
+            (cd ? 'Board won’t talk til Day ' + r.cooldownDay : stakePct > 50 ? 'Force Merger +10%' : 'Takeover Bid +35% · ' + fmtCompact(Math.max(rst ? rst.mktCap : val, val) * 1.35)) + '</button></div>'
+          : '<div class="grid grid-cols-2 gap-2">' +
+            '<button type="button" ' + (cd ? 'disabled' : 'onclick="__coAction.buyout(\'' + r.id + '\',20)"') + ' class="px-2 py-2 rounded-lg font-extrabold text-xs ' + (cd ? 'bg-[#1C2024] text-[#5A616B]' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + (cd ? 'Won’t talk til Day ' + r.cooldownDay : 'Offer Buyout +20% · ' + fmtCompact(val * 1.2)) + '</button>' +
+            '<button type="button" ' + (cd ? 'disabled' : 'onclick="__coAction.buyout(\'' + r.id + '\',45)"') + ' class="px-2 py-2 rounded-lg font-extrabold text-xs ' + (cd ? 'bg-[#1C2024] text-[#5A616B]' : 'bg-[#00C805] text-black') + '" style="min-height:44px">Offer +45% · ' + fmtCompact(val * 1.45) + '</button></div>') + '</div>';
     });
     h += '<div class="flex items-center justify-between gap-2 px-3 py-1"><span class="text-[11px] text-[#8A919E]">Everyone else (small players)</span>' +
       '<span class="co-price text-[11px] font-bold text-[#8A919E]">' + Math.round(ms.others * 100) + '%</span></div>' +
-      '<p class="text-[11px] text-[#8A919E]">Share follows price, quality, brand, satisfaction, locations and size. Buying a rival merges their tiers, staff, city and customers — past 45% share, antitrust fines apply. Weak rivals accept lower premiums.</p></div>';
+      '<p class="text-[11px] text-[#8A919E]">Share follows price, quality, brand, satisfaction, locations and size. Buying a rival merges their tiers, staff, city and customers — past 45% share, antitrust fines apply. Weak rivals accept lower premiums. Strong rivals IPO on their own: trade or short their stock, run an activist campaign, or launch a takeover bid — own over 50% and you can force a merger.</p></div>';
     return h;
   }
   function placesHtml(state, co) {
@@ -46404,7 +47069,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var hh = holdcoOf(state);
       var anyNeg = ensureCompanies(state).some(function (c) { return !c.bankrupt && c.negDays > 0; });
       return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : '') + (c.negDays > 0 ? 'N' + c.negDays : ''); }).join(',') +
-        '|' + (anyNeg ? state.day : Math.floor(state.day / 7)) + '|' + (hh ? hh.subIds.join(',') + (hh.listed ? 'HL' : '') : '-') + '|' + endgamePlayerSig(state) +
+        '|' + (anyNeg ? state.day : Math.floor(state.day / 7)) + '|' + (hh ? hh.subIds.join(',') + (hh.listed ? 'HL' : '') : '-') + '|' + livingMarketSig(state) + '|' + endgamePlayerSig(state) +
         '|' + scenarioSig(state);
     }
     if (ui.mode === 'fund' || ui.mode === 'activist' || ui.mode === 'lobby') {
@@ -46444,7 +47109,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '|' + co.trainQueue.length + '|' + (co.taxDebt > 0 ? 'TD' : '-') +
         '|' + Math.round((co.sat || 70) / 5) + '|' + (co.reviews || []).length +
         '|' + (co.locations || []).map(function (l) { return l.id + l.level; }).join(',') +
-        '|' + (co.rivals || []).map(function (r) { return r.id + Math.round(r.health / 10); }).join(',') +
+        '|' + (co.rivals || []).map(function (r) { return r.id + Math.round(r.health / 10) + (r.listed ? 'L' + r.ticker + Math.round(playerRivalStakePct(state, r)) : ''); }).join(',') +
+        '|' + livingMarketSig(state) +
         '|' + (co.priceWar ? 'PW' + (co.priceWar.responded || '') : '-') +
         '|' + (co.rivalBid ? 'BID' : '-') +
         '|' + synergyFor(state, co).pairs.length +
@@ -47017,6 +47683,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         return res;
       });
     },
+    tradeRival: function (ticker) {
+      var state = G(); if (!state) return;
+      state.activeTicker = ticker;
+      if (typeof window.openStockPage === 'function') window.openStockPage(ticker);
+      else if (typeof window.switchMainTab === 'function') window.switchMainTab('stocks');
+    },
+    ownOptions: function (ticker) {
+      var state = G(); if (!state) return;
+      state.activeTicker = ticker;
+      if (typeof window.switchMainTab === 'function') window.switchMainTab('options');
+    },
     war: function (choice) {
       act(function (state) {
         var co = findCompany(state, ui.coId);
@@ -47504,6 +48181,20 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     startScenario: startScenario, exitScenario: exitScenario,
     resumeScenario: resumeScenario, discardScenario: discardScenario,
     scenarioStorageGet: scenarioStorageGet, scenarioPack: scenarioPack, scenarioUnpack: scenarioUnpack, scenarioStorageSet: scenarioStorageSet,
+    /* Batch E — living market */
+    ERAS: ERAS, ERA_TRANSITIONS: ERA_TRANSITIONS, ERA_CAT_SENS: ERA_CAT_SENS,
+    eraOf: eraOf, eraIdOf: eraIdOf, eraCatFactor: eraCatFactor, eraWageFactor: eraWageFactor,
+    eraVolMult: eraVolMult, eraRateShift: eraRateShift, eraPropDrift: eraPropDrift,
+    eraSectorDrift: eraSectorDrift, ensureLivingMarket: ensureLivingMarket,
+    livingMarketView: livingMarketView, eraTick: eraTick,
+    rivalDailyProfit: rivalDailyProfit, rivalFundamental: rivalFundamental,
+    buildRivalStock: buildRivalStock, rivalIpoEligible: rivalIpoEligible, rivalIpo: rivalIpo,
+    delistRival: delistRival, takeoverListedRival: takeoverListedRival,
+    playerRivalShares: playerRivalShares, playerRivalStakePct: playerRivalStakePct,
+    tickListedRival: tickListedRival, livingMarketCompanyTick: livingMarketCompanyTick,
+    ownCompanyByTicker: ownCompanyByTicker, insiderMaterialInfo: insiderMaterialInfo,
+    ownOptionBanned: ownOptionBanned, recordOwnOptionTrade: recordOwnOptionTrade,
+    insiderTick: insiderTick, livingMarketSig: livingMarketSig,
     scenarioStorageRemove: scenarioStorageRemove
   };
   if (typeof window !== 'undefined') {
@@ -47514,6 +48205,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     window.__coAction = coAction;
     window.__companyDaily = function () { var s = G(); if (s) processCompaniesDaily(s, browserRng); };
     window.__companyEquityNW = function (state) { return companyEquityForNetWorth(state); };
+    /* Batch E pristine hooks */
+    window.__eraSectorDrift = function (sector) { var s = G(); return s ? eraSectorDrift(s, sector) : 0; };
+    window.__eraVolMult = function () { var s = G(); return s ? eraVolMult(s) : 1; };
+    window.__eraRateShift = function () { var s = G(); return s ? eraRateShift(s) : 0; };
+    window.__eraPropDrift = function () { var s = G(); return s ? eraPropDrift(s) : 0; };
+    window.__eraWageFactor = function () { var s = G(); return s ? eraWageFactor(s) : 1; };
+    window.__eraLabel = function () { var s = G(); if (!s || !s.livingMarket || scenarioOf(s)) return ''; var e = eraOf(s); return e.icon + ' Era: ' + e.name; };
+    window.__recordOwnOptionTrade = function (info) { var s = G(); return s ? recordOwnOptionTrade(s, info) : null; };
+    window.__ownOptionBanned = function (ticker) { var s = G(); return s ? ownOptionBanned(s, ticker) : false; };
     window.renderCompanyTab = renderCompanyTab;
   }
   if (typeof window !== 'undefined' && window.G) {
