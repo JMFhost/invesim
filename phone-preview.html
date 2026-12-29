@@ -3007,7 +3007,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300">Direct Cash Bankroll</span>
             </div>
             <p class="text-xs text-[#8A919E] mt-1">
-              Wager your liquid cash on <strong class="text-white">2D Blackjack (with Split)</strong>, <strong class="text-amber-300">🎴 2D Baccarat</strong>, <strong class="text-cyan-300">🚀 2D Rocket (97% RTP • 1,000x Max)</strong>, <strong class="text-purple-300">♟️ 2D Chess (7 AI Levels • 1.5x to 7x)</strong>, <strong class="text-white">2D European Roulette</strong>, <strong class="text-white">2D Texas Hold&rsquo;em Poker</strong>, <strong class="text-white">4-Row Royal Vegas Slots</strong>, <strong class="text-amber-300">🎫 5×4 Scratch-Off Tickets</strong>, <strong class="text-emerald-300">🐎 2D Horse Racing</strong>, or <strong class="text-orange-300">🏎️ 2D NASCAR Stock Car Racing</strong>
+              Wager your liquid cash on <strong class="text-white">2D Blackjack (with Split)</strong>, <strong class="text-amber-300">🎴 2D Baccarat</strong>, <strong class="text-cyan-300">🚀 2D Rocket (97% RTP • 1,000x Max)</strong>, <strong class="text-white">2D European Roulette</strong>, <strong class="text-white">2D Texas Hold&rsquo;em Poker</strong>, <strong class="text-white">4-Row Royal Vegas Slots</strong>, or <strong class="text-amber-300">🎫 5×4 Scratch-Off Tickets</strong>
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-4 font-mono text-right">
@@ -3025,7 +3025,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         <!-- 💼 CASINO EMPLOYMENT & CAREER DESK -->
         <div id="casinoJobDeskCard" class="p-3.5 rounded-2xl bg-[#0B0E13] border border-amber-500/40 flex flex-col gap-2 text-xs"></div>
 
-        <!-- 10 Casino Games: Blackjack, Baccarat, 2D Rocket, 2D Chess, Roulette, Texas Hold'em, Slots, Horse Racing, NASCAR & Scratch-Offs -->
+        <!-- 7 Casino Games: Blackjack, Baccarat, 2D Rocket, Roulette, Texas Hold'em, Slots & Scratch-Offs (Chess/Horses/NASCAR/Viking removed Dec 28, 2026) -->
         <div class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2 text-xs pt-1">
           <button type="button" onclick="selectCasinoGame('BLACKJACK')" data-casino-game="BLACKJACK" class="casino-game-btn py-2.5 px-2 rounded-xl font-extrabold bg-[#00C805] text-black transition flex items-center justify-center gap-1.5">
             <span>🃏</span> <span>2D Blackjack</span>
@@ -3036,12 +3036,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           <button type="button" onclick="selectCasinoGame('ROCKET')" data-casino-game="ROCKET" class="casino-game-btn py-2.5 px-2 rounded-xl font-bold bg-[#1C2024] text-cyan-300 hover:bg-[#262B31] transition flex items-center justify-center gap-1.5">
             <span>🚀</span> <span>2D Rocket</span>
           </button>
-          <button type="button" onclick="selectCasinoGame('CHESS')" data-casino-game="CHESS" class="casino-game-btn py-2.5 px-2 rounded-xl font-bold bg-[#1C2024] text-purple-300 hover:bg-[#262B31] transition flex items-center justify-center gap-1.5">
-            <span>♟️</span> <span>2D Chess</span>
-          </button>
-          <button type="button" onclick="selectCasinoGame('VIKING_SAMURAI')" data-casino-game="VIKING_SAMURAI" class="casino-game-btn py-2.5 px-2 rounded-xl font-bold bg-[#1C2024] text-rose-300 hover:bg-[#262B31] transition flex items-center justify-center gap-1.5">
-            <span>🪓⚔️</span> <span>Viking vs. Samurai</span>
-          </button>
           <button type="button" onclick="selectCasinoGame('ROULETTE')" data-casino-game="ROULETTE" class="casino-game-btn py-2.5 px-2 rounded-xl font-bold bg-[#1C2024] text-white hover:bg-[#262B31] transition flex items-center justify-center gap-1.5">
             <span>🎡</span> <span>2D Roulette</span>
           </button>
@@ -3050,12 +3044,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           </button>
           <button type="button" onclick="selectCasinoGame('SLOTS')" data-casino-game="SLOTS" class="casino-game-btn py-2.5 px-2 rounded-xl font-bold bg-[#1C2024] text-white hover:bg-[#262B31] transition flex items-center justify-center gap-1.5">
             <span>🎰</span> <span>4-Row Slots</span>
-          </button>
-          <button type="button" onclick="selectCasinoGame('HORSES')" data-casino-game="HORSES" class="casino-game-btn py-2.5 px-2 rounded-xl font-bold bg-[#1C2024] text-emerald-300 hover:bg-[#262B31] transition flex items-center justify-center gap-1.5">
-            <span>🐎</span> <span>2D Horse Racing</span>
-          </button>
-          <button type="button" onclick="selectCasinoGame('NASCAR')" data-casino-game="NASCAR" class="casino-game-btn py-2.5 px-2 rounded-xl font-bold bg-[#1C2024] text-orange-300 hover:bg-[#262B31] transition flex items-center justify-center gap-1.5">
-            <span>🏎️</span> <span>2D NASCAR</span>
           </button>
           <button type="button" onclick="selectCasinoGame('SCRATCH')" data-casino-game="SCRATCH" class="col-span-2 sm:col-span-1 casino-game-btn py-2.5 px-2 rounded-xl font-bold bg-[#1C2024] text-amber-300 hover:bg-[#262B31] transition flex items-center justify-center gap-1.5">
             <span>🎫</span> <span>Scratch-Offs (5×4)</span>
@@ -10860,7 +10848,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       window.getCasinoHourlyWage = getCasinoHourlyWage;
       function getCasinoHourlyWage(expDays) {
         const yearsWorked = Math.floor(Math.max(0, Number(expDays) || 0) / CASINO_RAISE_CYCLE_DAYS);
-        return Math.min(CASINO_MAX_DAILY_WAGE / CASINO_HOURS_PER_DAY, (CASINO_BASE_HOURLY_WAGE + yearsWorked * CASINO_ANNUAL_RAISE_PER_HOUR) * ((typeof window.__eraWageFactor === 'function') ? window.__eraWageFactor() : 1)); /* Batch E era wage */
+        return Math.min(CASINO_MAX_DAILY_WAGE / CASINO_HOURS_PER_DAY, (CASINO_BASE_HOURLY_WAGE + yearsWorked * CASINO_ANNUAL_RAISE_PER_HOUR) * ((typeof window.__eraWageFactor === 'function') ? window.__eraWageFactor() : 1) * ((typeof window.__eduWageFactor === 'function') ? window.__eduWageFactor() : 1)); /* Batch E era wage + Batch F education wage */
       }
 
       window.getCasinoDailyWage = getCasinoDailyWage;
@@ -22838,7 +22826,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }
       }
 
-      window.startHorseRace = function(instantFinish = false) {
+      window.startHorseRace = function(instantFinish = false) { return false; /* removed Dec 28, 2026 — entry point disabled */
         if (!checkNotWorkingAtCasinoForGambling()) return;
 
         const hs = casinoState.horses;
@@ -23427,7 +23415,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }
       }
 
-      window.startNascarRace = function(instantFinish = false) {
+      window.startNascarRace = function(instantFinish = false) { return false; /* removed Dec 28, 2026 — entry point disabled */
         if (!checkNotWorkingAtCasinoForGambling()) return;
 
         const ns = casinoState.nascar;
@@ -24229,15 +24217,39 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }
       }
 
+      /* Removed casino games (Dec 28, 2026, Jesse): 2D Chess, Horse Racing,
+         NASCAR, Viking vs. Samurai. Existing saves may carry an active bet
+         in one of them (Jesse's stuck $100 chess bet) — refund the wager in
+         full, clear the state, and land on Blackjack. Idempotent: flags are
+         cleared, so repeat calls refund nothing. */
+      const REMOVED_CASINO_GAMES = ['CHESS', 'HORSES', 'NASCAR', 'VIKING_SAMURAI'];
+      function migrateRemovedCasinoGames() {
+        if (!window.casinoState) return 0;
+        const cs = window.casinoState;
+        let refund = 0;
+        const pending = [];
+        const clear = (obj, flag, betVal) => {
+          if (obj && obj[flag]) { refund += Math.max(0, Number(betVal) || 0); pending.push([obj, flag]); }
+        };
+        clear(cs.chess, 'inMatch', cs.chess && (cs.chess.currentBet || cs.betAmount || 100));
+        clear(cs.vikingSamurai, 'inBattle', cs.vikingSamurai && (cs.vikingSamurai.currentBet || cs.betAmount || 100));
+        clear(cs.horses, 'inRace', cs.horses && (cs.horses.currentBet || cs.betAmount || 100));
+        clear(cs.nascar, 'inRace', cs.nascar && (cs.nascar.currentBet || cs.betAmount || 100));
+        if (refund > 0 && !(G && G.human)) return 0; /* wait until a save is loaded */
+        pending.forEach(([obj, flag]) => { obj[flag] = false; });
+        if (REMOVED_CASINO_GAMES.includes(cs.activeGame)) cs.activeGame = 'BLACKJACK';
+        if (refund > 0 && G && G.human) {
+          recordCasinoDelta(refund);
+          logCasinoEvent(`🎰 Removed-game wager refunded: ${fmtMoney(refund)} returned to your cash.`);
+          showToast('🎰 Casino Update', `Chess, Horse Racing, NASCAR and Viking vs. Samurai were removed. Your active wager of ${fmtMoney(refund)} was refunded in full.`, true);
+        }
+        return refund;
+      }
+      window.migrateRemovedCasinoGames = migrateRemovedCasinoGames;
+
       function getActiveCasinoBetGameInfo() {
         if (!window.casinoState) return null;
         const cs = window.casinoState;
-        if (cs.chess && cs.chess.inMatch) {
-          return { gameKey: 'CHESS', name: '2D Chess', bet: cs.chess.currentBet || cs.betAmount || 100 };
-        }
-        if (cs.vikingSamurai && cs.vikingSamurai.inBattle) {
-          return { gameKey: 'VIKING_SAMURAI', name: 'Viking vs. Samurai', bet: cs.vikingSamurai.currentBet || cs.betAmount || 100 };
-        }
         if (cs.bj && cs.bj.inProgress) {
           return { gameKey: 'BLACKJACK', name: '2D Blackjack', bet: cs.bj.currentBet || cs.betAmount || 100 };
         }
@@ -24252,12 +24264,6 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }
         if (cs.scratch && cs.scratch.hasActiveTicket && !cs.scratch.payoutClaimed) {
           return { gameKey: 'SCRATCH', name: 'Scratch-Off Ticket', bet: cs.scratch.ticketPrice || cs.betAmount || 100 };
-        }
-        if (cs.horses && cs.horses.inRace) {
-          return { gameKey: 'HORSES', name: '2D Horse Racing', bet: cs.betAmount || 100 };
-        }
-        if (cs.nascar && cs.nascar.inRace) {
-          return { gameKey: 'NASCAR', name: '2D NASCAR Racing', bet: cs.betAmount || 100 };
         }
         if (cs.football && cs.football.inGame) {
           return { gameKey: 'FOOTBALL', name: '2D Football', bet: cs.betAmount || 100 };
@@ -24420,6 +24426,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
       window.rerollCasinoAiTable = function(modeOpt) {
         const mode = modeOpt || casinoState.activeGame;
+        if (REMOVED_CASINO_GAMES.includes(mode)) { migrateRemovedCasinoGames(); return; }
         if (mode === 'POKER' && casinoState.poker.inHand) {
           showToast("Finish Active Hand First", "Complete or Fold your current Texas Hold'em hand before switching AI tables!", false);
           return;
@@ -24493,7 +24500,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
 
       window.selectCasinoGame = function(gameKey) {
-        const allowedGames = ['BLACKJACK', 'BACCARAT', 'ROCKET', 'CHESS', 'VIKING_SAMURAI', 'ROULETTE', 'POKER', 'SLOTS', 'SCRATCH', 'HORSES', 'NASCAR'];
+        migrateRemovedCasinoGames();
+        const allowedGames = ['BLACKJACK', 'BACCARAT', 'ROCKET', 'ROULETTE', 'POKER', 'SLOTS', 'SCRATCH']; /* Chess/Horses/NASCAR/Viking removed Dec 28, 2026 */
         const cleanKey = allowedGames.includes(gameKey) ? gameKey : 'BLACKJACK';
         const activeBet = getActiveCasinoBetGameInfo();
         if (activeBet && activeBet.gameKey !== cleanKey) {
@@ -26051,7 +26059,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }, 200);
       }
 
-      window.startCasinoChessMatch = function() {
+      window.startCasinoChessMatch = function() { return false; /* removed Dec 28, 2026 — entry point disabled */
         if (!checkNotWorkingAtCasinoForGambling()) return false;
 
         const ch = casinoState.chess;
@@ -26545,7 +26553,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         return stages;
       }
 
-      window.startVikingSamuraiBattle = function() {
+      window.startVikingSamuraiBattle = function() { return false; /* removed Dec 28, 2026 — entry point disabled */
         if (!checkNotWorkingAtCasinoForGambling()) return;
 
         ensureAllCasinoAiTables();
@@ -27343,7 +27351,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
 
       window.holdemPlayerAction = function(actionType) {
-        if (!checkNotWorkingAtCasinoForGambling()) return;
+        /* FOLD is a pure exit (bet already committed) — never shift-gated,
+           or clocking in mid-hand soft-locks table switching (Dec 28, 2026) */
+        if (actionType !== 'FOLD' && !checkNotWorkingAtCasinoForGambling()) return;
 
         const pk = casinoState.poker;
         if (!pk.inHand) return;
@@ -30373,6 +30383,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
       window.renderCasinoTab = renderCasinoTab;
       function renderCasinoTab() {
+        migrateRemovedCasinoGames(); /* removed games refund/clear (Dec 28, 2026) */
         if (currentTab !== 'casino') return;
         ensureAllCasinoAiTables();
         ensureLotteryState(G);
@@ -32957,6 +32968,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           endgame: state.endgame || null,
           holdco: state.holdco || null,
           livingMarket: state.livingMarket || null, /* Batch E */
+          life: state.life || null, /* Batch F player life */
           compactAi,
           commodities: state.commodities,
           compactEtfs,
@@ -33013,6 +33025,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           if (snap.casinoChessSnapshot && typeof snap.casinoChessSnapshot === 'object') {
             Object.assign(window.casinoState.chess, snap.casinoChessSnapshot);
           }
+          /* removed games: refund + clear any active bet from old saves;
+             base.human is assigned below, so refund after that via flag */
+          window.__pendingRemovedGameRefund = true;
         }
 
         if (snap.human) {
@@ -33137,8 +33152,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (snap.endgame && typeof snap.endgame === 'object') base.endgame = snap.endgame;
         if (snap.holdco && typeof snap.holdco === 'object') base.holdco = snap.holdco;
         if (snap.livingMarket && typeof snap.livingMarket === 'object') base.livingMarket = snap.livingMarket; /* Batch E */
+        if (snap.life && typeof snap.life === 'object') base.life = snap.life; /* Batch F player life */
         if (window.__company && typeof window.__company.relistCompanies === 'function') {
           try { window.__company.relistCompanies(base); } catch (e) {}
+        }
+        if (window.__pendingRemovedGameRefund) {
+          window.__pendingRemovedGameRefund = false;
+          const prevG = G; G = base;
+          try { migrateRemovedCasinoGames(); } catch (e) {}
+          G = prevG;
         }
         ensureLotteryState(base);
         ensurePortfolioManagersState(base);
@@ -38127,6 +38149,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       brandFactor * qualityFactor * repFactor * (1 + (co.mktBoost || 0)) * priceIdx * volume *
       satFactor * mktFactor * (1 + syn.rev) * loc.factor;
     if (co.entity === 'partnership') rev *= 1.05;
+    rev *= (1 + eduRevBonus(state)); /* Batch F business degree; 0 w/o life */
     if (co.protest) rev *= (1 - co.protest.severity);
     if (co.strikeDays > 0) rev *= 0.15;
     if (co.closedDays > 0) rev = 0;
@@ -38153,6 +38176,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var cogs = nonLabor * 0.65 * salesVol;
     if (co.supplier.discount > 0 && state && state.day <= co.supplier.untilDay) cogs *= (1 - co.supplier.discount);
     cogs *= (1 - syn.cogs);
+    cogs *= (1 - eduCogsCut(state)); /* Batch F engineering degree; 0 w/o life */
     if (co.catId === 'lastmile') cogs *= (1 - Math.min(0.08, Math.max(0, loc.count - 1) * 0.02)); /* route density */
     if (lobbyFx.tariffCut) cogs *= (1 - lobbyFx.tariffCut); /* trade protection */
     /* Batch D: process innovation + supplier tier/shock/vertical factors,
@@ -38263,7 +38287,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var cat = CAT_MAP[co.catId];
     var fed = num(state && state.macro && state.macro.fedRate, 4.5);
     var creditAdj = clamp((650 - co.creditScore) / 100 * 0.8, -2.5, 3.5);
-    return clamp(fed + 2.5 + (cat ? cat.vol * 12 : 3) + creditAdj + scenarioLoanSpread(state), 4, 22); /* scenario credit-freeze spread; 0 outside scenarios */
+    return clamp(fed + 2.5 + (cat ? cat.vol * 12 : 3) + creditAdj + scenarioLoanSpread(state) - eduLoanDiscount(state), 4, 22); /* Batch F finance degree */ /* scenario credit-freeze spread; 0 outside scenarios */
   }
   function loanLimit(state, co) {
     ensureMgmt(co, state);
@@ -39791,6 +39815,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
        or a listed company could draw an activist attack */
     if (state.money || (state.companies || []).some(function (c) { return c.listed && c.control && !c.bankrupt; })) moneyTick(state, rng);
     if (state.endgame) endgameDaily(state, rng); /* lifestyle + foundation; absent = inert */
+    if (state.life) lifeDaily(state, rng); /* Batch F player life; absent = inert */
   }
   /* net-worth contribution: private equity only (listed holdings already
      count via human.stocks in recalculateAllNetWorths) */
@@ -41247,7 +41272,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var personalities = Object.keys(CEO_PERSONALITIES);
     var list = [];
     for (var i = 0; i < 4; i++) {
-      var skill = Math.round(clamp(rng.normal(62, 16), 30, 98));
+      var skill = Math.round(clamp(rng.normal(62 + eduCeoBoost(state), 16), 30, 98)); /* Batch F education */
       var pers = personalities[Math.floor(rng.next() * personalities.length)];
       var salary = Math.min(Math.round(ceoSalaryBase(state, co) * (0.5 + skill / 70) * rng.range(0.85, 1.2)),
         Math.max(15, Math.round(trailingAvgDailyProfit(co, 30) * 0.3)));
@@ -42124,7 +42149,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     c.spent = r2(c.spent + spend);
     c.phase = 'proxy';
     c.voteDay = state.day + 45;
-    c.support = clamp(pct + c.vuln * 0.18 + (m.activistRep - 50) * 0.08, 2, 70);
+    c.support = clamp(pct + c.vuln * 0.18 + (m.activistRep - 50) * 0.08 + eduActivistBoost(state), 2, 70); /* Batch F education */
     c.issFor = rng.next() < clamp(0.3 + c.vuln / 160 + spend / Math.max(1, minSpend) * 0.05, 0.1, 0.9);
     if (c.issFor) c.support = clamp(c.support + 9, 2, 88);
     moneyEvent(state, '📣 PROXY FIGHT: you are soliciting ' + c.name + ' shareholders to ' + ACTIVIST_DEMANDS[c.demand].name.toLowerCase() + '. Vote on Day ' + c.voteDay + '. Proxy advisors ' + (c.issFor ? 'BACK your slate' : 'back management') + '. Support ~' + Math.round(c.support) + '%.', true, true);
@@ -42411,7 +42436,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (amount < 10000) return { ok: false, error: 'Meaningful donations start at $10,000.' };
     if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
     state.human.cash = r2(state.human.cash - amount);
-    var gain = clamp(Math.log10(amount / 10000 + 1) * 14, 2, 30);
+    var gain = clamp(Math.log10(amount / 10000 + 1) * 14 * (1 + eduLobbyBoost(state)), 2, 30); /* Batch F law degree */
     m.lobby.influence = clamp(m.lobby.influence + gain, 0, LOBBY_TIERS[Math.max(1, m.lobby.tier)].cap);
     m.lobby.spentTotal = r2(m.lobby.spentTotal + amount);
     moneyEvent(state, '🏛️ Donated ' + fmtCompact(amount) + ' to friendly fictional lawmakers. Influence +' + gain.toFixed(0) + ' (now ' + Math.round(m.lobby.influence) + ').', true, false);
@@ -42431,7 +42456,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     if (!lob.tier) { lob.influence = Math.max(0, lob.influence * 0.995); return; }
     var tier = LOBBY_TIERS[lob.tier];
-    var gain = tier.gain * (lob.aggressive ? 1.6 : 1) * (1 + statusEffects(state).lobbyGainBoost);
+    var gain = tier.gain * (lob.aggressive ? 1.6 : 1) * (1 + statusEffects(state).lobbyGainBoost) * (1 + eduLobbyBoost(state)); /* Batch F law degree */
     lob.influence = clamp(lob.influence + gain * (1 - lob.influence / Math.max(1, tier.cap)) - lob.influence * 0.004, 0, tier.cap);
     /* opposing forces */
     lob.rivalInfluence = clamp((lob.rivalInfluence || 0) + (lob.influence > 30 ? 0.22 : 0.05) - (lob.rivalInfluence || 0) * 0.003, 0, 90);
@@ -45297,11 +45322,823 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
 
   /* =========================================================================
+     BATCH F — PLAYER LIFE (Dec 28, 2026): story mode + player education +
+     family & dynasty. Jesse's "Do all" (Dec 27) batch F.
+     State: state.life — ABSENT until the player opts in (starts the story,
+     enrolls in a course, or meets a partner). Untouched saves are byte-
+     identical: every hook below collapses to x1 / +0 / no-op when absent,
+     and lifeDaily only runs when state.life exists.
+     Pristine hooks (documented): snapshot/restore of state.life;
+     getCasinoHourlyWage multiplies window.__eduWageFactor() (1 w/o life).
+     Company hooks: dailyEconomics rev/cogs, loanApr, CEO candidate skill,
+     lobby gain + donations, activist proxy support, processCompaniesDaily.
+     ========================================================================= */
+  var EDU_FIELDS = [
+    { id: 'finance', name: 'Finance', icon: '📈', blurb: 'Bankers take you seriously: company loan APR down, activist campaigns land harder.',
+      levels: ['Finance Certificate', 'B.S. Finance', 'MBA — Finance'] },
+    { id: 'business', name: 'Business Administration', icon: '💼', blurb: 'Run tighter ships: company revenue up, stronger CEOs want to work for you.',
+      levels: ['Business Certificate', 'BBA', 'MBA — Management'] },
+    { id: 'law', name: 'Law', icon: '⚖️', blurb: 'You speak legislator: lobbying influence grows faster, donations go further.',
+      levels: ['Paralegal Certificate', 'J.D. Track (Pre-Law + Law)', 'Juris Doctor'] },
+    { id: 'engineering', name: 'Engineering', icon: '🛠️', blurb: 'Process discipline: company COGS down across every business you own.',
+      levels: ['Engineering Certificate', 'B.S. Engineering', 'M.S. Engineering'] },
+    { id: 'data', name: 'Data Science', icon: '🧮', blurb: 'Numbers people respect numbers: activist support up, CEO candidates sharper.',
+      levels: ['Data Certificate', 'B.S. Data Science', 'M.S. Data Science'] }
+  ];
+  var EDU_MAP = {}; EDU_FIELDS.forEach(function (f) { EDU_MAP[f.id] = f; });
+  /* level k (0-based) cost/days; sequential per field, one course at a time */
+  var EDU_LEVELS = [
+    { cost: 3000, days: 60 },
+    { cost: 12000, days: 180 },
+    { cost: 30000, days: 365 }
+  ];
+  var PARTNER_POOL = [
+    { id: 'maya', name: 'Maya Chen', job: 'Nurse practitioner', incomeDay: 95, trait: 'steady', blurb: 'Calm under pressure, saves first, spends second. Wants a home and a family, in that order.' },
+    { id: 'sofia', name: 'Sofia Reyes', job: 'Restaurant manager', incomeDay: 70, trait: 'warm', blurb: 'Feeds everyone she meets. Dreams of a house full of kids and Sunday dinners.' },
+    { id: 'grace', name: 'Grace Okafor', job: 'Software engineer', incomeDay: 160, trait: 'driven', blurb: 'Builds things for a living, including plans. Respects ambition, allergic to excuses.' },
+    { id: 'emma', name: 'Emma Larsen', job: 'School teacher', incomeDay: 60, trait: 'patient', blurb: 'Teaches second grade. Believes character beats talent, every time.' },
+    { id: 'priya', name: 'Priya Nair', job: 'Pharmacist', incomeDay: 130, trait: 'precise', blurb: 'Counts everything twice — pills, dollars, promises. Keeps all three.' },
+    { id: 'claire', name: 'Claire Dubois', job: 'Architect', incomeDay: 110, trait: 'builder', blurb: 'Draws houses she intends to live in someday. Wants to build a life, literally.' }
+  ];
+  var KID_NAMES = ['James', 'Mary', 'John', 'Anna', 'David', 'Sarah', 'Michael', 'Grace', 'Daniel', 'Hope', 'Samuel', 'Faith', 'Joseph', 'Ruth', 'Benjamin', 'Esther', 'Caleb', 'Lydia', 'Noah', 'Hannah'];
+  function lifeDefaults(state) {
+    return {
+      startedDay: state ? state.day : 1,
+      rep: 50,                 /* story reputation 0..100 */
+      generation: 1,
+      playerName: '',          /* set on succession (heir); '' = original */
+      birthDayOffset: 0,       /* age = 25 + (day - offset)/365 */
+      dynastyScore: 0,
+      successions: [],
+      edu: { levels: {}, studying: null, totalSpent: 0, graduated: [] },
+      family: {
+        partner: null,         /* {id,name,job,incomeDay,trait,affection,status:'dating'|'married',sinceDay,marriedDay} */
+        candidates: null,      /* ids offered; null until first look */
+        happiness: 70,
+        kids: [],              /* {name,bornDay,adopted,eduFund,eduPaid} */
+        householdPaid: 0, spouseEarned: 0, lastDivorceDay: -99999, events: []
+      },
+      story: {
+        active: false, chapter: 0, stage: 'intro', /* intro|choice|objective|done */
+        choices: {}, claimed: {}, choiceClaimed: {}, completedDay: 0, paused: false, flags: {}
+      },
+      events: []
+    };
+  }
+  function lifeView(state) {
+    if (state && state.life && typeof state.life === 'object') {
+      var d = lifeDefaults(state), L = state.life;
+      return {
+        startedDay: L.startedDay || d.startedDay, rep: (L.rep === undefined ? 50 : L.rep),
+        generation: L.generation || 1, playerName: L.playerName || '',
+        birthDayOffset: L.birthDayOffset || 0, dynastyScore: L.dynastyScore || 0,
+        successions: Array.isArray(L.successions) ? L.successions : [],
+        edu: (L.edu && typeof L.edu === 'object') ? L.edu : d.edu,
+        family: (L.family && typeof L.family === 'object') ? L.family : d.family,
+        story: (L.story && typeof L.story === 'object') ? L.story : d.story,
+        events: Array.isArray(L.events) ? L.events : []
+      };
+    }
+    return lifeDefaults(state);
+  }
+  function ensureLife(state) {
+    if (!state) return null;
+    if (!state.life || typeof state.life !== 'object') state.life = lifeDefaults(state);
+    var L = state.life, d = lifeDefaults(state);
+    if (L.rep === undefined) L.rep = 50;
+    if (!L.generation) L.generation = 1;
+    if (L.playerName === undefined) L.playerName = '';
+    if (L.birthDayOffset === undefined) L.birthDayOffset = 0;
+    if (L.dynastyScore === undefined) L.dynastyScore = 0;
+    if (!Array.isArray(L.successions)) L.successions = [];
+    if (!L.edu || typeof L.edu !== 'object') L.edu = d.edu;
+    if (!L.edu.levels || typeof L.edu.levels !== 'object') L.edu.levels = {};
+    if (L.edu.studying === undefined) L.edu.studying = null;
+    if (L.edu.totalSpent === undefined) L.edu.totalSpent = 0;
+    if (!Array.isArray(L.edu.graduated)) L.edu.graduated = [];
+    if (!L.family || typeof L.family !== 'object') L.family = d.family;
+    if (L.family.partner === undefined) L.family.partner = null;
+    if (L.family.candidates === undefined) L.family.candidates = null;
+    if (L.family.happiness === undefined) L.family.happiness = 70;
+    if (!Array.isArray(L.family.kids)) L.family.kids = [];
+    if (L.family.householdPaid === undefined) L.family.householdPaid = 0;
+    if (L.family.spouseEarned === undefined) L.family.spouseEarned = 0;
+    if (L.family.lastDivorceDay === undefined) L.family.lastDivorceDay = -99999;
+    if (!Array.isArray(L.family.events)) L.family.events = [];
+    if (!L.story || typeof L.story !== 'object') L.story = d.story;
+    if (L.story.chapter === undefined) L.story.chapter = 0;
+    if (!L.story.stage) L.story.stage = 'intro';
+    if (!L.story.choices || typeof L.story.choices !== 'object') L.story.choices = {};
+    if (!L.story.claimed || typeof L.story.claimed !== 'object') L.story.claimed = {};
+    if (!L.story.choiceClaimed || typeof L.story.choiceClaimed !== 'object') L.story.choiceClaimed = {};
+    if (!L.story.flags || typeof L.story.flags !== 'object') L.story.flags = {};
+    if (!Array.isArray(L.events)) L.events = [];
+    return L;
+  }
+  function lifeEvent(state, text, good, loud) {
+    var L = ensureLife(state);
+    L.events.unshift({ day: state.day, text: text, good: !!good });
+    if (L.events.length > 30) L.events.length = 30;
+    if (loud && state.newsFeed) {
+      state.newsFeed.unshift({ day: state.day, cat: 'LIFE', tag: (good ? '🌱 ' : '⚠️ ') + 'PLAYER LIFE', text: text });
+      if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+    }
+    logHuman(state, text);
+  }
+  function playerAge(state) {
+    var L = lifeView(state);
+    return 25 + Math.max(0, (state.day - 1 - num(L.birthDayOffset)) / 365);
+  }
+  function eduLevel(state, fieldId) {
+    if (!state || !state.life) return 0;
+    var lv = lifeView(state).edu.levels[fieldId];
+    return clamp(Math.floor(num(lv)), 0, 3);
+  }
+  function eduTotalLevels(state) {
+    if (!state || !state.life) return 0;
+    var s = 0; EDU_FIELDS.forEach(function (f) { s += eduLevel(state, f.id); });
+    return s;
+  }
+  /* ---- education benefit hooks (all collapse to neutral w/o life) ---- */
+  function eduWageFactor(state) { return 1 + Math.min(0.25, eduTotalLevels(state) * 0.03); }
+  function eduLoanDiscount(state) { return Math.min(1.5, eduLevel(state, 'finance') * 0.5); }
+  function eduRevBonus(state) { return Math.min(0.045, eduLevel(state, 'business') * 0.015); }
+  function eduCogsCut(state) { return Math.min(0.036, eduLevel(state, 'engineering') * 0.012); }
+  function eduLobbyBoost(state) { return Math.min(0.30, eduLevel(state, 'law') * 0.10); }
+  function eduActivistBoost(state) { return Math.min(9, eduLevel(state, 'finance') * 2 + eduLevel(state, 'data') * 1.5); }
+  function eduCeoBoost(state) { return Math.min(12, eduLevel(state, 'business') * 3 + eduLevel(state, 'data') * 2); }
+  function enrollEducation(state, fieldId) {
+    var f = EDU_MAP[fieldId];
+    if (!f) return { ok: false, error: 'Unknown field.' };
+    var L = ensureLife(state);
+    if (L.edu.studying) return { ok: false, error: 'Already studying ' + EDU_MAP[L.edu.studying.field].name + ' — finish or drop it first.' };
+    var lvl = eduLevel(state, fieldId);
+    if (lvl >= 3) return { ok: false, error: 'You already hold the top ' + f.name + ' credential.' };
+    var spec = EDU_LEVELS[lvl];
+    if (num(state.human.cash) < spec.cost) return { ok: false, error: 'Tuition is ' + fmtMoney(spec.cost, 0) + ' — not enough cash.' };
+    state.human.cash = r2(state.human.cash - spec.cost);
+    L.edu.totalSpent = r2(L.edu.totalSpent + spec.cost);
+    L.edu.studying = { field: fieldId, level: lvl + 1, progress: 0, daysNeeded: spec.days, costPaid: spec.cost, startedDay: state.day };
+    lifeEvent(state, '🎓 Enrolled: ' + f.levels[lvl] + ' (' + fmtMoney(spec.cost, 0) + ', ~' + spec.days + ' days of study).', true, false);
+    return { ok: true };
+  }
+  function dropEducation(state) {
+    var L = ensureLife(state);
+    if (!L.edu.studying) return { ok: false, error: 'Not studying anything.' };
+    var st = L.edu.studying;
+    var fracLeft = clamp(1 - st.progress / Math.max(1, st.daysNeeded), 0, 1);
+    var refund = Math.floor(st.costPaid * fracLeft * 0.5);
+    state.human.cash = r2(state.human.cash + refund);
+    L.edu.studying = null;
+    lifeEvent(state, '🎓 Dropped ' + EDU_MAP[st.field].name + ' studies. Partial tuition refund ' + fmtMoney(refund, 0) + '.', false, false);
+    return { ok: true, refund: refund };
+  }
+  /* ---- family ---- */
+  function partnerCandidates(state, rng) {
+    var L = ensureLife(state);
+    if (L.family.partner) return [];
+    if (!Array.isArray(L.family.candidates) || !L.family.candidates.length) {
+      rng = rng || browserRng;
+      var pool = PARTNER_POOL.slice(), picks = [];
+      for (var i = 0; i < 3 && pool.length; i++) picks.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0].id);
+      L.family.candidates = picks;
+    }
+    return L.family.candidates.map(function (id) {
+      return PARTNER_POOL.filter(function (p) { return p.id === id; })[0];
+    }).filter(Boolean);
+  }
+  function refreshPartnerCandidates(state, rng) {
+    var L = ensureLife(state);
+    if (L.family.partner) return { ok: false, error: 'You are already with someone.' };
+    L.family.candidates = null;
+    partnerCandidates(state, rng);
+    return { ok: true };
+  }
+  function startDating(state, partnerId) {
+    var L = ensureLife(state);
+    if (L.family.partner) return { ok: false, error: 'Already in a relationship.' };
+    if (state.day - num(L.family.lastDivorceDay) < 180) return { ok: false, error: 'Too soon after the divorce — give it ' + (180 - (state.day - L.family.lastDivorceDay)) + ' more days.' };
+    var p = PARTNER_POOL.filter(function (x) { return x.id === partnerId; })[0];
+    if (!p) return { ok: false, error: 'Unknown person.' };
+    L.family.partner = { id: p.id, name: p.name, job: p.job, incomeDay: p.incomeDay, trait: p.trait,
+      affection: 35, status: 'dating', sinceDay: state.day, marriedDay: 0 };
+    L.family.candidates = null;
+    lifeEvent(state, '💛 You started dating ' + p.name + ' (' + p.job + ').', true, false);
+    return { ok: true };
+  }
+  function dateNight(state, rng) {
+    var L = ensureLife(state), p = L.family.partner;
+    if (!p) return { ok: false, error: 'No partner to take out.' };
+    var cost = 150;
+    if (num(state.human.cash) < cost) return { ok: false, error: 'A proper date night costs ' + fmtMoney(cost, 0) + '.' };
+    state.human.cash = r2(state.human.cash - cost);
+    rng = rng || browserRng;
+    var gain = Math.round(rng.range(6, 12));
+    p.affection = clamp(p.affection + gain, 0, 100);
+    L.family.happiness = clamp(L.family.happiness + 3, 0, 100);
+    lifeEvent(state, '🌹 Date night with ' + p.name + '. Affection ' + Math.round(p.affection) + '/100.', true, false);
+    return { ok: true, affection: p.affection };
+  }
+  function proposeMarriage(state, rng) {
+    var L = ensureLife(state), p = L.family.partner;
+    if (!p || p.status !== 'dating') return { ok: false, error: 'No one to propose to.' };
+    if (p.affection < 70) return { ok: false, error: p.name + ' is not ready (affection ' + Math.round(p.affection) + '/70). More date nights, more time.' };
+    if (state.day - p.sinceDay < 90) return { ok: false, error: 'Give it at least 90 days together first.' };
+    var ring = 5000;
+    if (num(state.human.cash) < ring) return { ok: false, error: 'A ring worth offering costs ' + fmtMoney(ring, 0) + '.' };
+    state.human.cash = r2(state.human.cash - ring);
+    rng = rng || browserRng;
+    if (rng.next() > 0.25 + p.affection / 130) {
+      p.affection = clamp(p.affection - 10, 0, 100);
+      lifeEvent(state, '💍 ' + p.name + ' said "not yet." The ring goes back in the drawer. Affection ' + Math.round(p.affection) + '/100.', false, false);
+      return { ok: true, accepted: false };
+    }
+    p.status = 'married'; p.marriedDay = state.day;
+    L.family.happiness = clamp(L.family.happiness + 10, 0, 100);
+    lifeEvent(state, '💍 ' + p.name + ' said YES. You are engaged — plan the wedding when ready.', true, true);
+    return { ok: true, accepted: true };
+  }
+  function haveWedding(state, tier) {
+    var L = ensureLife(state), p = L.family.partner;
+    if (!p || p.status !== 'married' || p.weddingDone) return { ok: false, error: 'No wedding to plan.' };
+    var costs = { simple: 3000, classic: 15000, grand: 60000 };
+    var cost = costs[tier] || costs.classic;
+    if (num(state.human.cash) < cost) return { ok: false, error: 'That wedding costs ' + fmtMoney(cost, 0) + '.' };
+    state.human.cash = r2(state.human.cash - cost);
+    p.weddingDone = true;
+    L.family.happiness = clamp(L.family.happiness + (tier === 'grand' ? 12 : tier === 'classic' ? 8 : 5), 0, 100);
+    L.rep = clamp(L.rep + (tier === 'grand' ? 4 : 2), 0, 100);
+    lifeEvent(state, '👰🤵 Married ' + p.name + ' in a ' + tier + ' ceremony (' + fmtMoney(cost, 0) + '). Family first, empire second — in that order, the empire lasts.', true, true);
+    return { ok: true };
+  }
+  function haveChild(state, adopted, rng) {
+    var L = ensureLife(state), p = L.family.partner;
+    if (!p || p.status !== 'married' || !p.weddingDone) return { ok: false, error: 'Marriage first.' };
+    if (L.family.kids.length >= 6) return { ok: false, error: 'Six kids is a full house.' };
+    var cost = adopted ? 12000 : 6000;
+    if (num(state.human.cash) < cost) return { ok: false, error: (adopted ? 'Adoption' : 'Hospital and setup') + ' costs ' + fmtMoney(cost, 0) + '.' };
+    state.human.cash = r2(state.human.cash - cost);
+    rng = rng || browserRng;
+    var used = L.family.kids.map(function (k) { return k.name; });
+    var name = rng.pick(KID_NAMES.filter(function (n) { return used.indexOf(n) < 0; })) || ('Child ' + (L.family.kids.length + 1));
+    var kid = { name: name, bornDay: adopted ? state.day - Math.floor(rng.range(365, 365 * 6)) : state.day,
+      adopted: !!adopted, eduFund: 0, eduPaid: 0 };
+    L.family.kids.push(kid);
+    L.family.happiness = clamp(L.family.happiness + 8, 0, 100);
+    lifeEvent(state, (adopted ? '🏠 Adopted ' : '👶 Welcome, ') + name + '! The dynasty grows.', true, true);
+    return { ok: true, kid: kid };
+  }
+  function kidAge(state, kid) { return Math.max(0, (state.day - kid.bornDay) / 365); }
+  function fundKidEducation(state, kidIdx, amount) {
+    var L = ensureLife(state);
+    var kid = L.family.kids[kidIdx];
+    if (!kid) return { ok: false, error: 'No such child.' };
+    amount = Math.floor(num(amount));
+    if (amount < 1000) return { ok: false, error: 'Minimum $1,000.' };
+    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
+    state.human.cash = r2(state.human.cash - amount);
+    kid.eduFund = r2(kid.eduFund + amount);
+    kid.eduPaid = r2(kid.eduPaid + amount);
+    lifeEvent(state, '🎓 Put ' + fmtMoney(amount, 0) + ' into ' + kid.name + "'s education fund (total " + fmtMoney(kid.eduFund, 0) + ').', true, false);
+    return { ok: true };
+  }
+  function heirQuality(state, kid) {
+    /* 0..100: education fund + family happiness + parent education */
+    var L = lifeView(state);
+    return clamp(30 + Math.min(35, Math.log10(Math.max(1, num(kid.eduFund)) + 1) * 7) +
+      (L.family.happiness - 50) * 0.2 + eduTotalLevels(state) * 1.5, 5, 100);
+  }
+  function divorce(state) {
+    var L = ensureLife(state), p = L.family.partner;
+    if (!p) return { ok: false, error: 'No partner.' };
+    var nw = Math.max(0, playerNetWorth(state));
+    var settlement = p.status === 'married' ? Math.min(num(state.human.cash) * 0.9, nw * 0.12 + 10000) : 0;
+    settlement = Math.max(0, Math.floor(settlement));
+    state.human.cash = r2(state.human.cash - settlement);
+    L.family.partner = null;
+    L.family.lastDivorceDay = state.day;
+    L.family.happiness = clamp(L.family.happiness - 25, 0, 100);
+    L.rep = clamp(L.rep - 5, 0, 100);
+    lifeEvent(state, '💔 Divorced ' + p.name + '. Settlement ' + fmtMoney(settlement, 0) + '. The kids stay with you; the lesson stays longer.', false, true);
+    return { ok: true, settlement: settlement };
+  }
+  function successionTax(state) {
+    var nw = Math.max(0, playerNetWorth(state));
+    var eg = endgameView(state);
+    var shield = ESTATE_PLANS[clamp(Math.floor(num(eg.legacy.estatePlan)), 0, 3)].shield;
+    var taxable = Math.max(0, nw - ESTATE_EXEMPTION);
+    return Math.floor(taxable * ESTATE_TAX_RATE * (1 - shield));
+  }
+  function retireToHeir(state, kidIdx, rng) {
+    var L = ensureLife(state);
+    var kid = L.family.kids[kidIdx];
+    if (!kid) return { ok: false, error: 'Pick an heir first.' };
+    if (kidAge(state, kid) < 18) return { ok: false, error: kid.name + ' is ' + kidAge(state, kid).toFixed(0) + ' — heirs take over at 18.' };
+    var nwBefore = Math.max(0, playerNetWorth(state));
+    var tax = Math.min(successionTax(state), Math.max(0, num(state.human.cash)));
+    state.human.cash = r2(state.human.cash - tax);
+    var quality = heirQuality(state, kid);
+    /* friction: companies feel the transition; better heir = softer landing */
+    ensureCompanies(state).forEach(function (co) {
+      if (co.bankrupt) return;
+      co.morale = clamp(co.morale - Math.max(2, 14 - quality * 0.12), 5, 100);
+    });
+    var scoreGain = Math.round(50 + Math.log10(Math.max(10, nwBefore)) * 12 + quality * 0.6 + L.family.happiness * 0.3);
+    L.dynastyScore += scoreGain;
+    L.successions.push({ day: state.day, fromGen: L.generation, heir: kid.name, nw: Math.round(nwBefore), tax: tax, quality: Math.round(quality) });
+    L.generation += 1;
+    L.playerName = kid.name;
+    L.birthDayOffset = state.day - 1 - Math.floor(kidAge(state, kid) * 365);
+    /* heir's own education: fund converts to credentials (bounded) */
+    var heirLevels = kid.eduFund >= 60000 ? 2 : kid.eduFund >= 15000 ? 1 : 0;
+    if (heirLevels > 0) {
+      var cur = eduLevel(state, 'business');
+      L.edu.levels.business = Math.max(cur, Math.min(3, heirLevels));
+    }
+    kid.eduFund = 0;
+    /* spouse of the old generation steps back; kids become siblings/kin */
+    L.family.partner = null;
+    L.family.kids = L.family.kids.filter(function (k) { return k !== kid; });
+    L.family.happiness = clamp(55 + quality * 0.25, 0, 100);
+    L.rep = clamp(L.rep * 0.7 + quality * 0.3, 0, 100);
+    if (state.endgame) { var eg = ensureEndgame(state); eg.legacy.heir = kid.name; eg.legacy.points += scoreGain; }
+    lifeEvent(state, '👑 Generation ' + L.generation + ': ' + kid.name + ' takes over the empire (net worth ' + fmtCompact(nwBefore) +
+      ', estate tax ' + fmtCompact(tax) + ', heir quality ' + Math.round(quality) + '/100, dynasty +' + scoreGain + ').', true, true);
+    return { ok: true, tax: tax, quality: quality, scoreGain: scoreGain, generation: L.generation };
+  }
+  function dynastyScore(state) {
+    if (!state || !state.life) return 0;
+    var L = lifeView(state);
+    return L.dynastyScore + (L.generation - 1) * 100 + L.family.kids.length * 10 +
+      (L.family.partner && L.family.partner.status === 'married' ? 25 : 0) + eduTotalLevels(state) * 8;
+  }
+
+  /* ---- STORY MODE: "The Long Game" — 12 chapters, 4 acts ----
+     Characters: Walt (mentor, retired floor trader), Dana Voss (rival),
+     Priya Shah (banker), Marcus Reed (journalist). Objectives read real
+     game state; choices move cash/reputation/flags; chapter rewards are
+     claimed ONCE ever (claimed{} survives story restart — no farming). */
+  function storyStats(state) {
+    var cos = ensureCompanies(state).filter(function (c) { return !c.bankrupt; });
+    return {
+      nw: playerNetWorth(state),
+      cash: num(state.human.cash),
+      companies: cos.length,
+      listed: cos.filter(function (c) { return c.listed; }).length,
+      holdings: Object.keys(state.human.stocks || {}).filter(function (t) { return num((state.human.stocks[t] || {}).shares) !== 0; }).length,
+      day: state.day,
+      era: eraIdOf(state),
+      edu: eduTotalLevels(state),
+      married: !!(lifeView(state).family.partner && lifeView(state).family.partner.status === 'married'),
+      kids: lifeView(state).family.kids.length,
+      foundation: !!(state.endgame && state.endgame.foundation),
+      fund: !!(state.money && state.money.fund),
+      generation: lifeView(state).generation
+    };
+  }
+  var STORY = [
+    { act: 'Act I — Broke', title: 'Ten Thousand Dollars',
+      lines: [['Walt', 'Kid, everybody starts broke. The difference is what broke teaches you. You have ten grand and a phone. That is more than I started with.'],
+              ['You', 'And if I lose it?'],
+              ['Walt', 'Then you learn the tuition rate. Make your first trade. Small. Boring. Alive.']],
+      objective: { text: 'Hold at least 1 stock position', test: function (s) { return s.holdings >= 1; } },
+      choice: { prompt: 'Walt offers to review your first pick over coffee.',
+        options: [
+          { label: 'Listen carefully (+reputation)', fx: { rep: 6 }, reply: 'Walt: "Good. Pride is the most expensive position you will ever hold."' },
+          { label: 'Trust your gut (-$200, +confidence)', fx: { cash: -200, rep: 2, flag: 'gut' }, reply: 'Walt: "Fine. The market will grade your gut. It grades harsh."' } ] },
+      reward: { cash: 500, rep: 3 } },
+    { act: 'Act I — Broke', title: 'The Night Shift',
+      lines: [['Priya Shah', 'Your credit file is a blank page. Banks lend to track records, not intentions.'],
+              ['Walt', 'Work. Save. Invest the difference. Boring is a strategy, kid — it is just not a story anybody brags about.']],
+      objective: { text: 'Reach $15,000 net worth', test: function (s) { return s.nw >= 15000; } },
+      choice: { prompt: 'A coworker pitches a guaranteed crypto doubling scheme.',
+        options: [
+          { label: 'Walk away (+reputation)', fx: { rep: 7 }, reply: 'He lost his rent money in nine days. You kept yours.' },
+          { label: 'Put in $500 to learn', fx: { cash: -500, rep: 1, flag: 'scammed' }, reply: 'Gone in nine days. Cheapest tuition you will ever pay — if you remember it.' } ] },
+      reward: { cash: 750, rep: 3 } },
+    { act: 'Act I — Broke', title: 'First Business',
+      lines: [['Dana Voss', 'So the casino kid is buying a business. Cute. I own three.'],
+              ['Walt', 'Ignore her. Own something real. A salon, a cleaning crew — cash flow does not care about your feelings.']],
+      objective: { text: 'Found your first company', test: function (s) { return s.companies >= 1; } },
+      choice: { prompt: 'Dana offers to buy your new company for 130% of what you paid.',
+        options: [
+          { label: 'Refuse — you are building', fx: { rep: 6, flag: 'refusedDana' }, reply: 'Dana: "Sentimental. We will see how long that lasts."' },
+          { label: 'Take the money (+$2,000 finder fee, company stays yours — she was testing you)', fx: { cash: 2000, rep: -4 }, reply: 'Dana: "Interesting. You will sell anything. Noted."' } ] },
+      reward: { cash: 1000, rep: 3 } },
+    { act: 'Act II — Builder', title: 'The Grind',
+      lines: [['Marcus Reed', 'Local investor quietly builds small empire, film at eleven. Nobody cares yet. That is your advantage.'],
+              ['Walt', 'Compounding looks like nothing, then everything. Survive the nothing part.']],
+      objective: { text: 'Reach $100,000 net worth', test: function (s) { return s.nw >= 100000; } },
+      choice: { prompt: 'A supplier offers a deep discount if you pay cash up front, off the books.',
+        options: [
+          { label: 'Pay properly, keep the books clean', fx: { rep: 8 }, reply: 'Priya notices. Clean books are a credit rating money cannot buy.' },
+          { label: 'Take the discount (+$3,000)', fx: { cash: 3000, rep: -8, flag: 'offBooks' }, reply: 'You saved money. You also started a second set of books in your head. Those never balance.' } ] },
+      reward: { cash: 2500, rep: 4 } },
+    { act: 'Act II — Builder', title: 'Sharpen the Axe',
+      lines: [['Priya Shah', 'You are outgrowing your education. That is a compliment and a warning.'],
+              ['Walt', 'Invest in the one asset nobody can margin-call: your own head.']],
+      objective: { text: 'Earn any education credential (Life tab)', test: function (s) { return s.edu >= 1; } },
+      choice: { prompt: 'Your classmates start an investment club and want you to lead it.',
+        options: [
+          { label: 'Lead it (+reputation)', fx: { rep: 7 }, reply: 'Teaching forces clarity. Your own decisions get sharper.' },
+          { label: 'Decline — time is money (+$1,500 side work)', fx: { cash: 1500, rep: -2 }, reply: 'Fair. But networks compound too.' } ] },
+      reward: { cash: 3000, rep: 4 } },
+    { act: 'Act II — Builder', title: 'Weather',
+      lines: [['Marcus Reed', 'Markets are turning. The era is changing — bulls are getting quiet.'],
+              ['Walt', 'Everybody is a genius in a bull market. Recessions are where the real roster gets written.']],
+      objective: { text: 'Reach $250,000 net worth', test: function (s) { return s.nw >= 250000; } },
+      choice: { prompt: 'Dana is leveraged to the eyeballs heading into the downturn.',
+        options: [
+          { label: 'Warn her, publicly (+reputation)', fx: { rep: 9, flag: 'warnedDana' }, reply: 'Dana: "…You did not have to do that." She deleverages. She remembers.' },
+          { label: 'Say nothing, position to buy her assets cheap', fx: { cash: 4000, rep: -6 }, reply: 'Cold. Profitable. Marcus writes it down.' } ] },
+      reward: { cash: 5000, rep: 4 } },
+    { act: 'Act III — Empire', title: 'Full-Time',
+      lines: [['Walt', 'Half a million. The casino job is behind you — investing is the job now.'],
+              ['Priya Shah', 'Now we talk about real credit lines. Do not make me regret this.']],
+      objective: { text: 'Reach $500,000 net worth', test: function (s) { return s.nw >= 500000; } },
+      choice: { prompt: 'A journalist wants a profile: "From Casino Floor to Capitalist."',
+        options: [
+          { label: 'Do the interview (+reputation)', fx: { rep: 8 }, reply: 'Marcus: "Good story. Better: it is true."' },
+          { label: 'Stay quiet, stay rich (+$2,500)', fx: { cash: 2500, rep: 1 }, reply: 'Walt approves. "Fame is a tax with no deduction."' } ] },
+      reward: { cash: 7500, rep: 5 } },
+    { act: 'Act III — Empire', title: 'Ring the Bell',
+      lines: [['Dana Voss', 'An IPO. Fine. I will be watching your first earnings call like a hawk.'],
+              ['Walt', 'Public money is a promise. Keep it and the market funds your dreams. Break it and it funds your funeral.']],
+      objective: { text: 'Take a company public (IPO)', test: function (s) { return s.listed >= 1; } },
+      choice: { prompt: 'Underwriters suggest juicing the numbers before the roadshow.',
+        options: [
+          { label: 'Refuse. Clean offering.', fx: { rep: 10 }, reply: 'Priya: "That is why I bank you." The stock holds its price.' },
+          { label: 'Look the other way (+$15,000)', fx: { cash: 15000, rep: -12, flag: 'juiced' }, reply: 'It works. This time. Marcus starts a file with your name on it.' } ] },
+      reward: { cash: 10000, rep: 5 } },
+    { act: 'Act III — Empire', title: 'Other People\'s Money',
+      lines: [['Priya Shah', 'Investors are asking about you by name now. That is a door — and a weight.'],
+              ['Walt', 'Managing your money is a skill. Managing theirs is a character test.']],
+      objective: { text: 'Reach $2,000,000 net worth', test: function (s) { return s.nw >= 2000000; } },
+      choice: { prompt: 'Launch a hedge fund, or stay a lone wolf?',
+        options: [
+          { label: 'Launch the fund (Money Games)', fx: { rep: 6, flag: 'fundPath' }, reply: 'Two and twenty — if you earn it. LPs are watching.' },
+          { label: 'Stay independent (+$5,000 saved fees)', fx: { cash: 5000, rep: 2 }, reply: 'Walt: "Freedom is also a return."' } ] },
+      reward: { cash: 15000, rep: 5 } },
+    { act: 'Act IV — Legacy', title: 'The Long Game',
+      lines: [['Walt', 'I am old, kid. Let me tell you the last secret: nobody on their deathbed wishes they had traded more.'],
+              ['You', 'Then what was all this for?'],
+              ['Walt', 'Options. Money buys options. Spend them on people.']],
+      objective: { text: 'Get married (Life tab) — or reach $5,000,000', test: function (s) { return s.married || s.nw >= 5000000; } },
+      choice: { prompt: 'Walt asks you to mentor a broke kid from the casino floor.',
+        options: [
+          { label: 'Mentor them (+reputation)', fx: { rep: 10, flag: 'mentor' }, reply: 'Full circle. Walt just smiles.' },
+          { label: 'Send money instead (+$3,000 kept, -reputation)', fx: { cash: 3000, rep: -5 }, reply: 'Money without time. Walt shakes his head slowly.' } ] },
+      reward: { cash: 20000, rep: 6 } },
+    { act: 'Act IV — Legacy', title: 'Give It Away',
+      lines: [['Marcus Reed', 'The profile writes itself now. The question is the last paragraph.'],
+              ['Priya Shah', 'A foundation outlives a portfolio. Structure it right and it outlives you.']],
+      objective: { text: 'Found a foundation — or reach $10,000,000', test: function (s) { return s.foundation || s.nw >= 10000000; } },
+      choice: { prompt: 'Dana, humbled by the last downturn, asks for a partnership.',
+        options: [
+          { label: 'Partner with Dana (+reputation)', fx: { rep: 8, flag: 'danaPartner' }, reply: 'Rivals make the best partners. You both know exactly what the other can do.' },
+          { label: 'Buy her out instead (+$25,000)', fx: { cash: 25000, rep: -4 }, reply: 'Empire logic. It works. It just is not the whole story.' } ] },
+      reward: { cash: 30000, rep: 6 } },
+    { act: 'Act IV — Legacy', title: 'Billionaire, Eventually',
+      lines: [['Walt', 'Look at you. Ten thousand dollars and a phone.'],
+              ['You', 'What now?'],
+              ['Walt', 'Now you are the mentor. The long game never ends — it just changes players.']],
+      objective: { text: 'Reach $100,000,000 net worth — or pass the empire to an heir', test: function (s) { return s.nw >= 100000000 || s.generation >= 2; } },
+      choice: { prompt: 'How does the story end?',
+        options: [
+          { label: 'Build the dynasty — family, foundation, forever', fx: { rep: 12, flag: 'dynastyEnding' }, reply: 'The empire becomes an inheritance. The name becomes a standard.' },
+          { label: 'Give most of it away and start again for fun', fx: { rep: 12, flag: 'giverEnding' }, reply: 'Walt laughs out loud. "Kid, you finally get it."' } ] },
+      reward: { cash: 100000, rep: 10 } }
+  ];
+  function startStory(state) {
+    var L = ensureLife(state);
+    if (L.story.active && L.story.stage !== 'done') return { ok: false, error: 'Story already in progress.' };
+    L.story.active = true; L.story.paused = false;
+    if (L.story.stage === 'done') { L.story.chapter = 0; L.story.stage = 'intro'; L.story.choices = {}; }
+    lifeEvent(state, '📖 Story Mode: "The Long Game" — Chapter 1: ' + STORY[L.story.chapter].title + '.', true, false);
+    return { ok: true };
+  }
+  function pauseStory(state, paused) {
+    var L = ensureLife(state);
+    L.story.paused = !!paused;
+    return { ok: true };
+  }
+  function storyAdvance(state) {
+    /* intro -> choice (or objective if no choice pending) */
+    var L = ensureLife(state), st = L.story;
+    if (!st.active || st.stage === 'done') return { ok: false, error: 'No active story.' };
+    if (st.stage === 'intro') { st.stage = 'choice'; return { ok: true, stage: st.stage }; }
+    return { ok: false, error: 'Make the choice first.' };
+  }
+  function storyChoose(state, optIdx) {
+    var L = ensureLife(state), st = L.story;
+    if (!st.active || st.stage !== 'choice') return { ok: false, error: 'No choice pending.' };
+    var ch = STORY[st.chapter];
+    var opt = ch.choice.options[optIdx];
+    if (!opt) return { ok: false, error: 'Unknown option.' };
+    var fx = opt.fx || {};
+    /* choice cash pays ONCE ever per chapter (replay cannot farm it);
+       reputation/flags re-apply so replay still tells the story */
+    if (fx.cash && !st.choiceClaimed[st.chapter]) {
+      state.human.cash = r2(Math.max(0, num(state.human.cash) + fx.cash));
+    }
+    st.choiceClaimed[st.chapter] = true;
+    if (fx.rep) L.rep = clamp(L.rep + fx.rep, 0, 100);
+    if (fx.flag) st.flags[fx.flag] = true;
+    st.choices[st.chapter] = optIdx;
+    st.stage = 'objective';
+    lifeEvent(state, '📖 ' + ch.title + ': ' + opt.reply, true, false);
+    return { ok: true, reply: opt.reply };
+  }
+  function storyObjectiveMet(state) {
+    var L = lifeView(state), st = L.story;
+    if (!st.active || st.chapter >= STORY.length) return false;
+    return !!STORY[st.chapter].objective.test(storyStats(state));
+  }
+  function storyClaim(state) {
+    var L = ensureLife(state), st = L.story;
+    if (!st.active || st.stage !== 'objective') return { ok: false, error: 'Finish the chapter first.' };
+    if (!storyObjectiveMet(state)) return { ok: false, error: 'Objective not met yet: ' + STORY[st.chapter].objective.text };
+    var ch = STORY[st.chapter], idx = st.chapter;
+    var reward = { cash: 0, rep: 0 };
+    if (!st.claimed[idx]) {
+      st.claimed[idx] = true;
+      reward = ch.reward;
+      if (reward.cash) state.human.cash = r2(num(state.human.cash) + reward.cash);
+      if (reward.rep) L.rep = clamp(L.rep + reward.rep, 0, 100);
+    }
+    st.chapter += 1;
+    if (st.chapter >= STORY.length) {
+      st.stage = 'done'; st.completedDay = state.day; st.active = false;
+      L.dynastyScore += 150;
+      lifeEvent(state, '🏆 Story complete: "The Long Game." From $10,000 to a legacy. Dynasty +150.', true, true);
+    } else {
+      st.stage = 'intro';
+      lifeEvent(state, '📖 Chapter complete: ' + ch.title + (reward.cash ? ' (+' + fmtCompact(reward.cash) + ')' : '') +
+        '. Next: ' + STORY[st.chapter].title + '.', true, false);
+    }
+    return { ok: true, reward: reward, done: st.stage === 'done' };
+  }
+  /* ---- daily life tick (only when state.life exists) ---- */
+  function lifeDaily(state, rng) {
+    if (!state || !state.life) return;
+    rng = rng || browserRng;
+    var L = ensureLife(state);
+    /* education progress: studying while working the casino job is slower */
+    if (L.edu.studying) {
+      var st = L.edu.studying;
+      var pace = (state.human && state.human.isWorkingAtCasino) ? 0.7 : 1;
+      st.progress = r2(st.progress + pace);
+      if (st.progress >= st.daysNeeded) {
+        var f = EDU_MAP[st.field];
+        L.edu.levels[st.field] = st.level;
+        L.edu.graduated.push({ field: st.field, level: st.level, day: state.day });
+        L.edu.studying = null;
+        L.rep = clamp(L.rep + 3, 0, 100);
+        lifeEvent(state, '🎓 Graduated: ' + f.levels[st.level - 1] + '! Benefits are live (see Life tab).', true, true);
+      }
+    }
+    /* family economy */
+    var fam = L.family, p = fam.partner;
+    if (p && p.status === 'married' && p.weddingDone) {
+      var spouseIn = Math.round(p.incomeDay * (0.9 + rng.next() * 0.2));
+      var household = Math.round(75 + fam.kids.length * 45 + Math.min(500, Math.max(0, playerNetWorth(state)) * 0.000008));
+      state.human.cash = r2(num(state.human.cash) + spouseIn - household);
+      fam.spouseEarned = r2(fam.spouseEarned + spouseIn);
+      fam.householdPaid = r2(fam.householdPaid + household);
+      /* kid education fund growth (conservative) */
+      fam.kids.forEach(function (k) { if (k.eduFund > 0) k.eduFund = r2(k.eduFund * 1.00012); });
+      /* happiness drift toward affection + occasional family events */
+      var target = clamp(45 + p.affection * 0.45 - fam.kids.length * 1.5, 20, 95);
+      fam.happiness = clamp(fam.happiness + (target - fam.happiness) * 0.01, 0, 100);
+      if (rng.next() < 0.004) {
+        var evs = [
+          ['🏠 Family dinner ran long — nobody checked a phone. Happiness up.', 4],
+          ['🤒 A kid caught a bug; ' + p.name + ' handled the night shift at home. Teamwork.', 2],
+          ['🎂 Birthday at home. Cake, candles, and a reminder what the money is for.', 5],
+          ['🔧 The water heater died. Household repairs sting, briefly.', -3],
+          ['📚 ' + p.name + ' read to the kids. Small deposits, big compounding.', 3]
+        ];
+        var ev = evs[Math.floor(rng.next() * evs.length)];
+        fam.happiness = clamp(fam.happiness + ev[1], 0, 100);
+        lifeEvent(state, ev[0], ev[1] >= 0, false);
+      }
+      if (fam.happiness < 25 && rng.next() < 0.01) {
+        lifeEvent(state, '💔 ' + p.name + ' is unhappy. Date nights and attention are cheaper than lawyers.', false, false);
+      }
+    } else if (p && p.status === 'dating') {
+      p.affection = clamp(p.affection - 0.03, 0, 100); /* neglect fades */
+    }
+    /* aging: at 85+, yearly mortality pressure — succession if heir ready,
+       otherwise a legacy warning; the save is never destroyed. */
+    var age = playerAge(state);
+    if (age >= 85 && state.day % 365 === 0) {
+      var adultHeir = -1;
+      fam.kids.forEach(function (k, i) { if (adultHeir < 0 && kidAge(state, k) >= 18) adultHeir = i; });
+      if (adultHeir >= 0 && rng.next() < 0.5) {
+        lifeEvent(state, '🕊️ At ' + Math.floor(age) + ', you pass the torch. The empire continues in younger hands.', true, true);
+        retireToHeir(state, adultHeir, rng);
+      } else {
+        lifeEvent(state, '🕊️ You are ' + Math.floor(age) + '. Estate planning and an heir would protect everything you built.', false, false);
+      }
+    }
+    /* story objective nudge (no auto-claim; player taps) */
+    if (L.story.active && !L.story.paused && L.story.stage === 'objective' && storyObjectiveMet(state) && !L.story.flags['nudged' + L.story.chapter]) {
+      L.story.flags['nudged' + L.story.chapter] = true;
+      lifeEvent(state, '📖 Story objective complete: ' + STORY[L.story.chapter].objective.text + ' — claim it in the Life tab.', true, false);
+    }
+  }
+  function lifeSig(state) {
+    if (!state || !state.life) return 'nolife';
+    var L = lifeView(state);
+    return [L.generation, Math.round(L.rep), eduTotalLevels(state),
+      L.edu.studying ? L.edu.studying.field + Math.floor(L.edu.studying.progress / 10) : '-',
+      L.family.partner ? L.family.partner.id + L.family.partner.status + Math.round(L.family.partner.affection / 5) : '-',
+      L.family.kids.length, Math.round(L.family.happiness / 5),
+      L.story.active ? 'S' + L.story.chapter + L.story.stage : 's-',
+      Math.floor(state.day / 30)].join('|');
+  }
+
+  /* ---- Batch F UI ---- */
+  function lifeCardHtml(state) {
+    var L = lifeView(state);
+    var bits = [];
+    if (state.life) {
+      bits.push('Age ' + Math.floor(playerAge(state)) + ' · Gen ' + L.generation);
+      if (eduTotalLevels(state)) bits.push('🎓 ' + eduTotalLevels(state) + ' credential' + (eduTotalLevels(state) > 1 ? 's' : ''));
+      if (L.edu.studying) bits.push('studying ' + EDU_MAP[L.edu.studying.field].name);
+      if (L.family.partner) bits.push((L.family.partner.status === 'married' ? '💍 ' : '💛 ') + L.family.partner.name);
+      if (L.family.kids.length) bits.push('👶 ' + L.family.kids.length + ' kid' + (L.family.kids.length > 1 ? 's' : ''));
+      if (L.story.active) bits.push('📖 Story Ch. ' + (L.story.chapter + 1) + '/' + STORY.length);
+      if (L.story.stage === 'done') bits.push('🏆 Story complete');
+    }
+    return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🌱 Player Life — Story · Education · Family</div>' +
+      '<p class="text-[11px] text-[#8A919E]">' + (bits.length ? esc(bits.join(' · ')) :
+        'Optional: play the story campaign, earn degrees, marry, raise heirs, and pass the empire down generations. Solo sandbox play is untouched.') + '</p>' +
+      '<button type="button" onclick="__coAction.lifeMode(\'story\')" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Open Player Life</button></div>';
+  }
+  function lifeBtn(label, action, primary, disabled) {
+    return '<button type="button" ' + (disabled ? 'disabled' : 'onclick="__coAction.' + action + '"') +
+      ' class="px-3 py-3 rounded-lg font-extrabold text-xs ' + (primary ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') +
+      '" style="min-height:44px;' + (disabled ? 'opacity:.5' : '') + '">' + label + '</button>';
+  }
+  function lifeHtml(state) {
+    var L = lifeView(state);
+    var tab = ui.lifeTab || 'story';
+    var tabs = [['story', '📖 Story'], ['edu', '🎓 Education'], ['family', '🏠 Family']].map(function (t) {
+      return '<button type="button" onclick="__coAction.lifeTab(\'' + t[0] + '\')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+        (tab === t[0] ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px;flex:1 1 0">' + t[1] + '</button>';
+    }).join('');
+    var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
+      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white">🌱 Player Life</span>' +
+      '<span class="text-[11px] text-[#8A919E]">Age ' + Math.floor(playerAge(state)) + ' · Generation ' + L.generation +
+      (L.playerName ? ' · ' + esc(L.playerName) : '') + ' · Reputation ' + Math.round(L.rep) + '/100 · Dynasty ' + dynastyScore(state) + '</span></div></div>' +
+      '<div class="flex gap-1">' + tabs + '</div>';
+    if (tab === 'edu') h += eduHtml(state, L);
+    else if (tab === 'family') h += familyHtml(state, L);
+    else h += storyHtml(state, L);
+    if (L.events.length) {
+      h += '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-[11px] text-[#8A919E] font-bold">LIFE LOG</div>' +
+        L.events.slice(0, 6).map(function (e) {
+          return '<div class="text-[11px] ' + (e.good ? 'text-[#9fd8a8]' : 'text-[#e8a0a0]') + '">Day ' + e.day + ' · ' + esc(e.text) + '</div>';
+        }).join('') + '</div>';
+    }
+    return h;
+  }
+  function storyHtml(state, L) {
+    var st = L.story;
+    if (!st.active && st.stage !== 'done') {
+      return '<div class="rh-card p-5 flex flex-col gap-3"><h3 class="text-base font-extrabold text-[#111111]">📖 The Long Game — Story Mode</h3>' +
+        '<p class="text-xs text-[#8A919E]">Twelve chapters from broke to billionaire, with Walt the mentor, Dana the rival, Priya the banker and Marcus the journalist. ' +
+        'Objectives use your real game — trades, companies, IPOs, family. Choices have consequences. Rewards are claimed once, ever. ' +
+        'Your sandbox save is never touched; pause anytime.</p>' +
+        lifeBtn('Start the Story', 'storyStart()', true) + '</div>';
+    }
+    if (st.stage === 'done') {
+      return '<div class="rh-card p-5 flex flex-col gap-3"><h3 class="text-base font-extrabold text-[#111111]">🏆 The Long Game — Complete</h3>' +
+        '<p class="text-xs text-[#8A919E]">Finished on Day ' + st.completedDay + '. Reputation ' + Math.round(L.rep) + '/100. ' +
+        'Replay anytime — dialogue can be skipped, and chapter rewards stay claimed (no farming).</p>' +
+        lifeBtn('Replay the Story', 'storyStart()', false) + '</div>';
+    }
+    var ch = STORY[st.chapter];
+    var h = '<div class="rh-card p-5 flex flex-col gap-3"><div class="text-[11px] text-[#8A919E] font-bold">' +
+      esc(ch.act.toUpperCase()) + ' · CHAPTER ' + (st.chapter + 1) + ' OF ' + STORY.length + '</div>' +
+      '<h3 class="text-base font-extrabold text-[#111111]">' + esc(ch.title) + '</h3>';
+    if (st.stage === 'intro') {
+      h += ch.lines.map(function (ln) {
+        return '<p class="text-xs text-[#8A919E]"><b class="text-white">' + esc(ln[0]) + ':</b> “' + esc(ln[1]) + '”</p>';
+      }).join('') + lifeBtn('Continue ›', 'storyAdvance()', true);
+    } else if (st.stage === 'choice') {
+      h += '<p class="text-xs text-[#8A919E]">' + esc(ch.choice.prompt) + '</p>' +
+        '<div class="flex flex-col gap-2">' + ch.choice.options.map(function (o, i) {
+          return lifeBtn(esc(o.label), 'storyChoose(' + i + ')', i === 0);
+        }).join('') + '</div>';
+    } else {
+      var met = storyObjectiveMet(state);
+      h += '<p class="text-xs text-[#8A919E]">Objective: <b class="text-white">' + esc(ch.objective.text) + '</b></p>' +
+        '<p class="text-[11px] ' + (met ? 'text-[#00C805] font-bold' : 'text-[#8A919E]') + '">' +
+        (met ? '✅ Complete — claim your reward.' : 'In progress… play the game; this checks your real progress.') + '</p>' +
+        lifeBtn('Claim Chapter Reward' + (st.claimed[st.chapter] ? ' (already claimed)' : ' +' + fmtCompact(ch.reward.cash)),
+          'storyClaim()', true, !met);
+    }
+    h += '<div class="flex gap-2">' +
+      lifeBtn(st.paused ? 'Resume Story' : 'Pause Story', 'storyPause()', false) + '</div></div>';
+    return h;
+  }
+  function eduHtml(state, L) {
+    var studying = L.edu.studying;
+    var h = '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🎓 Education</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Degrees cost money and game-time; benefits are permanent and capped. ' +
+      'Studying while working the casino night shift is 30% slower. Current bonuses: wages +' + Math.round((eduWageFactor(state) - 1) * 100) +
+      '%, loan APR −' + eduLoanDiscount(state).toFixed(1) + '%, company revenue +' + (eduRevBonus(state) * 100).toFixed(1) +
+      '%, COGS −' + (eduCogsCut(state) * 100).toFixed(1) + '%, lobbying +' + Math.round(eduLobbyBoost(state) * 100) + '%.</p>';
+    if (studying) {
+      var pct = Math.min(100, Math.round(studying.progress / studying.daysNeeded * 100));
+      h += '<div class="text-xs text-white font-bold">Studying: ' + esc(EDU_MAP[studying.field].levels[studying.level - 1]) +
+        ' — ' + pct + '% (' + Math.ceil(studying.daysNeeded - studying.progress) + ' days left)</div>' +
+        '<div style="height:8px;border-radius:4px;background:#1C2024"><div style="height:8px;border-radius:4px;background:#00C805;width:' + pct + '%"></div></div>' +
+        lifeBtn('Drop Course (partial refund)', 'eduDrop()', false);
+    }
+    h += '</div>';
+    EDU_FIELDS.forEach(function (f) {
+      var lvl = eduLevel(state, f.id);
+      var next = lvl < 3 ? EDU_LEVELS[lvl] : null;
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="flex items-center justify-between gap-2">' +
+        '<span class="text-sm font-extrabold text-[#111111]">' + f.icon + ' ' + esc(f.name) + '</span>' +
+        '<span class="text-[11px] font-bold text-[#00C805]">' + (lvl ? esc(f.levels[lvl - 1]) : 'No credential') + '</span></div>' +
+        '<p class="text-[11px] text-[#8A919E]">' + esc(f.blurb) + '</p>' +
+        (next ? lifeBtn('Enroll: ' + esc(f.levels[lvl]) + ' — ' + fmtCompact(next.cost) + ', ~' + next.days + 'd',
+          'eduEnroll(\'' + f.id + '\')', false, !!studying || num(state.human.cash) < next.cost)
+          : '<div class="text-[11px] text-[#8A919E] font-bold">Top credential held. 🎓</div>') +
+        '</div>';
+    });
+    return h;
+  }
+  function familyHtml(state, L) {
+    var fam = L.family, p = fam.partner;
+    var h = '';
+    if (!p) {
+      var cands = state.life ? partnerCandidates(state) : PARTNER_POOL.slice(0, 3);
+      h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">💛 Meet Someone</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Fully optional. A spouse earns income, a household costs money, kids become heirs. Family first — the empire is the tool, not the point.</p></div>';
+      cands.forEach(function (c) {
+        h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="flex items-center justify-between gap-2">' +
+          '<span class="text-sm font-extrabold text-[#111111]">' + esc(c.name) + '</span>' +
+          '<span class="text-[11px] text-[#8A919E]">' + esc(c.job) + ' · ~' + fmtCompact(c.incomeDay * 30) + '/mo</span></div>' +
+          '<p class="text-[11px] text-[#8A919E]">' + esc(c.blurb) + '</p>' +
+          lifeBtn('Start Dating ' + esc(c.name.split(' ')[0]), 'famDate(\'' + c.id + '\')', false) + '</div>';
+      });
+      h += lifeBtn('Meet Different People', 'famRefresh()', false);
+      return h;
+    }
+    h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="flex items-center justify-between gap-2">' +
+      '<span class="text-sm font-extrabold text-[#111111]">' + (p.status === 'married' ? '💍 ' : '💛 ') + esc(p.name) + '</span>' +
+      '<span class="text-[11px] text-[#8A919E]">' + esc(p.job) + (p.status === 'married' && p.weddingDone ? ' · ~' + fmtCompact(p.incomeDay) + '/day income' : '') + '</span></div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      statBox('AFFECTION', Math.round(p.affection) + ' / 100') +
+      statBox('FAMILY HAPPINESS', Math.round(fam.happiness) + ' / 100') +
+      statBox('HOUSEHOLD PAID', fmtCompact(fam.householdPaid)) +
+      statBox('SPOUSE EARNED', fmtCompact(fam.spouseEarned)) +
+      '</div>' +
+      '<div class="flex flex-col gap-2">' +
+      lifeBtn('🌹 Date Night — $150', 'famDateNight()', false, num(state.human.cash) < 150);
+    if (p.status === 'dating') {
+      h += lifeBtn('💍 Propose — $5,000 ring (affection 70+, 90 days)', 'famPropose()', true,
+        p.affection < 70 || state.day - p.sinceDay < 90 || num(state.human.cash) < 5000);
+    } else if (!p.weddingDone) {
+      h += lifeBtn('👰🤵 Simple Wedding — $3,000', 'famWedding(\'simple\')', false, num(state.human.cash) < 3000) +
+        lifeBtn('👰🤵 Classic Wedding — $15,000', 'famWedding(\'classic\')', true, num(state.human.cash) < 15000) +
+        lifeBtn('👰🤵 Grand Wedding — $60,000', 'famWedding(\'grand\')', false, num(state.human.cash) < 60000);
+    } else {
+      h += lifeBtn('👶 Have a Child — $6,000', 'famChild(0)', false, fam.kids.length >= 6 || num(state.human.cash) < 6000) +
+        lifeBtn('🏠 Adopt a Child — $12,000', 'famChild(1)', false, fam.kids.length >= 6 || num(state.human.cash) < 12000);
+    }
+    h += lifeBtn('💔 Divorce', 'famDivorce()', false) + '</div></div>';
+    if (fam.kids.length) {
+      h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">CHILDREN & HEIRS</div>';
+      fam.kids.forEach(function (k, i) {
+        var age = kidAge(state, k);
+        h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="flex items-center justify-between gap-2">' +
+          '<span class="text-sm font-extrabold text-[#111111]">' + esc(k.name) + (k.adopted ? ' (adopted)' : '') + '</span>' +
+          '<span class="text-[11px] text-[#8A919E]">Age ' + age.toFixed(age < 2 ? 1 : 0) + ' · edu fund ' + fmtCompact(k.eduFund) +
+          ' · heir quality ' + Math.round(heirQuality(state, k)) + '/100</span></div>' +
+          '<div class="flex flex-col gap-2">' +
+          lifeBtn('🎓 Fund Education +$10,000', 'famFundKid(' + i + ')', false, num(state.human.cash) < 10000) +
+          (age >= 18 ? lifeBtn('👑 Retire — ' + esc(k.name) + ' Takes Over (estate tax ~' + fmtCompact(successionTax(state)) + ')',
+            'famRetire(' + i + ')', true) : '') +
+          '</div></div>';
+      });
+      h += '<p class="text-[11px] text-[#8A919E]">Succession: companies, portfolio and foundation carry over; estate tax applies above $10M (estate plans in Foundation cut it); ' +
+        'a funded education makes a stronger heir. Dynasty score now ' + dynastyScore(state) + '.</p>';
+    }
+    return h;
+  }
+
+  /* =========================================================================
      UI — tab-company mount. Structural rebuild only when the view signature
      changes; per-tick updates write live text spans, so inputs the player
      is typing in are never destroyed (select-kill lesson, Nov 17).
      ========================================================================= */
-  var ui = { mode: 'list', catId: null, coId: null, sig: '', tab: 'overview', entity: 'llc', scenarioConfirm: null };
+  var ui = { mode: 'list', catId: null, coId: null, sig: '', tab: 'overview', entity: 'llc', scenarioConfirm: null, lifeTab: 'story' };
   function G() { return (typeof window !== 'undefined' && window.G) || null; }
   function toast(title, msg, good) {
     if (typeof window !== 'undefined' && typeof window.showToast === 'function') window.showToast(title, msg, good !== false);
@@ -45391,7 +46228,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     } else {
       h += '<div class="flex flex-col gap-2">' + list.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
     }
-    h += eraCardHtml(state) + moneyListCardHtml(state) + endgameListCardHtml(state) + holdcoListHtml(state) + franchiseOffersHtml(state);
+    h += eraCardHtml(state) + lifeCardHtml(state) + moneyListCardHtml(state) + endgameListCardHtml(state) + holdcoListHtml(state) + franchiseOffersHtml(state);
     if (dead.length) {
       h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">GRAVEYARD</div><div class="flex flex-col gap-2" style="opacity:.55">' +
         dead.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
@@ -47070,7 +47907,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var anyNeg = ensureCompanies(state).some(function (c) { return !c.bankrupt && c.negDays > 0; });
       return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : '') + (c.negDays > 0 ? 'N' + c.negDays : ''); }).join(',') +
         '|' + (anyNeg ? state.day : Math.floor(state.day / 7)) + '|' + (hh ? hh.subIds.join(',') + (hh.listed ? 'HL' : '') : '-') + '|' + livingMarketSig(state) + '|' + endgamePlayerSig(state) +
-        '|' + scenarioSig(state);
+        '|' + scenarioSig(state) + '|' + lifeSig(state);
     }
     if (ui.mode === 'fund' || ui.mode === 'activist' || ui.mode === 'lobby') {
       var mm = moneyView(state);
@@ -47084,6 +47921,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (ui.mode === 'scenarios') {
       return base + '|' + state.day + '|' + (ui.scenarioConfirm || '-') + '|' + scenarioSig(state) + '|' +
         Math.round(num(state.human.cash) / 1000) + '|' + ensureCompanies(state).length + '|' + scenarioPoints(state);
+    }
+    if (ui.mode === 'life') {
+      return base + '|' + (ui.lifeTab || 'story') + '|' + lifeSig(state) + '|' + Math.round(num(state.human.cash) / 1000) + '|' + storyObjectiveMet(state);
     }
     if (ui.mode === 'lifestyle' || ui.mode === 'foundation') {
       return base + '|' + Math.floor(state.day / 7) + '|' + endgamePlayerSig(state) + '|' +
@@ -47194,6 +48034,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       else if (ui.mode === 'lifestyle') html = lifestyleHtml(state);
       else if (ui.mode === 'foundation') html = foundationHtml(state);
       else if (ui.mode === 'scenarios') html = scenariosHtml(state);
+      else if (ui.mode === 'life') html = lifeHtml(state);
       else if (ui.mode === 'dash') {
         var co = findCompany(state, ui.coId);
         html = co ? dashboardHtml(state, co) : listHtml(state);
@@ -47258,6 +48099,25 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     list: function () { ui.mode = 'list'; ui.coId = null; ui.sig = ''; renderCompanyTab(); },
     moneyMode: function (mode) { ui.mode = mode; ui.sig = ''; renderCompanyTab(); },
     endgameMode: function (mode) { ui.mode = mode; ui.sig = ''; renderCompanyTab(); },
+    /* Batch F player life */
+    lifeMode: function (tab) { ui.mode = 'life'; ui.lifeTab = tab || 'story'; ui.sig = ''; renderCompanyTab(); },
+    lifeTab: function (tab) { ui.lifeTab = tab; ui.sig = ''; renderCompanyTab(); },
+    storyStart: function () { act(function (s) { return startStory(s); }, '📖 The Long Game begins.'); },
+    storyAdvance: function () { var s = G(); if (s) { storyAdvance(s); ui.sig = ''; renderCompanyTab(); } },
+    storyChoose: function (i) { act(function (s) { return storyChoose(s, i); }); },
+    storyClaim: function () { act(function (s) { return storyClaim(s); }, '📖 Chapter complete!'); },
+    storyPause: function () { var s = G(); if (s) { pauseStory(s, !lifeView(s).story.paused); ui.sig = ''; renderCompanyTab(); } },
+    eduEnroll: function (f) { act(function (s) { return enrollEducation(s, f); }, '🎓 Enrolled.'); },
+    eduDrop: function () { act(function (s) { return dropEducation(s); }); },
+    famDate: function (id) { act(function (s) { return startDating(s, id); }); },
+    famRefresh: function () { act(function (s) { return refreshPartnerCandidates(s); }); },
+    famDateNight: function () { act(function (s) { return dateNight(s); }); },
+    famPropose: function () { act(function (s) { return proposeMarriage(s); }); },
+    famWedding: function (t) { act(function (s) { return haveWedding(s, t); }); },
+    famChild: function (a) { act(function (s) { return haveChild(s, !!a); }); },
+    famFundKid: function (i) { act(function (s) { return fundKidEducation(s, i, 10000); }); },
+    famRetire: function (i) { act(function (s) { return retireToHeir(s, i); }, '👑 The torch is passed.'); },
+    famDivorce: function () { act(function (s) { return divorce(s); }); },
     /* historical scenarios: two-step inline confirms; swaps are gated
        behind the casino-shift gate like money actions (see engine note) */
     scenarioMode: function () { ui.mode = 'scenarios'; ui.sig = ''; renderCompanyTab(); },
@@ -48195,7 +49055,22 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ownCompanyByTicker: ownCompanyByTicker, insiderMaterialInfo: insiderMaterialInfo,
     ownOptionBanned: ownOptionBanned, recordOwnOptionTrade: recordOwnOptionTrade,
     insiderTick: insiderTick, livingMarketSig: livingMarketSig,
-    scenarioStorageRemove: scenarioStorageRemove
+    scenarioStorageRemove: scenarioStorageRemove,
+    /* Batch F — player life */
+    EDU_FIELDS: EDU_FIELDS, EDU_LEVELS: EDU_LEVELS, PARTNER_POOL: PARTNER_POOL, STORY: STORY,
+    lifeView: lifeView, ensureLife: ensureLife, lifeDaily: lifeDaily, lifeSig: lifeSig,
+    playerAge: playerAge, eduLevel: eduLevel, eduTotalLevels: eduTotalLevels,
+    eduWageFactor: eduWageFactor, eduLoanDiscount: eduLoanDiscount, eduRevBonus: eduRevBonus,
+    eduCogsCut: eduCogsCut, eduLobbyBoost: eduLobbyBoost, eduActivistBoost: eduActivistBoost, eduCeoBoost: eduCeoBoost,
+    enrollEducation: enrollEducation, dropEducation: dropEducation,
+    partnerCandidates: partnerCandidates, refreshPartnerCandidates: refreshPartnerCandidates, startDating: startDating,
+    dateNight: dateNight, proposeMarriage: proposeMarriage, haveWedding: haveWedding,
+    haveChild: haveChild, kidAge: kidAge, fundKidEducation: fundKidEducation,
+    heirQuality: heirQuality, divorce: divorce, successionTax: successionTax,
+    retireToHeir: retireToHeir, dynastyScore: dynastyScore,
+    storyStats: storyStats, startStory: startStory, pauseStory: pauseStory,
+    storyAdvance: storyAdvance, storyChoose: storyChoose,
+    storyObjectiveMet: storyObjectiveMet, storyClaim: storyClaim
   };
   if (typeof window !== 'undefined') {
     window.__company = api;
@@ -48214,6 +49089,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     window.__eraLabel = function () { var s = G(); if (!s || !s.livingMarket || scenarioOf(s)) return ''; var e = eraOf(s); return e.icon + ' Era: ' + e.name; };
     window.__recordOwnOptionTrade = function (info) { var s = G(); return s ? recordOwnOptionTrade(s, info) : null; };
     window.__ownOptionBanned = function (ticker) { var s = G(); return s ? ownOptionBanned(s, ticker) : false; };
+    window.__eduWageFactor = function () { var s = G(); return s ? eduWageFactor(s) : 1; }; /* Batch F */
     window.renderCompanyTab = renderCompanyTab;
   }
   if (typeof window !== 'undefined' && window.G) {
