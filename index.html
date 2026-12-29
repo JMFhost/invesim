@@ -3818,7 +3818,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     <section id="tab-trophies" class="tab-section hidden flex flex-col gap-5">
       <div class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-base font-bold text-white">🏆 Trophies</h2>
+          <h2 class="text-base font-bold" style="color:#FFFFFF">🏆 Trophies</h2>
           <span id="trophiesCountPill" class="px-2.5 py-1 rounded-full bg-[#1C2024] text-white text-[11px] font-bold">0 / 50 unlocked</span>
         </div>
         <p class="text-xs text-[#8A919E]">Badges for your firsts and milestones — they unlock as you play, and they stay unlocked forever.</p>
@@ -10673,6 +10673,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!human.autoClockCasino) return 'Off — clock in manually between 7:00 PM and 3:00 AM.';
         if (human.inJail) return 'Paused in jail — auto clock resumes after release.';
         if (human.isWorkingAtCasino) return 'On shift — auto clock-out at 3:00 AM, back on tomorrow at 7:00 PM.';
+        const activeBet = (typeof getActiveCasinoBetGameInfo === 'function') ? getActiveCasinoBetGameInfo() : null;
+        if (activeBet && isCasinoShiftWindow(G.minuteOfDay)) return 'Active ' + activeBet.name + ' bet — auto clock-in waits until the hand finishes.';
         const startAbs = casinoShiftStartAbs(G.day, G.minuteOfDay);
         if (startAbs !== null && human.autoClockSkipShiftStartAbs === startAbs) return 'You clocked out manually — staying out tonight, auto clock-in resumes at the next 7:00 PM shift.';
         if (startAbs !== null) return 'Shift window is open — auto clock-in is active.';
@@ -10707,6 +10709,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (human.fullTimeInvestor || !human.autoClockCasino) return false;
         const startAbs = casinoShiftStartAbs(G.day, G.minuteOfDay);
         if (startAbs === null || human.autoClockSkipShiftStartAbs === startAbs) return false;
+        if (typeof getActiveCasinoBetGameInfo === 'function' && getActiveCasinoBetGameInfo()) return false; /* never clock in mid-hand: gambling locks would soft-lock the bet */
         human.isWorkingAtCasino = true;
         human.casinoHoursWorkedToday = 0;
         const hrNow = getCasinoHourlyWage(human.workExpDays || 0);
@@ -14597,7 +14600,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
               const isAristocrat = (st.divGrowthYears || 0) >= 25;
               const payoutRatio = st.eps > 0 ? (st.annualDivPerShare / st.eps) : 9.99;
 
-              if (payoutRatio > 1.02 || st.eps <= 0 || st.netMargin < -0.02) {
+              if (payoutRatio > 1.02 || st.eps <= 0 || (st.netMargin < -0.02 && payoutRatio > 0.55)) {
                 // 🚩 RED FLAG TRIGGERED: Company is paying out MORE than what it makes in profits!
                 // No company can sustain paying dividends higher than actual profits -> Mandatory Dividend Slash or Suspension!
                 const oldDiv = st.annualDivPerShare;
@@ -14618,7 +14621,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
                 G.newsFeed.unshift({
                   day: G.day,
                   cat: 'RISK',
-                  tag: '🚩 DIVIDEND CUT (PAYOUT > PROFITS)',
+                  tag: payoutRatio > 1.02 || st.eps <= 0 ? '🚩 DIVIDEND CUT (PAYOUT > PROFITS)' : '🚩 DIVIDEND CUT (NEGATIVE MARGIN)',
                   text: `${st.name} (${st.ticker}) was paying ${oldPayoutPct} of its profits in dividends ($${oldDiv.toFixed(2)}/sh div vs $${st.eps.toFixed(2)}/sh EPS) and was forced to slash its dividend to $${st.annualDivPerShare.toFixed(2)}/sh!`
                 });
               } else if (surpPct >= 2.5 && payoutRatio < 0.78) {
@@ -17108,12 +17111,18 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           case 'first_rent': return !!flags.rent;
           case 'first_business': return Array.isArray(human.smallBusinesses) && human.smallBusinesses.length > 0;
           case 'first_casino_win': return !!flags.casinoWin;
-          case 'founder': return !!flags.founder;
-          case 'ipo_day': return !!flags.ipoDay;
-          case 'tycoon': return !!flags.tycoon;
-          case 'philanthropist': return !!flags.philanthropist;
-          case 'time_traveler': return !!flags.timeTraveler;
-          case 'legacy_builder': return !!flags.legacyBuilder;
+          case 'founder': return !!flags.founder || !!(state && Array.isArray(state.companies) && state.companies.length > 0);
+          case 'ipo_day': return !!flags.ipoDay || !!(state && ((Array.isArray(state.companies) && state.companies.some(c => c.listed || (Number(c.ipoDay) || 0) > 0)) || (state.holdco && state.holdco.listed)));
+          case 'tycoon': return !!flags.tycoon || !!(state && ((Array.isArray(state.companies) && state.companies.some(c => (Number(c.peakValuation) || 0) >= 10000000)) || (Array.isArray(state.stocks) && state.stocks.some(st => st.isPlayerCompany && (Number(st.mktCap) || 0) >= 10000000))));
+          case 'philanthropist': return !!flags.philanthropist || !!(state && state.endgame && state.endgame.foundation);
+          case 'time_traveler': return !!flags.timeTraveler || !!(state && state.endgame && state.endgame.legacy && state.endgame.legacy.scenarioCompleted && Object.keys(state.endgame.legacy.scenarioCompleted).length > 0);
+          case 'legacy_builder': {
+            if (flags.legacyBuilder) return true;
+            const legacy = state && state.endgame && state.endgame.legacy;
+            if (!legacy) return false;
+            const scenSum = Object.keys(legacy.scenarios || {}).reduce((a, k) => { const v = legacy.scenarios[k]; return a + (Number(v && typeof v === 'object' ? v.points : v) || 0); }, 0);
+            return Math.max(Number(legacy.points) || 0, scenSum) >= 500;
+          }
           case 'full_time_investor': return human.fullTimeInvestor === true;
           /* ---- Batch G badges (Dec 29, 2026) ---- */
           case 'first_10m': return nw >= 10000000;
@@ -17142,23 +17151,23 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           case 'empire_5': return !!(state && Array.isArray(state.companies) && state.companies.filter(c => !c.bankrupt).length >= 5);
           case 'empire_10': return !!(state && Array.isArray(state.companies) && state.companies.filter(c => !c.bankrupt).length >= 10);
           case 'listed_3': return !!(state && Array.isArray(state.companies) && state.companies.filter(c => c.listed && !c.bankrupt).length >= 3);
-          case 'product_line': return !!flags.product_line;
-          case 'patent': return !!flags.patent;
-          case 'vertical': return !!flags.vertical;
-          case 'breakthrough': return !!flags.breakthrough;
+          case 'product_line': return !!flags.product_line || !!(state && Array.isArray(state.companies) && state.companies.some(c => Array.isArray(c.lines) && c.lines.length > 0));
+          case 'patent': return !!flags.patent || !!(state && Array.isArray(state.companies) && state.companies.some(c => c.rd && ((Array.isArray(c.rd.patents) && c.rd.patents.length > 0) || (Number(c.rd.pendingPatents) || 0) > 0)));
+          case 'vertical': return !!flags.vertical || !!(state && Array.isArray(state.companies) && state.companies.some(c => c.supply && c.supply.vertical));
+          case 'breakthrough': return !!flags.breakthrough || !!(state && Array.isArray(state.companies) && state.companies.some(c => c.rd && (Number(c.rd.breakthroughs) || 0) > 0));
           case 'ceo_hired': return !!(state && Array.isArray(state.companies) && state.companies.some(c => c.ceo));
           case 'fund_manager': return !!(state && state.money && state.money.fund);
           case 'activist_win': return !!(state && state.money && Array.isArray(state.money.campaigns) && state.money.campaigns.some(c => c.phase === 'won'));
           case 'lobbyist': return !!(state && state.money && state.money.lobby && (Number(state.money.lobby.tier) || 0) >= 2);
-          case 'lifestyle_asset': return !!flags.lifestyle;
-          case 'foundation_grants': return !!flags.foundation_milestone;
-          case 'story_complete': return !!(state && state.life && state.life.story && state.life.story.stage === 'done');
+          case 'lifestyle_asset': return !!flags.lifestyle || !!(state && state.endgame && state.endgame.lifestyle && Array.isArray(state.endgame.lifestyle.assets) && state.endgame.lifestyle.assets.length > 0);
+          case 'foundation_grants': return !!flags.foundation_milestone || !!(state && state.endgame && state.endgame.foundation && ((Array.isArray(state.endgame.foundation.milestones) && state.endgame.foundation.milestones.length > 0) || (Number(state.endgame.foundation.totalGrants) || 0) > 0));
+          case 'story_complete': return !!(state && state.life && state.life.story && (state.life.story.stage === 'done' || (Number(state.life.story.completedDay) || 0) > 0));
           case 'graduate': return !!(state && state.life && state.life.edu && state.life.edu.levels &&
             Object.keys(state.life.edu.levels).some(k => (Number(state.life.edu.levels[k]) || 0) >= 3));
-          case 'parent': return !!(state && state.life && state.life.family && Array.isArray(state.life.family.kids) && state.life.family.kids.length > 0);
+          case 'parent': return !!(state && state.life && ((state.life.family && Array.isArray(state.life.family.kids) && state.life.family.kids.length > 0) || (Number(state.life.generation) || 1) >= 2));
           case 'dynasty': return !!(state && state.life && (Number(state.life.generation) || 1) >= 2);
-          case 'scenario_all5': return !!(state && state.endgame && state.endgame.legacy && state.endgame.legacy.scenarios &&
-            Object.keys(state.endgame.legacy.scenarios).length >= 5);
+          case 'scenario_all5': return !!(state && state.endgame && state.endgame.legacy && state.endgame.legacy.scenarioCompleted &&
+            Object.keys(state.endgame.legacy.scenarioCompleted).length >= 5);
           case 'casino_pro': return (Number(human.casinoNetProfit) || 0) >= 100000;
           case 'auto_clock': return human.autoClockCasino === true;
           case 'streak_7': return !!(state && state.tools && (Number(state.tools.bestStreak) || 0) >= 7);
@@ -17238,8 +17247,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           case 'casino_pro': return { cur: Math.max(0, Number(human.casinoNetProfit) || 0), target: 100000, money: true };
           case 'streak_7': return { cur: state && state.tools ? (Number(state.tools.bestStreak) || 0) : 0, target: 7 };
           case 'streak_30': return { cur: state && state.tools ? (Number(state.tools.bestStreak) || 0) : 0, target: 30 };
-          case 'scenario_all5': return { cur: state && state.endgame && state.endgame.legacy && state.endgame.legacy.scenarios
-            ? Object.keys(state.endgame.legacy.scenarios).length : 0, target: 5 };
+          case 'scenario_all5': return { cur: state && state.endgame && state.endgame.legacy && state.endgame.legacy.scenarioCompleted
+            ? Object.keys(state.endgame.legacy.scenarioCompleted).length : 0, target: 5 };
           default: return null;
         }
       }
@@ -17553,6 +17562,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           }
           if (G.human.inJail) {
             showToast('🚓 In Jail for Unpaid Taxes', 'You cannot work at the Casino while in Jail (earning $50/day tax credit toward owed taxes).', false);
+            return;
+          }
+          const activeBet = getActiveCasinoBetGameInfo();
+          if (activeBet) {
+            showToast('⚠️ Finish Your Active Bet First', `You have ${fmtMoney(activeBet.bet)} betted in ${activeBet.name}. Finish or resign that hand before clocking in — gambling is locked on shift.`, false);
             return;
           }
           // Night shift only: 7:00 PM – 3:00 AM game time.
@@ -22279,6 +22293,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           wheelAngle: 0,
           ballAngle: 0,
           lastWinAmt: 0,
+          pendingBet: 0,
           aiPlayers: []
         },
         // Texas Hold'em Poker State
@@ -22307,7 +22322,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           grid: makeInitial4x4SlotGrid(),
           winningLines: [],
           progressiveJackpot: 35000,
-          lastPayout: 0
+          lastPayout: 0,
+          pendingBet: 0
         },
         // $100 Instant Scratch-Off Lottery Ticket State ($1,000,000 Top Prize!)
         scratch: {
@@ -22441,8 +22457,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       };
 
       function startCasinoAnimation(type, durationMs = 640, onComplete = null) {
-        if (casinoAnimRafId) cancelAnimationFrame(casinoAnimRafId);
         const anim = casinoState.anim;
+        /* A new animation (tab switch, next deal) must never cancel a
+           paid bet's settlement callback: flush it first, exactly once. */
+        if (anim.pendingSettlement && anim.pendingSettlement !== onComplete) {
+          const pending = anim.pendingSettlement;
+          anim.pendingSettlement = null;
+          pending();
+        }
+        if (casinoAnimRafId) cancelAnimationFrame(casinoAnimRafId);
+        anim.pendingSettlement = (typeof onComplete === 'function') ? onComplete : null;
         anim.active = true;
         anim.type = type;
         anim.progress = 0.0;
@@ -22478,6 +22502,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           } else {
             anim.active = false;
             anim.progress = 1.0;
+            if (anim.pendingSettlement === onComplete) anim.pendingSettlement = null;
             if (typeof onComplete === 'function') onComplete();
             drawCasinoCanvas();
           }
@@ -24420,11 +24445,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (cs.poker && cs.poker.inHand) {
           return { gameKey: 'POKER', name: "2D Texas Hold'em Poker", bet: cs.poker.humanTotalCommitted || cs.betAmount || 100 };
         }
-        if (cs.rocket && cs.rocket.inFlight) {
+        if (cs.rocket && cs.rocket.inFlight && !cs.rocket.cashedOut) {
           return { gameKey: 'ROCKET', name: '2D Rocket', bet: cs.rocket.currentBet || cs.betAmount || 100 };
         }
         if (cs.baccarat && cs.baccarat.inProgress) {
           return { gameKey: 'BACCARAT', name: '2D Baccarat', bet: cs.betAmount || 100 };
+        }
+        if (cs.roulette && Number(cs.roulette.pendingBet) > 0) {
+          return { gameKey: 'ROULETTE', name: '2D Roulette', bet: Number(cs.roulette.pendingBet) };
+        }
+        if (cs.slots && Number(cs.slots.pendingBet) > 0) {
+          return { gameKey: 'SLOTS', name: '4-Row Slots', bet: Number(cs.slots.pendingBet) };
         }
         if (cs.scratch && cs.scratch.hasActiveTicket && !cs.scratch.payoutClaimed) {
           return { gameKey: 'SCRATCH', name: 'Scratch-Off Ticket', bet: cs.scratch.ticketPrice || cs.betAmount || 100 };
@@ -24465,6 +24496,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           cs.rocket.rafId = null;
         }
         cs.betAmount = 100;
+        if (cs.anim) cs.anim.pendingSettlement = null;
+        if (cs.roulette) cs.roulette.pendingBet = 0;
+        if (cs.slots) cs.slots.pendingBet = 0;
         cs.wins = 0;
         cs.rounds = 0;
         cs.lastAiGenMonth = -1;
@@ -25156,7 +25190,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         for (const ai of bj.aiPlayers) {
           const countEdge = bj.trueCount >= 2 ? 1.25 : 1.0;
           const aiBaseBj = (typeof window.__casinoTableStake === 'function' && window.__casinoTableStake('BLACKJACK')) || bet;
-          const wager = Math.max(10, Math.min(ai.chips, Math.round(aiBaseBj * (0.8 + Math.random() * 0.9) * countEdge)));
+          const wager = Math.max(0, Math.min(ai.chips, Math.round(aiBaseBj * (0.8 + Math.random() * 0.9) * countEdge)));
           ai.bet = wager;
           ai.chips = Math.max(0, ai.chips - wager);
           ai.hand = [drawShoeCardWithCount(bj), drawShoeCardWithCount(bj)];
@@ -25428,6 +25462,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const bPairCost = bc.bankerPairBet ? sideUnit : 0;
         const totalWager = mainBet + pPairCost + bPairCost;
 
+        const tableMax = (typeof window.__casinoTableMax === 'function') ? window.__casinoTableMax('BACCARAT') : null;
+        if (tableMax && totalWager > tableMax) {
+          showToast('🪑 Table Maximum', `Main bet plus Pair side bets (${fmtMoney(totalWager)}) exceeds your table maximum of ${fmtMoney(tableMax)}. Lower the main bet or turn a Pair bet off.`, false);
+          return;
+        }
         if (G.human.cash < totalWager) {
           showToast('Insufficient Cash for Baccarat Bets', `Main bet (${fmtMoney(mainBet)}) + Pair side bets require ${fmtMoney(totalWager)} cash!`, false);
           return;
@@ -25489,7 +25528,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const bChoices = ['PLAYER', 'BANKER', 'PLAYER', 'BANKER', 'TIE'];
         for (const ai of (bc.aiPlayers || [])) {
           const aiBaseBc = (typeof window.__casinoTableStake === 'function' && window.__casinoTableStake('BACCARAT')) || mainBet;
-          const aiWager = Math.max(10, Math.min(ai.chips, Math.round(aiBaseBc * (0.8 + Math.random() * 0.9))));
+          const aiWager = Math.max(0, Math.min(ai.chips, Math.round(aiBaseBc * (0.8 + Math.random() * 0.9))));
           ai.bet = aiWager;
           ai.chips = Math.max(0, ai.chips - aiWager);
           const pick = bChoices[Math.floor(Math.random() * bChoices.length)];
@@ -25629,7 +25668,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         // Setup 3 Casino AI Rocket Bettors for this launch
         for (const ai of (rk.aiPlayers || [])) {
           const aiBaseRk = (typeof window.__casinoTableStake === 'function' && window.__casinoTableStake('ROCKET')) || bet;
-          const wager = Math.max(10, Math.min(ai.chips, Math.round(aiBaseRk * (0.8 + Math.random() * 0.9))));
+          const wager = Math.max(0, Math.min(ai.chips, Math.round(aiBaseRk * (0.8 + Math.random() * 0.9))));
           ai.bet = wager;
           ai.chips = Math.max(0, ai.chips - wager);
           // AI chooses a realistic target multiplier between 1.20x and 18.00x (occasionally aiming for 50x+)
@@ -26768,7 +26807,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
         // 3 Casino AI Patrons place their Stage 1 bets on either Viking or Samurai
         (vs.aiPlayers || []).forEach((ai, idx) => {
-          const aiWager = Math.max(10, Math.min(ai.chips, Math.round(bet * (0.65 + idx * 0.20))));
+          const aiWager = Math.max(0, Math.min(ai.chips, Math.round(bet * (0.65 + idx * 0.20))));
           ai.bet = aiWager;
           ai.chips = Math.max(0, ai.chips - aiWager);
           ai.vsPick = Math.random() < 0.50 ? 'VIKING' : 'SAMURAI';
@@ -26809,7 +26848,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             // AI Patrons decide whether to bet more in this stage
             (vs.aiPlayers || []).forEach(ai => {
               if (ai.chips >= 25 && Math.random() < 0.65) {
-                const extra = Math.max(10, Math.min(ai.chips, Math.round((ai.bet || 50) * 0.45)));
+                const extra = Math.max(0, Math.min(ai.chips, Math.round((ai.bet || 50) * 0.45)));
                 ai.chips = Math.max(0, ai.chips - extra);
                 ai.bet = (ai.bet || 0) + extra;
                 ai.lastAction = `Stg ${stg + 1}: +${fmtCompact(extra)} more on ${ai.vsPick === 'VIKING' ? '🪓 ' + vs.vikingName : '⚔️ ' + vs.samuraiName}`;
@@ -27070,7 +27109,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const hotNum = recent[0] !== undefined ? recent[0] : 17;
 
         (r.aiPlayers || []).forEach((ai, idx) => {
-          const wager = Math.max(10, Math.min(ai.chips, Math.round(baseBet * (0.7 + idx * 0.25))));
+          const wager = Math.max(0, Math.min(ai.chips, Math.round(baseBet * (0.7 + idx * 0.25))));
           ai.bet = wager;
           ai.chips = Math.max(0, ai.chips - wager);
           if (idx === 0) {
@@ -27116,6 +27155,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!bet) return;
         recordCasinoDelta(-bet);
         const r = casinoState.roulette;
+        r.pendingBet = bet;
         chooseSmartRouletteAiBets(r, (typeof window.__casinoTableStake === 'function' && window.__casinoTableStake('ROULETTE')) || bet);
 
         const landed = Math.floor(Math.random() * 37);
@@ -27171,6 +27211,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         renderCasinoTab();
 
         startCasinoAnimation('ROULETTE_SPIN', 5200, () => {
+          r.pendingBet = 0;
           casinoState.rounds++;
           if (mult > 0) {
             const payout = bet * mult;
@@ -27707,6 +27748,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!bet) return;
         recordCasinoDelta(-bet);
         const sl = casinoState.slots;
+        sl.pendingBet = bet;
         sl.rows = 4;
         sl.cols = 4;
 
@@ -27790,6 +27832,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }
 
         const settleSlotSpin = () => {
+          sl.pendingBet = 0;
           sl.winningLines = winLines;
           casinoState.rounds++;
           if (totalMult > 0) {
@@ -32960,6 +33003,65 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         showToast('🕰️ Scenario In Progress', `Exit the historical scenario before you ${actionLabel} — your main game is stashed in the autosave and must not be overwritten.`, false);
         return true;
       }
+      /* State swaps must never carry a live casino hand into another save
+         (it could settle there) or strand its stake. Autosave reload is
+         the one unblockable swap: snapshots carry a refund record. */
+      function blockActiveCasinoBet(actionLabel) {
+        const activeBet = getActiveCasinoBetGameInfo();
+        if (!activeBet) return false;
+        showToast('⚠️ Active Casino Bet in Progress!', `You have ${fmtMoney(activeBet.bet)} betted in ${activeBet.name}. Finish or resign that hand before you ${actionLabel}.`, false);
+        return true;
+      }
+      window.__blockActiveCasinoBet = blockActiveCasinoBet;
+      function isValidSaveSnapshot(snap) {
+        if (!snap || typeof snap !== 'object' || Array.isArray(snap)) return false;
+        if (!Number.isFinite(Number(snap.seed)) || !Number.isFinite(Number(snap.day)) || Number(snap.day) < 1) return false;
+        if (snap.version !== undefined && !Number.isFinite(Number(snap.version))) return false;
+        const h = snap.human;
+        if (!h || typeof h !== 'object' || Array.isArray(h)) return false;
+        if (!Number.isFinite(Number(h.cash)) || !Number.isFinite(Number(h.netWorth))) return false;
+        if (h.stocks !== undefined && (!h.stocks || typeof h.stocks !== 'object' || Array.isArray(h.stocks))) return false;
+        return true;
+      }
+      window.__isValidSaveSnapshot = isValidSaveSnapshot;
+      function activeCasinoBetRefundForSnapshot(state) {
+        if (state !== G || !window.casinoState) return null;
+        const cs = window.casinoState;
+        let amount = 0, gameKey = null;
+        if (cs.bj && cs.bj.inProgress) {
+          gameKey = 'BLACKJACK';
+          const hands = Array.isArray(cs.bj.playerHands) ? cs.bj.playerHands : [];
+          amount = hands.reduce((a, h) => a + Math.max(0, Number(h && h.bet) || 0), 0) + Math.max(0, Number(cs.bj.insuranceBet) || 0);
+          if (!(amount > 0)) amount = Math.max(0, Number(cs.bj.currentBet) || 0);
+        } else if (cs.poker && cs.poker.inHand) {
+          gameKey = 'POKER'; amount = Math.max(0, Number(cs.poker.humanTotalCommitted) || 0);
+        } else if (cs.rocket && cs.rocket.inFlight && !cs.rocket.cashedOut) {
+          gameKey = 'ROCKET'; amount = Math.max(0, Number(cs.rocket.currentBet) || 0);
+        } else if (cs.roulette && Number(cs.roulette.pendingBet) > 0) {
+          gameKey = 'ROULETTE'; amount = Number(cs.roulette.pendingBet);
+        } else if (cs.slots && Number(cs.slots.pendingBet) > 0) {
+          gameKey = 'SLOTS'; amount = Number(cs.slots.pendingBet);
+        } else if (cs.scratch && cs.scratch.hasActiveTicket && !cs.scratch.payoutClaimed) {
+          gameKey = 'SCRATCH'; amount = Math.max(0, Number(cs.scratch.ticketPrice) || 0);
+        }
+        amount = Number(amount.toFixed(2));
+        return amount > 0 ? { amount, gameKey, seed: state.seed, day: state.day } : null;
+      }
+      function clearCasinoActiveBetState() {
+        if (!window.casinoState) return;
+        const cs = window.casinoState;
+        if (casinoAnimRafId) { cancelAnimationFrame(casinoAnimRafId); casinoAnimRafId = null; }
+        if (cs.anim) { cs.anim.active = false; cs.anim.pendingSettlement = null; }
+        if (cs.rocket && cs.rocket.rafId) { cancelAnimationFrame(cs.rocket.rafId); cs.rocket.rafId = null; }
+        if (cs.bj) { cs.bj.inProgress = false; cs.bj.insuranceBet = 0; cs.bj.aiPlayers = []; }
+        if (cs.baccarat) { cs.baccarat.inProgress = false; cs.baccarat.aiPlayers = []; }
+        if (cs.rocket) { cs.rocket.inFlight = false; cs.rocket.cashedOut = false; cs.rocket.aiPlayers = []; }
+        if (cs.roulette) { cs.roulette.pendingBet = 0; cs.roulette.aiPlayers = []; }
+        if (cs.poker) { cs.poker.inHand = false; cs.poker.humanTotalCommitted = 0; cs.poker.aiGamblers = []; }
+        if (cs.slots) cs.slots.pendingBet = 0;
+        if (cs.scratch) { cs.scratch.hasActiveTicket = false; cs.scratch.payoutClaimed = true; }
+      }
+      window.__clearCasinoActiveBetState = clearCasinoActiveBetState;
       // Slot/autosave packing (same LZ format as scenario saves, ~5x):
       // raw snapshots are ~2-2.5M chars, so autosave + 3 raw slots blew the
       // localStorage quota and slots 2-3 became phantom saves.
@@ -33154,6 +33256,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           casinoChessSnapshot: window.casinoState ? window.casinoState.chess : null,
           casinoActiveGame: window.casinoState ? window.casinoState.activeGame : 'BLACKJACK',
           casinoBetAmount: window.casinoState ? window.casinoState.betAmount : 100,
+          casinoActiveBetRefund: activeCasinoBetRefundForSnapshot(state),
           human: state.human,
           companies: state.companies || [],
           money: state.money || null,
@@ -33191,6 +33294,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
       window.restoreFromSnapshot = restoreFromSnapshot;
       function restoreFromSnapshot(snap) {
+        if (!isValidSaveSnapshot(snap)) throw new Error('Invalid save snapshot shape');
         const base = createNewGame(snap.seed, 10000, snap.regime);
         base.day = snap.day || 1;
         if (snap.macro) base.macro = snap.macro;
@@ -33358,6 +33462,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           try { migrateRemovedCasinoGames(); } catch (e) {}
           G = prevG;
         }
+        if (snap.casinoActiveBetRefund && Number(snap.casinoActiveBetRefund.amount) > 0 && base.human) {
+          const refundAmt = Number(Number(snap.casinoActiveBetRefund.amount).toFixed(2));
+          base.human.cash = Number((Number(base.human.cash || 0) + refundAmt).toFixed(2));
+          base.human.casinoNetProfit = Number(((Number(base.human.casinoNetProfit) || 0) + refundAmt).toFixed(2));
+          clearCasinoActiveBetState();
+          if (Array.isArray(base.human.logs)) base.human.logs.unshift(`Day ${base.day}: 🎰 Active casino bet refunded on load: ${fmtMoney(refundAmt)} returned (the hand could not survive a reload).`);
+        }
         ensureLotteryState(base);
         ensurePortfolioManagersState(base);
         recalculateAllNetWorths(base);
@@ -33421,12 +33532,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       window.loadFromSlot = function(slotNum) {
         try {
           if (blockDuringScenario('load a save slot')) return false;
+          if (blockActiveCasinoBet('load a save slot')) return false;
           const raw = safeStorageGetItem(SAVE_PREFIX + slotNum + '_DATA');
           if (!raw) {
             showToast('Empty Slot', `Slot #${slotNum} does not have a saved game yet.`, false);
             return false;
           }
           const parsedSnap = JSON.parse(unpackSnapshotStr(raw));
+          if (!isValidSaveSnapshot(parsedSnap)) {
+            showToast('Invalid Save Slot', 'That slot does not hold a valid InveSim save. Your current game is untouched.', false);
+            return false;
+          }
           if (parsedSnap && parsedSnap.endgame && parsedSnap.endgame.scenario && parsedSnap.endgame.scenario.active) {
             showToast('Scenario Save Blocked', 'That slot holds a historical-scenario state with no main-game stash. Loading it would soft-lock your game, so it was refused — your current game is untouched.', false);
             return false;
@@ -34668,7 +34784,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           reader.onload = (ev) => {
             try {
               if (blockDuringScenario('import a save file')) return;
+              if (blockActiveCasinoBet('import a save file')) return;
               const parsedImport = JSON.parse(unpackSnapshotStr(String(ev.target.result || '')));
+              if (!isValidSaveSnapshot(parsedImport)) {
+                showToast('Import Error', 'That file is not a valid InveSim save. Your current game is untouched.', false);
+                return;
+              }
               if (parsedImport && parsedImport.endgame && parsedImport.endgame.scenario && parsedImport.endgame.scenario.active) {
                 showToast('Scenario Save Blocked', 'That file holds a historical-scenario state with no main-game stash. Importing it would soft-lock your game, so it was refused.', false);
                 return;
@@ -34758,11 +34879,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         document.getElementById('reFilterCity').innerHTML = `<option value="ALL">All 50 Cities</option>` + CITIES_50.map(c => `<option value="${c}">${c}</option>`).join('');
 
         let restoredFromAutoSave = false;
+        let corruptAutosaveRaw = null;
         try {
           const rawAuto = safeStorageGetItem(AUTOSAVE_LIVE_KEY);
           if (rawAuto) {
+            corruptAutosaveRaw = rawAuto;
             const snap = JSON.parse(unpackSnapshotStr(rawAuto));
-            if (snap && snap.seed) {
+            if (isValidSaveSnapshot(snap)) {
+              corruptAutosaveRaw = null;
               G = restoreFromSnapshot(snap);
               restoredFromAutoSave = true;
               // Overlay fast-save minute progress if from the same seed & day
@@ -34785,6 +34909,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             }
           }
         } catch (eRestore) {}
+        if (corruptAutosaveRaw) {
+          /* Never silently overwrite a corrupt autosave: keep the first
+             corrupt copy under a backup key for recovery, then warn. */
+          try {
+            if (!safeStorageGetItem('INVESTSIM_AUTOSAVE_CORRUPT_BACKUP') && corruptAutosaveRaw.length <= 2500000) {
+              safeStorageSetItem('INVESTSIM_AUTOSAVE_CORRUPT_BACKUP', corruptAutosaveRaw);
+            }
+          } catch (eBackup) {}
+          window.__corruptAutosavePreserved = true;
+          console.warn('InveSim: corrupt autosave preserved under INVESTSIM_AUTOSAVE_CORRUPT_BACKUP; starting fresh.');
+        }
 
         if (!restoredFromAutoSave || !G) {
           const initialSeed = Math.floor(100000 + Math.random() * 899999);
@@ -38448,7 +38583,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var nonLabor = expScaled - baselinePayrollOld;
     /* price-level gross-up: realistic baseline payroll (+ payroll tax and
        rev-linked levies on the gross-up) is added to revenue */
-    var priceLevelAdd = Math.max(0, baselinePayroll - baselinePayrollOld) * 1.12;
+    var blendedMargin = baseRev > 0 ? clamp((baseRev - baseExp) / baseRev, 0.02, 0.6) : 0.15;
+    var grossUpFactor = 1.12 + Math.max(0, 0.15 - blendedMargin) * 2.2;
+    var priceLevelAdd = Math.max(0, baselinePayroll - baselinePayrollOld) * grossUpFactor;
     var phaseBlend = salaryPhaseBlend(state, co);
     /* pricing: volume responds with category elasticity */
     var elast = ELASTICITY[co.catId] || 1.0;
@@ -38624,6 +38761,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var s = 0;
     for (var i = h.length - n; i < h.length; i++) s += h[i];
     return s / n;
+  }
+  function trailingMedianDailyProfit(co, days) {
+    var h = co.profitHist || [];
+    if (!h.length) return 0;
+    var n = Math.min(days || 30, h.length);
+    var vals = h.slice(h.length - n).map(function (v) { return num(v); }).sort(function (a, b) { return a - b; });
+    var mid = Math.floor(vals.length / 2);
+    return vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
   }
   /* Equity valuation. Earnings value uses profit normalized for the
      small-scale boost and a size-scaled multiple, ramped over 90 days of
@@ -38806,7 +38951,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!mt) return { ok: false, error: 'Unknown manager tier.' };
     refreshControl(state, co);
     if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
-    var cur = co.managers[tierId] || 0;
+    delta = Math.trunc(num(delta));
+    if (!delta) return { ok: false, error: 'Manager change must be a whole number.' };
+    var cur = Math.max(0, Math.trunc(num(co.managers[tierId])));
     var next = Math.max(0, cur + delta);
     var change = next - cur;
     /* Batch H: realistic salaries come with realistic signing/severance
@@ -39146,14 +39293,21 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     logHuman(state, '🏢 ' + co.name + ' hired ' + cand.name + ' (' + STAFF_ROLES[cand.role].name + ', ' + SKILLS[cand.skill].name + ') at ' + fmtMoney(cand.wageDay, 0) + '/day.');
     return { ok: true, candidate: cand };
   }
-  function hireBulk(state, co, role, skill, count) {
+  function hireBulk(state, co, role, skill, count, opts) {
     ensureMgmt(co, state);
     var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     count = clamp(Math.floor(num(count)), 1, 500);
     if (!STAFF_ROLES[role] || !SKILLS[skill]) return { ok: false, error: 'Unknown role or skill.' };
     var eco = dailyEconomics(state, co);
     var wage = eco.marketWage * co.wageAdj * SKILLS[skill].wageMult * STAFF_ROLES[role].wageFactor;
-    var signing = Math.round(wage * 7 * count);
+    var signingPer = Math.max(1, Math.round(wage * 7));
+    if (opts && opts.partial) {
+      var reserve = Math.max(0, num(opts.reserve));
+      var affordable = Math.floor(Math.max(0, co.treasury - reserve) / signingPer);
+      count = Math.min(count, affordable);
+      if (count <= 0) return { ok: false, error: 'No signing budget above the cash reserve.', count: 0 };
+    }
+    var signing = signingPer * count;
     if (co.treasury < signing) return { ok: false, error: 'Signing cost ' + fmtMoney(signing, 0) + ' exceeds treasury ' + fmtMoney(co.treasury, 0) + '.' };
     co.treasury = r2(co.treasury - signing);
     co._extraToday = (co._extraToday || 0) + signing;
@@ -41037,10 +41191,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!h) return 0;
     var parts = 0;
     holdcoSubs(state).forEach(function (co) {
-      if (co.listed) {
-        var st = findStock(state, co.ticker);
-        parts += st ? Math.max(0, playerShares(state, co)) * st.price : 0;
-      } else parts += valuation(state, co);
+      /* Listed-sub shares sit in the player's personal portfolio and
+         already count in net worth via human.stocks; the holdco does
+         not own them, so they are excluded here (no double count). */
+      if (!co.listed) parts += valuation(state, co);
     });
     return Math.max(0, r2(parts * conglomerateFactor(state) + h.treasury - h.debt));
   }
@@ -41647,7 +41801,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* Jesse Dec 29: small companies are owner-managed until big enough.
        Hard gate: CEO salary must be <=60% of trailing daily profit.
        Managers are the day-to-day help before that point. */
-    var profit = trailingAvgDailyProfit(co, 30);
+    var profit = trailingMedianDailyProfit(co, 30);
     var a = salaryAffordability(state, co, cand.salaryDay);
     if (profit <= 0 || cand.salaryDay > profit * 0.6) {
       return { ok: false, afford: a, error: 'Too small for a CEO: ' + cand.name + ' costs ' + fmtMoney(cand.salaryDay, 0) + '/day (' + fmtCompact(cand.salaryDay * 365) + '/yr)' +
@@ -41765,6 +41919,17 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var reserve = eco.exp * ceo.guardrails.minCashDays;
     var lowCash = co.treasury < reserve; /* guardrail: no discretionary spend below min cash */
     var mandate = ceo.mandate;
+    /* Salary review: pay re-rates upward as the company outgrows the
+       hire-time size (never cut mid-contract). */
+    if (!ceo.salaryReviewDay || state.day - ceo.salaryReviewDay >= 90) {
+      ceo.salaryReviewDay = state.day;
+      var marketSalary = Math.round(ceoSalaryDayFor(co, ceo.skill));
+      if (marketSalary > num(ceo.salaryDay)) {
+        pushEvent(state, co, '👔 CEO ' + ceo.name + "'s salary re-rated to " + fmtMoney(marketSalary, 0) + '/day (' + fmtCompact(marketSalary * 365) + '/yr) at the quarterly review — the company outgrew the hire-time rate.', false, false);
+        ceo.salaryDay = marketSalary;
+        ceo.salaryFrom = marketSalary;
+      }
+    }
     /* staffing toward demand (skill = precision, low skill over/under-hires) */
     var demand = demandEmployees(co);
     var targetWorkers = Math.round(demand * (mandate === 'profit' || mandate === 'sale' ? 0.95 : 1.0) * (0.92 + 0.13 * s));
@@ -41773,7 +41938,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       /* Batch H: staffing to demand is essential ops, not discretionary —
          a CEO who expands then refuses to hire because of the cash
          guardrail death-spirals under realistic payroll. */
-      hireBulk(state, co, 'workers', s > 0.75 ? 'standard' : 'junior', Math.min(500, targetWorkers - workers));
+      hireBulk(state, co, 'workers', s > 0.75 ? 'standard' : 'junior', Math.min(500, targetWorkers - workers), { partial: true, reserve: Math.min(reserve, Math.max(0, co.treasury - eco.exp * 2)) });
     } else if (workers > targetWorkers * 1.18 && !ceo.guardrails.noLayoffs && state.day % 7 === 0) {
       fireStaff(state, co, 'workers', 'junior', Math.min(workers - targetWorkers, Math.max(1, Math.round(workers * 0.05))), rng);
       if (staffCount(co, 'workers') > targetWorkers * 1.18) fireStaff(state, co, 'workers', 'standard', Math.max(1, Math.round(workers * 0.03)), rng);
@@ -41781,8 +41946,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (demand >= 15) {
       var salesT = Math.round(demand * 0.1 * (mandate === 'grow' ? 1.4 : 1));
       var supT = Math.round(demand * 0.1);
-      if (staffCount(co, 'sales') < salesT && co.treasury > reserve) hireBulk(state, co, 'sales', 'standard', salesT - staffCount(co, 'sales'));
-      if (staffCount(co, 'support') < supT && co.treasury > reserve) hireBulk(state, co, 'support', 'standard', supT - staffCount(co, 'support'));
+      if (staffCount(co, 'sales') < salesT && co.treasury > reserve) hireBulk(state, co, 'sales', 'standard', salesT - staffCount(co, 'sales'), { partial: true, reserve: reserve });
+      if (staffCount(co, 'support') < supT && co.treasury > reserve) hireBulk(state, co, 'support', 'standard', supT - staffCount(co, 'support'), { partial: true, reserve: reserve });
     }
     /* manager coverage */
     var emp = headcount(co), cov = managerCoverage(co);
@@ -43546,7 +43711,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!co.supply) return { ok: false, error: 'Enable supply-chain management first (Supply tab).' };
     var eco = dailyEconomics(state, co);
-    var qty = Math.max(3, supplyTargetDays(co) - num(co.supply.stock));
+    var qty = supplyTargetDays(co) - num(co.supply.stock) - supplyInTransitQty(co);
+    if (qty <= 0.01) return { ok: false, error: 'Stock is already at target counting orders in transit — no emergency order needed.' };
+    qty = Math.max(3, qty);
     /* expedited unit cost (0.6x value) exceeds liquidation value (0.5x) */
     var premium = Math.round(clamp(qty * Math.max(eco.cogs, 1) * supplyProfile(co).intensity * 0.6, 100, 1000000));
     if (co.treasury < premium) return { ok: false, error: 'Expedited freight premium is ' + fmtMoney(premium, 0) + ' — treasury is short.' };
@@ -44221,6 +44388,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function setHeir(state, name) {
     var clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     if (clean.length < 2) return { ok: false, error: 'Name your heir (at least 2 characters).' };
+    var kids = (state && state.life && state.life.family && Array.isArray(state.life.family.kids)) ? state.life.family.kids : [];
+    var match = null;
+    kids.forEach(function (k) { if (String(k.name || '').toLowerCase() === clean.toLowerCase()) match = k; });
+    if (!match) return { ok: false, error: 'Your heir must be one of your children — no child named ' + clean + ' in your family.' };
+    clean = match.name;
     var eg = ensureEndgame(state);
     eg.legacy.heir = clean;
     endgameEvent(state, '📜 ' + clean + ' is named heir to your empire. No pressure, kid.', true, false);
@@ -44938,6 +45110,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         typeof window.__setGameState !== 'function') return null;
     return window;
   }
+  function activeCasinoBetBlock(action) {
+    if (typeof window !== 'undefined' && typeof window.getActiveCasinoBetGameInfo === 'function') {
+      var a = window.getActiveCasinoBetGameInfo();
+      if (a) return { ok: false, error: 'Finish your active ' + a.name + ' bet before you ' + action + ' — a live hand cannot move between saves.' };
+    }
+    return null;
+  }
   function scenarioSwap(next) {
     window.__setGameState(next);
     ui.mode = 'scenarios'; ui.coId = null; ui.scenarioConfirm = null; ui.sig = '';
@@ -45012,6 +45191,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var main = G();
     if (!main || !main.human) return { ok: false, error: 'No main game to stash.' };
     if (scenarioOf(main)) return { ok: false, error: 'You are already in a scenario — exit it before starting another.' };
+    var betBlk = activeCasinoBetBlock('start a scenario'); if (betBlk) return betBlk;
     var saved = scenarioSavedInfo();
     if (saved.hasSave && saved.hasStash && !opts.force)
       return { ok: false, error: 'A saved scenario is waiting — resume or discard it first.' };
@@ -45069,6 +45249,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var cur = G();
     var sc = scenarioOf(cur);
     if (!sc) return { ok: false, error: 'No scenario is active.' };
+    var betBlk = activeCasinoBetBlock('exit the scenario'); if (betBlk) return betBlk;
     var report = scenarioScore(cur);
     var stash = scenarioStorageGet(SCENARIO_STASH_KEY);
     if (!stash) return { ok: false, error: 'Main-game stash not found — staying in the scenario so nothing is lost.' };
@@ -45088,8 +45269,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var v = eg.legacy.scenarios[k];
       sum += num(v && typeof v === 'object' ? v.points : v);
     });
-    eg.legacy.points = sum;
-    if (report.completed || report.objectivesDone >= report.objectives.length) achFlag(main, 'timeTraveler');
+    eg.legacy.points = Math.max(num(eg.legacy.points), sum);
+    if (!eg.legacy.scenarioCompleted || typeof eg.legacy.scenarioCompleted !== 'object') eg.legacy.scenarioCompleted = {};
+    if (report.completed || report.objectivesDone >= report.objectives.length) {
+      eg.legacy.scenarioCompleted[report.eraId] = Math.max(num(eg.legacy.scenarioCompleted[report.eraId]), report.points);
+      achFlag(main, 'timeTraveler');
+    }
     if (sum >= 500) achFlag(main, 'legacyBuilder');
     logHuman(main, '🕰️ Scenario ' + (opts.abandon ? 'abandoned' : 'finished') + ': ' + report.eraName +
       ' — ' + report.points + ' pts (grade ' + report.grade + '), best ' + eg.legacy.scenarios[report.eraId] +
@@ -45110,6 +45295,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var main = G();
     if (!main || !main.human) return { ok: false, error: 'No main game loaded.' };
     if (scenarioOf(main)) return { ok: false, error: 'A scenario is already active.' };
+    var betBlk = activeCasinoBetBlock('resume the scenario'); if (betBlk) return betBlk;
     var raw = scenarioStorageGet(SCENARIO_SAVE_KEY);
     if (!raw || !scenarioStorageGet(SCENARIO_STASH_KEY))
       return { ok: false, error: 'No saved scenario to resume.' };
@@ -45390,14 +45576,19 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   /* delist a rival listing; payoutPerShare > 0 pays long holders (takeover /
      go-private), 0 = bankruptcy wipe. Shorts settle at payoutPerShare. */
-  function delistRival(state, co, r, reason, payoutPerShare) {
+  function delistRival(state, co, r, reason, payoutPerShare, opts) {
     if (!r.listed) return;
     var ticker = r.ticker;
     var st = findStock(state, ticker);
     var pos = state.human.stocks && state.human.stocks[ticker];
     if (pos && num(pos.shares) !== 0) {
       var sh = num(pos.shares);
-      if (sh > 0 && payoutPerShare > 0) {
+      if (sh > 0 && payoutPerShare > 0 && opts && opts.contributePlayerStake) {
+        /* Forced merger: the controlling stake is contributed to the
+           acquiring company, not bought from the player with money the
+           company never paid. Basis carries into the merged business. */
+        logHuman(state, '🤝 ' + r.name + ' (' + ticker + ') merged: your controlling ' + sh.toLocaleString() + ' shares were contributed to ' + co.name + ' (no cash payout — you already own the acquirer).');
+      } else if (sh > 0 && payoutPerShare > 0) {
         var proceeds = r2(sh * payoutPerShare);
         state.human.cash = r2(state.human.cash + proceeds);
         if (state.human.taxLedger) state.human.taxLedger.shortTermGains = num(state.human.taxLedger.shortTermGains) + (proceeds - sh * num(pos.avgPrice));
@@ -45498,7 +45689,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     co.treasury = r2(co.treasury - total);
     var name = r.name, ticker = r.ticker;
-    delistRival(state, co, r, 'acquired by ' + co.name + ' at ' + fmtMoney(perShare) + '/share (+' + premium + '% premium).', perShare);
+    delistRival(state, co, r, 'acquired by ' + co.name + ' at ' + fmtMoney(perShare) + '/share (+' + premium + '% premium).', perShare, forced ? { contributePlayerStake: true } : null);
     co.brand = clamp(co.brand + r.brand * 0.15, 0, 100); /* customer/brand synergy */
     co.sat = clamp((co.sat + r.sat) / 2 + 2, 0, 100);
     var merged = mergeRivalInto(state, co, r);
@@ -45611,9 +45802,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* distressed delisting: tiny cap + weak health -> go private, holders paid */
     if (st.mktCap < 400000 && r.health < 35 && rng.next() < 0.02) {
       var payout = r2(st.price * 1.1);
+      var totalPayout = payout * Math.max(1, r.sharesOut);
       delistRival(state, co, r, 'taken private by its board at ' + fmtMoney(payout) + '/share after a long slump.', payout);
       r.ipoCooldownDay = state.day + 365;
-      r.treasury = 0;
+      /* The board buyout is funded by the rival itself: treasury first,
+         then asset sales. It cannot pay holders and keep everything. */
+      var fromTreasury = Math.min(Math.max(0, num(r.treasury)), totalPayout);
+      r.treasury = r2(num(r.treasury) - fromTreasury);
+      var assetHit = totalPayout - fromTreasury;
+      if (assetHit > 0) r.assets = Math.max(1000, Math.round(num(r.assets) - assetHit));
+      r.health = clamp(num(r.health) - 10, 5, 100);
     }
   }
   function livingMarketCompanyTick(state, co, rng) {
@@ -46012,10 +46210,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var L = ensureLife(state), p = L.family.partner;
     if (!p) return { ok: false, error: 'No partner.' };
     var nw = Math.max(0, playerNetWorth(state));
-    var settlement = p.status === 'married' ? Math.min(num(state.human.cash) * 0.9, nw * 0.12 + 10000) : 0;
+    var married = p.status === 'married';
+    var settlement = married ? Math.min(num(state.human.cash) * 0.9, nw * 0.12 + 10000) : 0;
     settlement = Math.max(0, Math.floor(settlement));
     state.human.cash = r2(state.human.cash - settlement);
     L.family.partner = null;
+    if (!married) {
+      L.family.happiness = clamp(L.family.happiness - 8, 0, 100);
+      lifeEvent(state, '💔 Broke up with ' + p.name + '. No settlement, no lockout — dating again is allowed whenever you are ready.', false, false);
+      return { ok: true, settlement: 0, breakup: true };
+    }
     L.family.lastDivorceDay = state.day;
     L.family.happiness = clamp(L.family.happiness - 25, 0, 100);
     L.rep = clamp(L.rep - 5, 0, 100);
@@ -46056,9 +46260,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       L.edu.levels.business = Math.max(cur, Math.min(3, heirLevels));
     }
     kid.eduFund = 0;
-    /* spouse of the old generation steps back; kids become siblings/kin */
+    /* New generation, new household: old spouse steps back, heir's
+       siblings leave the household (kin, not the new player's kids —
+       serial sibling succession cannot farm dynasty/legacy). */
     L.family.partner = null;
-    L.family.kids = L.family.kids.filter(function (k) { return k !== kid; });
+    L.family.kids = [];
+    L.family.lastDivorceDay = -99999;
     L.family.happiness = clamp(55 + quality * 0.25, 0, 100);
     L.rep = clamp(L.rep * 0.7 + quality * 0.3, 0, 100);
     if (state.endgame) { var eg = ensureEndgame(state); eg.legacy.heir = kid.name; eg.legacy.points += scoreGain; }
@@ -46226,23 +46433,26 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* intro -> choice (or objective if no choice pending) */
     var L = ensureLife(state), st = L.story;
     if (!st.active || st.stage === 'done') return { ok: false, error: 'No active story.' };
+    if (st.paused) return { ok: false, error: 'Story is paused — resume it first.' };
     if (st.stage === 'intro') { st.stage = 'choice'; return { ok: true, stage: st.stage }; }
     return { ok: false, error: 'Make the choice first.' };
   }
   function storyChoose(state, optIdx) {
     var L = ensureLife(state), st = L.story;
     if (!st.active || st.stage !== 'choice') return { ok: false, error: 'No choice pending.' };
+    if (st.paused) return { ok: false, error: 'Story is paused — resume it first.' };
     var ch = STORY[st.chapter];
     var opt = ch.choice.options[optIdx];
     if (!opt) return { ok: false, error: 'Unknown option.' };
     var fx = opt.fx || {};
-    /* choice cash pays ONCE ever per chapter (replay cannot farm it);
-       reputation/flags re-apply so replay still tells the story */
-    if (fx.cash && !st.choiceClaimed[st.chapter]) {
+    /* choice cash AND reputation pay ONCE ever per chapter; flags
+       re-apply so replay still tells the story */
+    var firstChoice = !st.choiceClaimed[st.chapter];
+    if (fx.cash && firstChoice) {
       state.human.cash = r2(Math.max(0, num(state.human.cash) + fx.cash));
     }
     st.choiceClaimed[st.chapter] = true;
-    if (fx.rep) L.rep = clamp(L.rep + fx.rep, 0, 100);
+    if (fx.rep && firstChoice) L.rep = clamp(L.rep + fx.rep, 0, 100);
     if (fx.flag) st.flags[fx.flag] = true;
     st.choices[st.chapter] = optIdx;
     st.stage = 'objective';
@@ -46257,6 +46467,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function storyClaim(state) {
     var L = ensureLife(state), st = L.story;
     if (!st.active || st.stage !== 'objective') return { ok: false, error: 'Finish the chapter first.' };
+    if (st.paused) return { ok: false, error: 'Story is paused — resume it first.' };
     if (!storyObjectiveMet(state)) return { ok: false, error: 'Objective not met yet: ' + STORY[st.chapter].objective.text };
     var ch = STORY[st.chapter], idx = st.chapter;
     var reward = { cash: 0, rep: 0 };
@@ -46268,8 +46479,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     st.chapter += 1;
     if (st.chapter >= STORY.length) {
+      var firstCompletion = !(num(st.completedDay) > 0);
       st.stage = 'done'; st.completedDay = state.day; st.active = false;
-      L.dynastyScore += 150;
+      if (firstCompletion) L.dynastyScore += 150;
       lifeEvent(state, '🏆 Story complete: "The Long Game." From $10,000 to a legacy. Dynasty +150.', true, true);
     } else {
       st.stage = 'intro';
@@ -46561,7 +46773,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
   function toolsDefaults() {
     return {
-      startedDay: 0, rep: 0, points: 0,
+      startedDay: 0, challengesStarted: false, rep: 0, points: 0,
       streak: 0, bestStreak: 0, freezes: 0, lastClaimDay: 0,
       totalClaimed: 0, totalRewardCash: 0, milestonesHit: {},
       today: null, /* {day, list:[{id,tpl,title,desc,kind,base,target,reward,claimed}]} */
@@ -46581,6 +46793,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     var t = state.tools, d = toolsDefaults();
     Object.keys(d).forEach(function (k) { if (t[k] === undefined) t[k] = d[k]; });
+    if (t.challengesStarted === undefined || (t.challengesStarted === false && (t.today || num(t.totalClaimed) > 0 || num(t.streak) > 0 || num(t.bestStreak) > 0))) {
+      /* legacy saves: started only if challenge evidence exists */
+      t.challengesStarted = !!(t.today || num(t.totalClaimed) > 0 || num(t.streak) > 0 || num(t.bestStreak) > 0);
+    }
     if (!Array.isArray(t.screens)) t.screens = [];
     if (!Array.isArray(t.events)) t.events = [];
     if (!t.ratingSnap || typeof t.ratingSnap !== 'object') t.ratingSnap = {};
@@ -46748,9 +46964,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       target: function (s) { return [25, 50, 100, 250, 500, 1000][wealthTier(s)]; } },
     { id: 'cash_save', icon: '🐷', mult: 1.0,
       title: function (t) { return 'Grow cash by ' + fmtCompact(t); },
-      desc: 'Finish today with more cash on hand than this morning.',
+      desc: 'Finish today with more cash on hand than this morning (margin borrowing does not count).',
       eligible: function () { return true; },
-      metric: function (s) { return num((s.human || {}).cash); },
+      metric: function (s) { return num((s.human || {}).cash) - num((s.human || {}).marginDebt); },
       target: function (s) { return Math.max(100, Math.round(humanNW(s) * 0.01)); } },
     { id: 'company_profit', icon: '🏢', mult: 1.3,
       title: function (t) { return 'Company profit of ' + fmtCompact(t) + ' in a day'; },
@@ -46840,10 +47056,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return t.today;
   }
   function startChallenges(state) {
-    var existed = !!state.tools;
     var t = ensureTools(state);
+    var wasStarted = !!t.challengesStarted;
+    t.challengesStarted = true;
     ensureTodayChallenges(state);
-    if (!existed) {
+    if (!wasStarted) {
       toolsEvent(state, '🎯 Daily challenges started. Three goals a day, streaks for showing up.', true, false);
       logHuman(state, 'Started daily challenges.');
     }
@@ -46852,6 +47069,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function claimChallenge(state, idx) {
     if (!state.tools) return { ok: false, error: 'Start daily challenges first.' };
     var t = ensureTools(state);
+    if (!t.challengesStarted) return { ok: false, error: 'Start daily challenges first.' };
     var today = ensureTodayChallenges(state);
     var ch = today.list[idx];
     if (!ch) return { ok: false, error: 'Challenge not found.' };
@@ -46868,7 +47086,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (t.lastClaimDay !== state.day) {
       var gap = state.day - t.lastClaimDay;
       if (t.lastClaimDay === 0 || gap === 1) t.streak = t.lastClaimDay === 0 ? 1 : t.streak + 1;
-      else if (gap === 2 && t.freezes > 0) { t.freezes--; freezeUsed = true; t.streak += 1; }
+      else if (gap > 1 && t.freezes >= gap - 1) { t.freezes -= (gap - 1); freezeUsed = true; t.streak += 1; }
       else t.streak = 1;
       t.lastClaimDay = state.day;
       if (t.streak > t.bestStreak) t.bestStreak = t.streak;
@@ -46935,8 +47153,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var held = h.stocks || {};
     var watch = {};
     (h.watchlist || []).forEach(function (w) { if (w && w.sym) watch[w.sym] = true; });
-    var key = state.day + '|' + JSON.stringify(f) + '|' +
-      Object.keys(held).length + '|' + Object.keys(watch).length + '|' + (state.stocks || []).length;
+    var key = state.day + '|' + num(state.minuteOfDay) + '|' + eraIdOf(state) + '|' + JSON.stringify(f) + '|' +
+      Object.keys(held).sort().join(',') + '|' + Object.keys(watch).sort().join(',') + '|' + (state.stocks || []).length;
     if (screenerCache.key === key && screenerCache.result) return screenerCache.result;
     var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     var fav = {}, dis = {};
@@ -47155,7 +47373,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
       t.today = null;
     }
-    ensureTodayChallenges(state);
+    if (t.challengesStarted) ensureTodayChallenges(state);
     /* Analyst upgrade/downgrade news for held + watched symbols. */
     var h = state.human || {}, byTicker = {}, news = 0;
     (state.stocks || []).forEach(function (s) { byTicker[s.ticker] = s; });
@@ -47226,7 +47444,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     return h;
   }
   function challengesHtml(state) {
-    if (!state.tools) {
+    if (!state.tools || !ensureTools(state).challengesStarted) {
       return '<div class="rh-card p-4 flex flex-col gap-2">' +
         '<div class="text-sm font-extrabold text-[#111111]">🎯 Daily Challenges</div>' +
         '<p class="text-[11px] text-[#8A919E]">Three goals a day, scaled to your wealth — trades, passive income, company profit, era positioning and more. ' +
@@ -47259,7 +47477,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '<div class="text-[11px] text-[#8A919E]">🔥 ' + t.streak + ' day' + (t.streak === 1 ? '' : 's') +
       ' · Best ' + t.bestStreak + ' · 🧊 Freezes ' + t.freezes + '/2' +
       (nextMs ? ' · Next milestone ' + nextMs + ' days' : ' · All milestones hit') +
-      '. Claim at least one challenge a day to keep it alive; a freeze covers one missed day.</div></div>';
+      '. Claim at least one challenge a day to keep it alive; each freeze covers one missed day.</div></div>';
     h += '</div>';
     return h;
   }
@@ -47454,10 +47672,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!co || !co.hq || !co.hq.costBasis) return 0;
     return num(co.hq.costBasis) * 0.04 / 365; /* 4%/yr upkeep, taxes, staff */
   }
-  function hqUpgradeCost(state, co) {
+  function hqUpgradeCost(state, co, cityOverride) {
     var t = hqTier(co);
     if (t >= 5) return null;
-    var cityId = (co.hq && co.hq.city) || (co.locations && co.locations[0] && co.locations[0].id) || 'houston';
+    var cityId = cityOverride || (co.hq && co.hq.city) || (co.locations && co.locations[0] && co.locations[0].id) || 'houston';
     var place = PLACE_MAP[cityId] || PLACES[0];
     return Math.round(HQ_TIERS[t + 1].cost * place.cost);
   }
@@ -47467,10 +47685,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var t = hqTier(co);
     if (t >= 5) return { ok: false, error: 'Already a Landmark HQ — there is no bigger flex.' };
     var city = PLACE_MAP[cityId] ? cityId : ((co.hq && co.hq.city) || (co.locations && co.locations[0] && co.locations[0].id) || 'houston');
+    var cost = hqUpgradeCost(state, co, city);
+    if (co.treasury < cost) return { ok: false, error: HQ_TIERS[t + 1].name + ' in ' + PLACE_MAP[city].name + ' costs ' + fmtMoney(cost, 0) + ' — treasury has ' + fmtMoney(co.treasury, 0) + '. Inject cash or borrow first.' };
     if (!co.hq) co.hq = { tier: 0, city: city, costBasis: 0, sinceDay: state.day };
     co.hq.city = city;
-    var cost = hqUpgradeCost(state, co);
-    if (co.treasury < cost) return { ok: false, error: HQ_TIERS[t + 1].name + ' in ' + PLACE_MAP[city].name + ' costs ' + fmtMoney(cost, 0) + ' — treasury has ' + fmtMoney(co.treasury, 0) + '. Inject cash or borrow first.' };
     co.treasury = r2(co.treasury - cost);
     co.hq.tier = t + 1;
     co.hq.costBasis = r2(num(co.hq.costBasis) + cost);
@@ -47543,11 +47761,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var offer = null;
     devOffers(state, co).forEach(function (o) { if (o.id === offerId) offer = o; });
     if (!offer) return { ok: false, error: 'That parcel is gone — offers refresh weekly.' };
+    if (co.dev && Array.isArray(co.dev.boughtOffers) && co.dev.boughtOffers.indexOf(offer.id) >= 0)
+      return { ok: false, error: 'That parcel is already sold — offers refresh weekly.' };
     if (devProjects(co).length >= 6) return { ok: false, error: 'Development pipeline full (6 projects). Finish or sell one first.' };
     if (co.treasury < offer.landCost) return { ok: false, error: 'Land costs ' + fmtMoney(offer.landCost, 0) + ' — treasury has ' + fmtMoney(co.treasury, 0) + '. Inject cash or borrow first.' };
     co.treasury = r2(co.treasury - offer.landCost);
     co._extraToday = (co._extraToday || 0) + offer.landCost;
-    if (!co.dev) co.dev = { projects: [] };
+    if (!co.dev) co.dev = { projects: [], boughtOffers: [] };
+    if (!Array.isArray(co.dev.boughtOffers)) co.dev.boughtOffers = [];
+    co.dev.boughtOffers.push(offer.id);
+    if (co.dev.boughtOffers.length > 24) co.dev.boughtOffers = co.dev.boughtOffers.slice(-24);
     var proj = {
       id: 'dev' + state.day + '_' + Math.floor(Math.random() * 1e6),
       city: offer.city, scale: offer.scale, type: null, phase: 'land',
@@ -47698,12 +47921,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var demand = demandEmployees(co);
     var workers = staffCount(co, 'workers');
     if (workers < demand * 0.9 && co.treasury > eco.exp * 5) {
-      hireBulk(state, co, 'workers', 'standard', Math.min(200, Math.ceil(demand - workers)));
+      hireBulk(state, co, 'workers', 'standard', Math.min(200, Math.ceil(demand - workers)), { partial: true, reserve: eco.exp * 5 });
     }
     if ((mgr || exec) && demand >= 20 && co.treasury > reserve) {
       var salesT = Math.round(demand * 0.08), supT = Math.round(demand * 0.08);
-      if (staffCount(co, 'sales') < salesT) hireBulk(state, co, 'sales', 'standard', salesT - staffCount(co, 'sales'));
-      if (staffCount(co, 'support') < supT) hireBulk(state, co, 'support', 'standard', supT - staffCount(co, 'support'));
+      if (staffCount(co, 'sales') < salesT) hireBulk(state, co, 'sales', 'standard', salesT - staffCount(co, 'sales'), { partial: true, reserve: reserve });
+      if (staffCount(co, 'support') < supT) hireBulk(state, co, 'support', 'standard', supT - staffCount(co, 'support'), { partial: true, reserve: reserve });
     }
     if (mgr || exec) {
       co.pricing = clamp(Number((co.pricing + clamp(1 - co.pricing, -0.01, 0.01)).toFixed(3)), 0.7, 1.4);
@@ -48029,9 +48252,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function ctChurn(state, ct, rng, intensity) {
     var day = (state && state.day) || 1;
+    var protectTableId = (ct.playerSeat && ctActiveBetGame()) ? ct.playerSeat.tableId : null;
     /* departures */
     ct.roster.forEach(function (ai) {
       if (!ai.seatTable) return;
+      if (protectTableId && ai.seatTable === protectTableId) return;
       var table = ctTableById(ct, ai.seatGame, ai.seatTable);
       if (!table) { ai.seatGame = null; ai.seatTable = null; ai.stack = 0; return; }
       var seat = null;
@@ -48049,6 +48274,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       if (ai.seatTable || ai.awayUntil > day) return;
       if (rng.next() > 0.88 * intensity) return;
       var table = ctPickTableForAi(ct, ai, rng);
+      if (table && protectTableId && table.id === protectTableId) return;
       if (table) ctSitAi(state, ct, ai, table, rng);
     });
   }
@@ -48057,6 +48283,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var def = CT_GAMES[game];
       (ct.tables[game] || []).forEach(function (table) {
         if (!table.seats.length) return;
+        if (ctPlayerAt(ct, table)) return; /* player's table settles through real hands, never background sim */
         var rounds = Math.round(def.roundsDay * (0.6 + rng.next() * 0.8));
         var deltas = table.seats.map(function (seat) {
           var ai = ctAiById(ct, seat.id);
@@ -48238,19 +48465,25 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   /* Sync patron chips back into roster bankrolls (delta-exact, idempotent). */
   function ctSyncChips(state) {
     var ct = casinoTablesView(state), cs = ctCasinoState();
-    if (!ct || !cs) return;
-    CT_GAME_KEYS.forEach(function (game) {
-      ctPatronsOf(cs, game).forEach(function (patron) {
-        if (!patron.rosterId) return;
-        var ai = ctAiById(ct, patron.rosterId);
-        if (!ai) return;
-        var chips = Math.max(0, Math.round(num(patron.chips)));
-        var delta = chips - Math.round(ai.stack);
-        if (delta !== 0) {
-          ai.bank = Math.max(0, Math.round(ai.bank + delta));
-          ai.stack = chips;
-        }
-      });
+    if (!ct || !cs || !ct.playerSeat) return;
+    var game = ct.playerSeat.game;
+    var table = ctTableById(ct, game, ct.playerSeat.tableId);
+    if (!table) return;
+    var seated = {};
+    table.seats.forEach(function (seat) { seated[seat.id] = true; });
+    /* Only patrons currently seated at the player's table sync. Stale
+       patron lists from other games/tables must never move roster
+       money — background rounds and departures already settled there. */
+    ctPatronsOf(cs, game).forEach(function (patron) {
+      if (!patron.rosterId || !seated[patron.rosterId]) return;
+      var ai = ctAiById(ct, patron.rosterId);
+      if (!ai || ai.seatTable !== table.id) return;
+      var chips = Math.max(0, Math.round(num(patron.chips)));
+      var delta = chips - Math.round(ai.stack);
+      if (delta !== 0) {
+        ai.bank = Math.max(0, Math.round(ai.bank + delta));
+        ai.stack = chips;
+      }
     });
   }
   /* Seat the player's table AI into the pristine patron list for `game`.
@@ -48511,7 +48744,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (real) ctSyncChips(state);
     var cs = ctCasinoState();
     var game = cs ? cs.activeGame : 'BLACKJACK';
-    var sigParts = [game, ct.playerSeat ? ct.playerSeat.game + ':' + ct.playerSeat.tableId : '-'];
+    var cashNow = state.human ? num(state.human.cash) : 0;
+    var sigParts = [game, ct.playerSeat ? ct.playerSeat.game + ':' + ct.playerSeat.tableId : '-',
+      'cash:' + Math.floor(cashNow), 'day:' + state.day];
     if (CT_GAMES[game]) {
       (ct.tables[game] || []).forEach(function (t) {
         sigParts.push(t.id + '=' + t.seats.map(function (s) { return s.id; }).join(','));
@@ -48539,6 +48774,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         toast('⚠️ Active Casino Bet in Progress!', 'Finish or resign your current hand before changing tables.', false);
         return;
       }
+      ctSyncChips(state);
       var res = ctJoin(state, game, tableId, browserRng);
       if (!res.ok) { toast('🪑 Cannot Join Table', res.error, false); return; }
       var cs = ctCasinoState();
@@ -48565,7 +48801,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         toast('⚠️ Active Casino Bet in Progress!', 'Finish or resign your current hand before leaving the table.', false);
         return;
       }
+      ctSyncChips(state);
+      var csLeave = ctCasinoState();
       ctLeave(state);
+      if (csLeave) CT_GAME_KEYS.forEach(function (g) { ctSetPatrons(csLeave, g, []); });
       ctUi.sig = '';
       toast('🪑 Left Table', 'You left your table. Join another anytime.', true);
       if (typeof window.renderCasinoTab === 'function') window.renderCasinoTab();
@@ -49269,9 +49508,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     });
     h += '<div class="text-[11px] text-[#8A919E] font-bold">LAND FOR SALE (refreshes weekly)</div>' +
       devOffers(state, co).map(function (o) {
+        var sold = !!(co.dev && Array.isArray(co.dev.boughtOffers) && co.dev.boughtOffers.indexOf(o.id) >= 0);
         return '<div class="flex items-center justify-between gap-2 bg-[#14181D] rounded-lg px-3 py-2">' +
           '<span class="text-xs font-bold text-white">' + o.scaleName + ' · ' + PLACE_MAP[o.city].name + '<span class="block text-[10px] text-[#8A919E] font-normal">Land ' + fmtCompact(o.landCost) + ' · build budgets from ' + fmtCompact(o.landCost * 1.8) + '</span></span>' +
-          '<button type="button" onclick="__coAction.buyParcel(\'' + o.id + '\')" class="px-3 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px;min-width:64px">Buy</button></div>';
+          (sold ? '<button type="button" disabled class="px-3 py-2 rounded-lg bg-[#1C2024] text-[#8A919E] font-extrabold text-xs" style="min-height:44px;min-width:64px">SOLD</button>'
+            : '<button type="button" onclick="__coAction.buyParcel(\'' + o.id + '\')" class="px-3 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px;min-width:64px">Buy</button>') + '</div>';
       }).join('') + '</div>';
     return h;
   }
@@ -50529,6 +50770,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '#companyMount .co-price{flex:0 0 auto;white-space:nowrap}' +
       '#companyMount span,#companyMount p,#companyMount div,#companyMount label,#companyMount button{overflow-wrap:break-word}' +
       '#companyMount .text-white{color:#fff !important}#companyMount .text-black{color:#000 !important}' +
+      'body.light-theme #companyMount .text-white{color:#111111 !important}' +
+      'body.light-theme #companyMount button.text-white,body.light-theme #companyMount input.text-white,body.light-theme #companyMount select.text-white,' +
+      'body.light-theme #companyMount [class*="bg-[#14181D]"] .text-white,body.light-theme #companyMount [class*="bg-[#1C2024]"] .text-white,' +
+      'body.light-theme #companyMount [class*="bg-[#0d3a1a]"] .text-white,body.light-theme #companyMount [class*="bg-[#0d2a3a]"] .text-white,' +
+      'body.light-theme #companyMount [class*="bg-[#3a2a0d]"] .text-white,body.light-theme #companyMount [class*="bg-[#3a0d0d]"] .text-white{color:#fff !important}' +
       '#companyMount .text-\\[\\#111111\\]{color:#111111 !important}' +
       '#companyMount .bg-\\[\\#00C805\\]{background-color:#00C805 !important}' +
       '#companyMount .bg-\\[\\#1C2024\\]{background-color:#1C2024 !important}' +
@@ -51704,7 +51950,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     CT_GAMES: CT_GAMES, CT_STAKES: CT_STAKES, ctTableMax: ctTableMax,
     ensureCasinoTables: ensureCasinoTables, casinoTablesView: casinoTablesView,
     casinoTablesDaily: casinoTablesDaily, ctJoin: ctJoin, ctLeave: ctLeave,
-    ctAutoSeat: ctAutoSeat, ctOccupancy: ctOccupancy, ctChurn: ctChurn,
+    ctAutoSeat: ctAutoSeat, ctOccupancy: ctOccupancy, ctChurn: ctChurn, ctSyncChips: ctSyncChips, ctSeatPatrons: ctSeatPatrons,
     ctFreeSeats: ctFreeSeats, ctOccupied: ctOccupied, ctTableById: ctTableById,
     ctAiById: ctAiById, ctBackgroundRounds: ctBackgroundRounds
   };
@@ -51746,6 +51992,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       else toast('🪑 No Seat Available', res.error, false);
       if (typeof window.renderCasinoTab === 'function') window.renderCasinoTab();
       return true;
+    };
+    window.__casinoTableMax = function (game) {
+      var stake = window.__casinoTableStake(game);
+      return stake ? ctTableMax(stake) : null;
     };
     window.__casinoTableStake = function (game) {
       var s = G(); if (!s || !s.casinoTables || !s.casinoTables.playerSeat) return null;
