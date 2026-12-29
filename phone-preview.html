@@ -3817,7 +3817,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       <div class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-white">🏆 Trophies</h2>
-          <span id="trophiesCountPill" class="px-2.5 py-1 rounded-full bg-[#1C2024] text-white text-[11px] font-bold">0 / 13 unlocked</span>
+          <span id="trophiesCountPill" class="px-2.5 py-1 rounded-full bg-[#1C2024] text-white text-[11px] font-bold">0 / 50 unlocked</span>
         </div>
         <p class="text-xs text-[#8A919E]">Badges for your firsts and milestones — they unlock as you play, and they stay unlocked forever.</p>
         <div id="trophiesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -17009,23 +17009,63 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       // only, pnl/gain > 0). First trade is evaluated from state (positions
       // held or realized gains recorded) — no buy-site hooks needed.
       // =========================================================================
+      /* Batch G (Dec 29, 2026): 16 -> 50 badges. Existing 16 keep id/icon/
+         name/target identity; cat groups the trophies UI; secret badges
+         hide name/target until unlocked. Conditions live in
+         achievementMet(id, human, state) — state is optional so the early
+         restore grant (human only) still works, and a second silent grant
+         after full restore proves company/money/life/tools badges. */
       const ACHIEVEMENT_DEFS = [
-        { id: 'first_trade',         icon: '📈', name: 'First Trade',         target: 'Make your first investment trade (stocks, ETFs, bonds or options).' },
-        { id: 'first_100k',          icon: '💰', name: 'Six Figures',         target: 'Reach $100,000 net worth.' },
-        { id: 'first_1m',            icon: '👑', name: 'Millionaire',         target: 'Reach $1,000,000 net worth.' },
-        { id: 'first_property',      icon: '🏠', name: 'Landlord',            target: 'Buy your first property.' },
-        { id: 'first_dividend',      icon: '💵', name: 'Dividend Collector',  target: 'Receive your first dividend.' },
-        { id: 'first_options_win',   icon: '🎯', name: 'Options Winner',      target: 'Close an options trade at a profit.' },
-        { id: 'first_rent',          icon: '🔑', name: 'Rent Check',          target: 'Collect your first rental income.' },
-        { id: 'first_business',      icon: '🏪', name: 'Business Owner',      target: 'Buy your first small business.' },
-        { id: 'first_casino_win',    icon: '🎰', name: 'Lucky Streak',        target: 'Win at a casino game.' },
-        { id: 'full_time_investor',  icon: '🌴', name: 'Full-Time Investor',  target: 'Retire from the casino job at $500,000 net worth.' },
-        { id: 'founder',             icon: '🏢', name: 'Founder',             target: 'Found your first company.' },
-        { id: 'ipo_day',             icon: '🔔', name: 'IPO Day',             target: 'Take one of your companies public.' },
-        { id: 'tycoon',              icon: '🏙️', name: 'Tycoon',              target: 'Grow a company to $10,000,000 valuation.' },
-        { id: 'philanthropist',      icon: '🎗️', name: 'Philanthropist',      target: 'Found a charitable foundation.' },
-        { id: 'time_traveler',       icon: '🕰️', name: 'Time Traveler',       target: 'Complete a historical scenario.' },
-        { id: 'legacy_builder',      icon: '🏛️', name: 'Legacy Builder',      target: 'Reach a legacy score of 500.' },
+        { id: 'first_trade',         icon: '📈', name: 'First Trade',         cat: 'Investing',       target: 'Make your first investment trade (stocks, ETFs, bonds or options).' },
+        { id: 'first_100k',          icon: '💰', name: 'Six Figures',         cat: 'Wealth',          target: 'Reach $100,000 net worth.' },
+        { id: 'first_1m',            icon: '👑', name: 'Millionaire',         cat: 'Wealth',          target: 'Reach $1,000,000 net worth.' },
+        { id: 'first_property',      icon: '🏠', name: 'Landlord',            cat: 'Investing',       target: 'Buy your first property.' },
+        { id: 'first_dividend',      icon: '💵', name: 'Dividend Collector',  cat: 'Investing',       target: 'Receive your first dividend.' },
+        { id: 'first_options_win',   icon: '🎯', name: 'Options Winner',      cat: 'Investing',       target: 'Close an options trade at a profit.' },
+        { id: 'first_rent',          icon: '🔑', name: 'Rent Check',          cat: 'Investing',       target: 'Collect your first rental income.' },
+        { id: 'first_business',      icon: '🏪', name: 'Business Owner',      cat: 'Company',         target: 'Buy your first small business.' },
+        { id: 'first_casino_win',    icon: '🎰', name: 'Lucky Streak',        cat: 'Casino & Job',    target: 'Win at a casino game.' },
+        { id: 'full_time_investor',  icon: '🌴', name: 'Full-Time Investor',  cat: 'Casino & Job',    target: 'Retire from the casino job at $500,000 net worth.' },
+        { id: 'founder',             icon: '🏢', name: 'Founder',             cat: 'Company',         target: 'Found your first company.' },
+        { id: 'ipo_day',             icon: '🔔', name: 'IPO Day',             cat: 'Company',         target: 'Take one of your companies public.' },
+        { id: 'tycoon',              icon: '🏙️', name: 'Tycoon',              cat: 'Company',         target: 'Grow a company to $10,000,000 valuation.' },
+        { id: 'philanthropist',      icon: '🎗️', name: 'Philanthropist',      cat: 'Money & Endgame', target: 'Found a charitable foundation.' },
+        { id: 'time_traveler',       icon: '🕰️', name: 'Time Traveler',       cat: 'Life & Legacy',   target: 'Complete a historical scenario.' },
+        { id: 'legacy_builder',      icon: '🏛️', name: 'Legacy Builder',      cat: 'Life & Legacy',   target: 'Reach a legacy score of 500.' },
+        { id: 'first_10m',           icon: '🏦', name: 'Eight Figures',       cat: 'Wealth',          target: 'Reach $10,000,000 net worth.' },
+        { id: 'first_100m',          icon: '💎', name: 'Nine Figures',        cat: 'Wealth',          target: 'Reach $100,000,000 net worth.' },
+        { id: 'billionaire',         icon: '🦄', name: 'Billionaire',         cat: 'Wealth', secret: true, target: 'Reach $1,000,000,000 net worth.' },
+        { id: 'passive_1k',          icon: '🌊', name: 'Passive River',       cat: 'Wealth',          target: 'Earn $1,000 of passive income in a single day.' },
+        { id: 'diversified',         icon: '🧺', name: 'Diversified',         cat: 'Investing',       target: 'Hold 5 different asset classes at once.' },
+        { id: 'bond_holder',         icon: '🧾', name: 'Bond Holder',         cat: 'Investing',       target: 'Hold a T-bill or Treasury note.' },
+        { id: 'bond_interest',       icon: '💸', name: 'Interest Earner',     cat: 'Investing',       target: 'Earn $10,000 of bond interest.' },
+        { id: 'forex_win',           icon: '💱', name: 'Currency Trader',     cat: 'Investing',       target: 'Close a forex position at a profit.' },
+        { id: 'commodity_win',       icon: '🛢️', name: 'Commodity Trader',    cat: 'Investing',       target: 'Close a commodity position at a profit.' },
+        { id: 'watchlist_10',        icon: '👀', name: 'Watchful Eye',        cat: 'Investing',       target: 'Track 10 symbols on your watchlist.' },
+        { id: 'empire_5',            icon: '🏗️', name: 'Empire Builder',      cat: 'Company',         target: 'Own 5 companies at once.' },
+        { id: 'empire_10',           icon: '🌆', name: 'Conglomerate King',   cat: 'Company',         target: 'Own 10 companies at once.' },
+        { id: 'listed_3',            icon: '📣', name: 'Serial Public',       cat: 'Company',         target: 'Have 3 of your companies listed on the market.' },
+        { id: 'product_line',        icon: '🧴', name: 'Product Launcher',    cat: 'Company',         target: 'Launch a product line.' },
+        { id: 'patent',              icon: '💡', name: 'Patent Holder',       cat: 'Company',         target: 'File a patent.' },
+        { id: 'vertical',            icon: '🔗', name: 'Vertically Integrated', cat: 'Company',       target: 'Vertically integrate a supply chain.' },
+        { id: 'breakthrough',        icon: '🚀', name: 'Breakthrough',        cat: 'Company',         target: 'Complete an R&D breakthrough.' },
+        { id: 'ceo_hired',           icon: '🤝', name: 'Hands Off',           cat: 'Company',         target: 'Hire a CEO to run one of your companies.' },
+        { id: 'fund_manager',        icon: '🦈', name: 'Fund Manager',        cat: 'Money & Endgame', target: 'Launch your own hedge fund.' },
+        { id: 'activist_win',        icon: '⚔️', name: 'Proxy Victor',        cat: 'Money & Endgame', target: 'Win an activist proxy fight.' },
+        { id: 'lobbyist',            icon: '🎩', name: 'Power Broker',        cat: 'Money & Endgame', target: 'Reach lobbying tier 2.' },
+        { id: 'lifestyle_asset',     icon: '🛥️', name: 'Billionaire Lifestyle', cat: 'Money & Endgame', target: 'Buy a luxury lifestyle asset.' },
+        { id: 'foundation_grants',   icon: '🎁', name: 'Grant Maker',         cat: 'Money & Endgame', target: 'Reach a foundation grant milestone.' },
+        { id: 'story_complete',      icon: '📖', name: 'The Long Game',       cat: 'Life & Legacy',   target: 'Complete the story campaign.' },
+        { id: 'graduate',            icon: '🎓', name: 'Doctorate',           cat: 'Life & Legacy',   target: 'Earn a level-3 credential in any field.' },
+        { id: 'parent',              icon: '👶', name: 'Parent',              cat: 'Life & Legacy',   target: 'Have or adopt a child.' },
+        { id: 'dynasty',             icon: '👑', name: 'Dynasty',             cat: 'Life & Legacy', secret: true, target: 'Pass the empire to your heir (generation 2).' },
+        { id: 'scenario_all5',       icon: '🗺️', name: 'Era Master',          cat: 'Life & Legacy', secret: true, target: 'Complete all 5 historical scenarios.' },
+        { id: 'casino_pro',          icon: '🎲', name: 'Casino Pro',          cat: 'Casino & Job',    target: 'Reach $100,000 lifetime net casino winnings.' },
+        { id: 'auto_clock',          icon: '⏰', name: 'Clockwork',           cat: 'Casino & Job',    target: 'Turn on auto clock in/out for the casino job.' },
+        { id: 'streak_7',            icon: '🔥', name: 'On Fire',             cat: 'Casino & Job',    target: 'Claim daily challenges 7 days in a row.' },
+        { id: 'streak_30',           icon: '🌋', name: 'Unstoppable',         cat: 'Casino & Job', secret: true, target: 'Claim daily challenges 30 days in a row.' },
+        { id: 'rival_holder',        icon: '🥊', name: 'Rival Shareholder',   cat: 'Market',          target: 'Hold shares of a listed rival company.' },
+        { id: 'era_survivor',        icon: '🌦️', name: 'Era Survivor',        cat: 'Market',          target: 'Invest through 3 different market eras.' },
       ];
       function ensureAchievementsState(human) {
         if (!human || typeof human !== 'object') return null;
@@ -17043,7 +17083,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const a = ensureAchievementsState(G.human);
         if (a) a.flags[name] = true;
       }
-      function achievementMet(id, human) {
+      function achievementMet(id, human, state) { /* Batch G: state optional */
         if (!human) return false;
         const flags = (human.achievements && human.achievements.flags) || {};
         const nw = Number(human.netWorth) || 0;
@@ -17073,16 +17113,75 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           case 'time_traveler': return !!flags.timeTraveler;
           case 'legacy_builder': return !!flags.legacyBuilder;
           case 'full_time_investor': return human.fullTimeInvestor === true;
+          /* ---- Batch G badges (Dec 29, 2026) ---- */
+          case 'first_10m': return nw >= 10000000;
+          case 'first_100m': return nw >= 100000000;
+          case 'billionaire': return nw >= 1000000000;
+          case 'passive_1k': return (Number(human.dailyPassiveIncome) || 0) >= 1000;
+          case 'diversified': {
+            let n = 0;
+            if (human.stocks && Object.keys(human.stocks).length) n++;
+            if (human.etfs && Object.keys(human.etfs).length) n++;
+            if (human.bonds && ((human.bonds.tbills || []).length || (human.bonds.notes || []).length)) n++;
+            if (Array.isArray(human.realEstate) && human.realEstate.length) n++;
+            if (Array.isArray(human.smallBusinesses) && human.smallBusinesses.length) n++;
+            if (Array.isArray(human.vcHoldings) && human.vcHoldings.length) n++;
+            if (human.forex && Object.keys(human.forex).length) n++;
+            if (human.commodities && Object.keys(human.commodities).length) n++;
+            if (Array.isArray(human.options) && human.options.length) n++;
+            if (state && Array.isArray(state.companies) && state.companies.some(c => !c.bankrupt)) n++;
+            return n >= 5;
+          }
+          case 'bond_holder': return !!(human.bonds && ((human.bonds.tbills || []).length || (human.bonds.notes || []).length));
+          case 'bond_interest': return !!(human.bonds && (Number(human.bonds.totalInterestEarned) || 0) >= 10000);
+          case 'forex_win': return !!flags.forexWin;
+          case 'commodity_win': return !!flags.commodityWin;
+          case 'watchlist_10': return Array.isArray(human.watchlist) && human.watchlist.length >= 10;
+          case 'empire_5': return !!(state && Array.isArray(state.companies) && state.companies.filter(c => !c.bankrupt).length >= 5);
+          case 'empire_10': return !!(state && Array.isArray(state.companies) && state.companies.filter(c => !c.bankrupt).length >= 10);
+          case 'listed_3': return !!(state && Array.isArray(state.companies) && state.companies.filter(c => c.listed && !c.bankrupt).length >= 3);
+          case 'product_line': return !!flags.product_line;
+          case 'patent': return !!flags.patent;
+          case 'vertical': return !!flags.vertical;
+          case 'breakthrough': return !!flags.breakthrough;
+          case 'ceo_hired': return !!(state && Array.isArray(state.companies) && state.companies.some(c => c.ceo));
+          case 'fund_manager': return !!(state && state.money && state.money.fund);
+          case 'activist_win': return !!(state && state.money && Array.isArray(state.money.campaigns) && state.money.campaigns.some(c => c.phase === 'won'));
+          case 'lobbyist': return !!(state && state.money && state.money.lobby && (Number(state.money.lobby.tier) || 0) >= 2);
+          case 'lifestyle_asset': return !!flags.lifestyle;
+          case 'foundation_grants': return !!flags.foundation_milestone;
+          case 'story_complete': return !!(state && state.life && state.life.story && state.life.story.stage === 'done');
+          case 'graduate': return !!(state && state.life && state.life.edu && state.life.edu.levels &&
+            Object.keys(state.life.edu.levels).some(k => (Number(state.life.edu.levels[k]) || 0) >= 3));
+          case 'parent': return !!(state && state.life && state.life.family && Array.isArray(state.life.family.kids) && state.life.family.kids.length > 0);
+          case 'dynasty': return !!(state && state.life && (Number(state.life.generation) || 1) >= 2);
+          case 'scenario_all5': return !!(state && state.endgame && state.endgame.legacy && state.endgame.legacy.scenarios &&
+            Object.keys(state.endgame.legacy.scenarios).length >= 5);
+          case 'casino_pro': return (Number(human.casinoNetProfit) || 0) >= 100000;
+          case 'auto_clock': return human.autoClockCasino === true;
+          case 'streak_7': return !!(state && state.tools && (Number(state.tools.bestStreak) || 0) >= 7);
+          case 'streak_30': return !!(state && state.tools && (Number(state.tools.bestStreak) || 0) >= 30);
+          case 'rival_holder': {
+            if (!state || !Array.isArray(state.stocks) || !human.stocks) return false;
+            const rivalTickers = new Set(state.stocks.filter(s => s.isRivalCompany).map(s => s.ticker));
+            return Object.keys(human.stocks).some(tk => rivalTickers.has(tk) && human.stocks[tk].shares !== 0);
+          }
+          case 'era_survivor': {
+            if (!state || !state.livingMarket) return false;
+            const eras = new Set([state.livingMarket.era]);
+            (state.livingMarket.eraHistory || []).forEach(e => { if (e && e.era) eras.add(e.era); });
+            return eras.size >= 3;
+          }
           default: return false;
         }
       }
       // Silent migration: grant every state-provable badge, no toast/news.
-      function grantAchievementsForState(human, day) {
+      function grantAchievementsForState(human, day, state) { /* Batch G: state optional */
         const a = ensureAchievementsState(human);
         if (!a) return 0;
         let n = 0;
         for (const d of ACHIEVEMENT_DEFS) {
-          if (!a.unlocked[d.id] && achievementMet(d.id, human)) {
+          if (!a.unlocked[d.id] && achievementMet(d.id, human, state)) {
             a.unlocked[d.id] = day || 1;
             n++;
           }
@@ -17095,7 +17194,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!a) return 0;
         let n = 0;
         for (const d of ACHIEVEMENT_DEFS) {
-          if (!a.unlocked[d.id] && achievementMet(d.id, G.human)) {
+          if (!a.unlocked[d.id] && achievementMet(d.id, G.human, G)) {
             a.unlocked[d.id] = G.day;
             n++;
             showToast(`🏆 Achievement Unlocked — ${d.icon} ${d.name}!`, `${d.target} Earned Day ${G.day}.`, true);
@@ -17114,8 +17213,34 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         grant: grantAchievementsForState,
         met: achievementMet,
         flag: achFlag,
+        progress: achievementProgress, /* Batch G */
       };
 
+      /* Batch G: measurable progress for threshold badges (null = event badge). */
+      function achievementProgress(id, human, state) {
+        if (!human) return null;
+        const nw = Number(human.netWorth) || 0;
+        const companies = state && Array.isArray(state.companies) ? state.companies.filter(c => !c.bankrupt) : [];
+        switch (id) {
+          case 'first_100k': return { cur: nw, target: 100000, money: true };
+          case 'first_1m': return { cur: nw, target: 1000000, money: true };
+          case 'first_10m': return { cur: nw, target: 10000000, money: true };
+          case 'first_100m': return { cur: nw, target: 100000000, money: true };
+          case 'billionaire': return { cur: nw, target: 1000000000, money: true };
+          case 'passive_1k': return { cur: Number(human.dailyPassiveIncome) || 0, target: 1000, money: true };
+          case 'bond_interest': return { cur: human.bonds ? (Number(human.bonds.totalInterestEarned) || 0) : 0, target: 10000, money: true };
+          case 'watchlist_10': return { cur: Array.isArray(human.watchlist) ? human.watchlist.length : 0, target: 10 };
+          case 'empire_5': return { cur: companies.length, target: 5 };
+          case 'empire_10': return { cur: companies.length, target: 10 };
+          case 'listed_3': return { cur: companies.filter(c => c.listed).length, target: 3 };
+          case 'casino_pro': return { cur: Math.max(0, Number(human.casinoNetProfit) || 0), target: 100000, money: true };
+          case 'streak_7': return { cur: state && state.tools ? (Number(state.tools.bestStreak) || 0) : 0, target: 7 };
+          case 'streak_30': return { cur: state && state.tools ? (Number(state.tools.bestStreak) || 0) : 0, target: 30 };
+          case 'scenario_all5': return { cur: state && state.endgame && state.endgame.legacy && state.endgame.legacy.scenarios
+            ? Object.keys(state.endgame.legacy.scenarios).length : 0, target: 5 };
+          default: return null;
+        }
+      }
       function renderTrophies() {
         if (typeof G === 'undefined' || !G || !G.human) return;
         const a = ensureAchievementsState(G.human);
@@ -17123,24 +17248,54 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const pill = document.getElementById('trophiesCountPill');
         if (pill && a) {
           const n = ACHIEVEMENT_DEFS.filter(d => a.unlocked[d.id]).length;
-          pill.textContent = n + ' / ' + ACHIEVEMENT_DEFS.length + ' unlocked';
+          pill.textContent = n + ' / ' + ACHIEVEMENT_DEFS.length + ' unlocked · ' +
+            Math.round(n / ACHIEVEMENT_DEFS.length * 100) + '%';
         }
         if (!grid || !a) return;
-        grid.innerHTML = ACHIEVEMENT_DEFS.map(d => {
-          const day = a.unlocked[d.id];
-          if (day) {
-            return '<div class="p-4 rounded-xl bg-[#0C0E10] border border-[#D4AF37]/60 flex flex-col gap-1.5">'
-              + '<div class="flex items-center justify-between gap-2"><span class="text-xl">' + d.icon + '</span>'
-              + '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#D4AF37] text-black">UNLOCKED • DAY ' + day + '</span></div>'
+        /* Batch G: grouped by category, secret badges hidden until earned,
+           progress bars on measurable locked badges. */
+        const catOrder = ['Wealth', 'Investing', 'Company', 'Money & Endgame', 'Life & Legacy', 'Casino & Job', 'Market'];
+        let html = '';
+        for (const cat of catOrder) {
+          const defs = ACHIEVEMENT_DEFS.filter(d => d.cat === cat);
+          if (!defs.length) continue;
+          const got = defs.filter(d => a.unlocked[d.id]).length;
+          html += '<div class="md:col-span-2 text-[11px] font-extrabold text-[#8A919E] mt-1">' +
+            cat.toUpperCase() + ' · ' + got + '/' + defs.length + '</div>';
+          html += defs.map(d => {
+            const day = a.unlocked[d.id];
+            if (day) {
+              return '<div class="p-4 rounded-xl bg-[#0C0E10] border border-[#D4AF37]/60 flex flex-col gap-1.5">'
+                + '<div class="flex items-center justify-between gap-2"><span class="text-xl">' + d.icon + '</span>'
+                + '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#D4AF37] text-black">UNLOCKED • DAY ' + day + '</span></div>'
+                + '<div class="text-sm font-extrabold text-white">' + d.name + '</div>'
+                + '<div class="text-[11px] text-[#8A919E]">' + d.target + '</div></div>';
+            }
+            if (d.secret) {
+              return '<div class="p-4 rounded-xl bg-[#0C0E10] border border-[#24282D] flex flex-col gap-1.5 opacity-70">'
+                + '<div class="flex items-center justify-between gap-2"><span class="text-xl grayscale">❓</span>'
+                + '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#1C2024] text-[#8A919E]">🔒 SECRET</span></div>'
+                + '<div class="text-sm font-extrabold text-white">Secret Badge</div>'
+                + '<div class="text-[11px] text-[#8A919E]">Keep playing to reveal this badge.</div></div>';
+            }
+            const prog = achievementProgress(d.id, G.human, G);
+            let progHtml = '';
+            if (prog && prog.target > 0) {
+              const pct = Math.max(0, Math.min(100, prog.cur / prog.target * 100));
+              const curTxt = prog.money ? fmtCompact(Math.min(prog.cur, prog.target)) : Math.min(prog.cur, prog.target).toLocaleString();
+              const tgtTxt = prog.money ? fmtCompact(prog.target) : prog.target.toLocaleString();
+              progHtml = '<div style="height:6px;border-radius:3px;background:#1C2024;overflow:hidden">' +
+                '<div style="height:6px;width:' + pct.toFixed(0) + '%;background:#D4AF37"></div></div>' +
+                '<div class="text-[10px] text-[#8A919E] font-bold">' + curTxt + ' / ' + tgtTxt + '</div>';
+            }
+            return '<div class="p-4 rounded-xl bg-[#0C0E10] border border-[#24282D] flex flex-col gap-1.5 opacity-70">'
+              + '<div class="flex items-center justify-between gap-2"><span class="text-xl grayscale">' + d.icon + '</span>'
+              + '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#1C2024] text-[#8A919E]">🔒 LOCKED</span></div>'
               + '<div class="text-sm font-extrabold text-white">' + d.name + '</div>'
-              + '<div class="text-[11px] text-[#8A919E]">' + d.target + '</div></div>';
-          }
-          return '<div class="p-4 rounded-xl bg-[#0C0E10] border border-[#24282D] flex flex-col gap-1.5 opacity-70">'
-            + '<div class="flex items-center justify-between gap-2"><span class="text-xl grayscale">' + d.icon + '</span>'
-            + '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#1C2024] text-[#8A919E]">🔒 LOCKED</span></div>'
-            + '<div class="text-sm font-extrabold text-white">' + d.name + '</div>'
-            + '<div class="text-[11px] text-[#8A919E]">' + d.target + '</div></div>';
-        }).join('');
+              + '<div class="text-[11px] text-[#8A919E]">' + d.target + '</div>' + progHtml + '</div>';
+          }).join('');
+        }
+        grid.innerHTML = html;
       }
 
       function recalculateAllNetWorths(state = G) {
@@ -17511,7 +17666,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           G.human.stocks[ticker] = existing;
           showToast(`Shorted ${ticker}`, `Opened short of ${sharesQty.toFixed(4)} shares (${fmtMoney(dollarCost)}) @ $${st.price.toFixed(2)}.`, true);
         }
-
+        G.human.tradeCount = (Number(G.human.tradeCount) || 0) + 1; /* Batch G challenge metric */
         recalculateAllNetWorths(G);
         renderAll();
       }
@@ -18429,6 +18584,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
         const soldUnits = Number((pos.units * fraction).toFixed(4));
         const realizedPnl = Number((totalPnl * fraction).toFixed(2));
+        if (realizedPnl > 0) achFlag('commodityWin'); /* Batch G */
         const releasedMargin = Number((pos.marginUsed * fraction).toFixed(2));
         const cashProceeds = Math.max(0, Number((releasedMargin + realizedPnl).toFixed(2)));
 
@@ -18453,6 +18609,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const c = G.commodities.find(x => x.sym === sym);
         if (!pos || !c) return;
         const pnl = (c.price - pos.entryPrice) * pos.units;
+        if (pnl > 0) achFlag('commodityWin'); /* Batch G */
         const payout = Math.max(0, pos.marginUsed + pnl);
         G.human.cash = Number((G.human.cash + payout).toFixed(2));
         G.human.taxLedger.shortTermGains += pnl;
@@ -18597,6 +18754,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }
 
         const realizedPnl = Number((totalPnl * fraction).toFixed(2));
+        if (realizedPnl > 0) achFlag('forexWin'); /* Batch G */
         const releasedMargin = Number((pos.marginUsed * fraction).toFixed(2));
         const cashReturned = Math.max(0, Number((releasedMargin + realizedPnl).toFixed(2)));
 
@@ -19675,7 +19833,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           ['Cash/sh', cashPerShare.toFixed(2)],
           ['Dividend Est.', hasDiv ? `${divEstDollar.toFixed(2)} (${divEstYield}%)` : '-'],
           ['Dividend TTM', hasDiv ? `${st.annualDivPerShare.toFixed(2)} (${st.divYield.toFixed(2)}%)` : '-'],
-          ['Dividend Ex-Date', hasDiv ? `Day ${G.day + (st.id % 28) + 1}` : '-'],
+          ['Dividend Schedule', hasDiv ? ((st.isPlayerCompany || st.isRivalCompany) ? 'Quarterly at earnings' : 'Daily accrual') : '-'], /* Batch G: no fabricated ex-date */
           ['Dividend Gr. 3/5Y', `${divGr3Y} ${divGr5Y}`],
           ['Payout', !hasDiv ? '0.00%' : (isPayoutRedFlag ? `<span class="text-[#FF5000] font-extrabold">🚩 ${rawPayoutPct.toFixed(2)}% (RED FLAG!)</span>` : `<span class="${isPayoutElevated ? 'text-amber-400' : 'text-[#00C805]'} font-bold">${rawPayoutPct.toFixed(2)}%</span>`)],
           ['Employees', (st.employees || 4200).toLocaleString()],
@@ -19709,7 +19867,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           ['Sales Y/Y TTM', colPct(st.revGrowth)],
           ['EPS Q/Q', colPct(st.revGrowth * 0.95 + (latestQr.surprisePct || 0) * 0.3)],
           ['Sales Q/Q', colPct(st.revGrowth * 0.82)],
-          ['Earnings', `In ${st.earningsDays}d ${st.id % 2 === 0 ? 'BMO' : 'AMC'}`],
+          ['Earnings', `In ${(window.__daysToEarnings ? window.__daysToEarnings(st.ticker) : st.earningsDays)}d ${st.id % 2 === 0 ? 'BMO' : 'AMC'}`], /* Batch G: listings use company schedule */
           ['EPS/Sales Surpr.', `<span class="${latestQr.surprisePct >= 0 ? 'text-[#00C805]' : 'text-[#FF5000]'}">${latestQr.surprisePct.toFixed(2)}%</span> <span class="${salesSurp >= 0 ? 'text-[#00C805]' : 'text-[#FF5000]'}">${salesSurp.toFixed(2)}%</span>`],
           ['Insider Own', `${insiderOwnPct.toFixed(2)}%`],
           ['Insider Trans', colPct(st.buyPct >= 55 ? 0.85 : -1.65)],
@@ -20405,7 +20563,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const isBuy  = selectedOptionSpec.action === 'BUY_OPEN';
 
         document.getElementById('optUnderlyingBadge').textContent = `${st.ticker} • $${st.price.toFixed(2)} (${st.tier} Cap • Click to View Stock Page)`;
-        document.getElementById('optIvBadge').textContent = `IV: ${(st.annualVol * 100).toFixed(1)}% • Earnings in ${st.earningsDays}d`;
+        document.getElementById('optIvBadge').textContent = `IV: ${(st.annualVol * 100).toFixed(1)}% • Earnings in ${(window.__daysToEarnings ? window.__daysToEarnings(st.ticker) : st.earningsDays)}d`; /* Batch G */
 
         const strikes = getOptionStrikesForStock(st);
         const r = G.macro.fedRate / 100;
@@ -32969,6 +33127,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           holdco: state.holdco || null,
           livingMarket: state.livingMarket || null, /* Batch E */
           life: state.life || null, /* Batch F player life */
+          tools: state.tools || null, /* Batch G tools & engagement */
           compactAi,
           commodities: state.commodities,
           compactEtfs,
@@ -33153,6 +33312,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (snap.holdco && typeof snap.holdco === 'object') base.holdco = snap.holdco;
         if (snap.livingMarket && typeof snap.livingMarket === 'object') base.livingMarket = snap.livingMarket; /* Batch E */
         if (snap.life && typeof snap.life === 'object') base.life = snap.life; /* Batch F player life */
+        if (snap.tools && typeof snap.tools === 'object') base.tools = snap.tools; /* Batch G tools */
         if (window.__company && typeof window.__company.relistCompanies === 'function') {
           try { window.__company.relistCompanies(base); } catch (e) {}
         }
@@ -33165,6 +33325,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         ensureLotteryState(base);
         ensurePortfolioManagersState(base);
         recalculateAllNetWorths(base);
+        /* Batch G: second silent grant now that companies/money/endgame/
+           life/tools are restored and net worth is real. */
+        grantAchievementsForState(base.human, base.day || 1, base);
         return base;
       }
 
@@ -35935,7 +36098,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     { id: 'portfolio', name: 'Portfolio', grad: 'linear-gradient(135deg,#047857,#34d399)', glyph: GL('<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M14.5 2.6A8.5 8.5 0 0 1 21.4 9.5H14.5z"/>'), desc: 'Everything you own, grouped by asset class.' },
     { id: 'news', name: 'News', grad: 'linear-gradient(135deg,#0369a1,#38bdf8)', glyph: GL('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v15H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M19 15.5h1.5V6.5L19 5.5"/><path d="M7 8h7M7 11h7M7 14h4.5"/>'), desc: 'The wire: markets, rivals, shocks and the world economy.' },
     { id: 'settings', name: 'Settings', grad: 'linear-gradient(135deg,#3f3f46,#71717a)', glyph: GL('<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.1" fill="#0b0e11"/><circle cx="15" cy="12" r="2.1" fill="#0b0e11"/><circle cx="8" cy="17" r="2.1" fill="#0b0e11"/>'), desc: 'Save & load, new game, theme, music and About.' },
-    { id: 'trophies', name: 'Trophies', grad: 'linear-gradient(135deg,#854d0e,#eab308)', glyph: GL('<path d="M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4.5a2.8 2.8 0 0 0 2.9 3.5M17 5.5h2.5a2.8 2.8 0 0 1-2.9 3.5"/><path d="M12 13.5V17M8.5 20.5h7M9.8 17h4.4"/>'), desc: 'Your 13 achievement badges — firsts and milestones.' },
+    { id: 'trophies', name: 'Trophies', grad: 'linear-gradient(135deg,#854d0e,#eab308)', glyph: GL('<path d="M7 4h10v4.5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4.5a2.8 2.8 0 0 0 2.9 3.5M17 5.5h2.5a2.8 2.8 0 0 1-2.9 3.5"/><path d="M12 13.5V17M8.5 20.5h7M9.8 17h4.4"/>'), desc: 'Your 50 achievement badges — firsts, milestones and secrets.' },
     { id: 'bonds', name: 'Bonds', grad: 'linear-gradient(135deg,#0f3d2e,#d4af37)', glyph: GL('<rect x="4" y="3.5" width="16" height="13" rx="2"/><path d="M8 8h8M8 11.5h5"/><circle cx="16.5" cy="16.5" r="2.5"/><path d="M15 18.5 14 21l2.5-1 2.5 1-1-2.5"/>'), desc: 'U.S. Treasury bills, notes & bonds — the safe place to park cash.' },
     { id: 'games', name: 'Games', grad: 'linear-gradient(135deg,#312e81,#7c3aed)', glyph: GL('<path d="M7 8.5h10a5 5 0 0 1 5 5v2.6a3 3 0 0 1-5.3 1.9L15 16H9l-1.7 2A3 3 0 0 1 2 16.1v-2.6a5 5 0 0 1 5-5z"/><path d="M7.5 11v3.4M5.8 12.7h3.4"/><circle cx="16" cy="11.8" r="1" fill="#fff" stroke="none"/><circle cx="18.2" cy="13.8" r="1" fill="#fff" stroke="none"/>'), desc: 'More free games from JMF Games — jmfgames.com.', external: 'https://jmfgames.com' }
   ];
@@ -39816,6 +39979,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (state.money || (state.companies || []).some(function (c) { return c.listed && c.control && !c.bankrupt; })) moneyTick(state, rng);
     if (state.endgame) endgameDaily(state, rng); /* lifestyle + foundation; absent = inert */
     if (state.life) lifeDaily(state, rng); /* Batch F player life; absent = inert */
+    if (state.tools) toolsDaily(state, rng); /* Batch G tools; absent = inert */
   }
   /* net-worth contribution: private equity only (listed holdings already
      count via human.stocks in recalculateAllNetWorths) */
@@ -46134,11 +46298,879 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
 
   /* =========================================================================
+     BATCH G — TOOLS & ENGAGEMENT (Dec 29, 2026): daily challenges +
+     streaks, stock screener + analyst ratings, earnings/dividend
+     calendars. (Achievements 16 -> 50 live in pristine defs/cases; this
+     block sets no new flags except via existing achFlag sites elsewhere.)
+     Jesse's "Do all" (Dec 27) batch G + double-check-for-bugs order.
+     State: state.tools — ABSENT until the player opts in (starts daily
+     challenges or saves a screen). Screener/calendars are pure derived
+     views and work without state; viewing creates nothing. Untouched
+     saves are byte-identical: toolsDaily only runs when state.tools
+     exists, and no economics hook reads tools state.
+     Pristine hooks (documented): snapshot/restore of state.tools;
+     human.tradeCount increments in executeStockOrder; achievement
+     defs/cases/progress + trophies UI; dividend ex-date + own-company
+     earnings display fixes. Casino-shift gating: claiming a challenge
+     reward moves cash, so it goes through act() like other money
+     actions; viewing/screener/calendars are ungated.
+     ========================================================================= */
+  var TOOL_SECTORS = ['Technology', 'Healthcare', 'Financials', 'Consumer Discretionary',
+    'Industrials', 'Energy', 'Materials', 'Utilities', 'Real Estate',
+    'Communication Services', 'Consumer Staples'];
+  var TOOL_COUNTRIES = ['US', 'CA', 'UK', 'EU', 'JP', 'AU'];
+  var TOOL_TIERS = ['MEGA', 'LARGE', 'MID', 'SMALL', 'MINI'];
+  var TOOL_RATINGS = ['Strong Buy', 'Buy', 'Hold', 'Sell'];
+  var STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
+
+  function toolsDefaults() {
+    return {
+      startedDay: 0, rep: 0, points: 0,
+      streak: 0, bestStreak: 0, freezes: 0, lastClaimDay: 0,
+      totalClaimed: 0, totalRewardCash: 0, milestonesHit: {},
+      today: null, /* {day, list:[{id,tpl,title,desc,kind,base,target,reward,claimed}]} */
+      screens: [], /* [{name, filters}] max 10 */
+      ratingSnap: {}, /* ticker -> rating string, for upgrade/downgrade news */
+      screenRuns: 0,
+      events: []
+    };
+  }
+  function toolsView(state) {
+    return (state && state.tools && typeof state.tools === 'object') ? state.tools : toolsDefaults();
+  }
+  function ensureTools(state) {
+    if (!state.tools || typeof state.tools !== 'object') {
+      state.tools = toolsDefaults();
+      state.tools.startedDay = state.day;
+    }
+    var t = state.tools, d = toolsDefaults();
+    Object.keys(d).forEach(function (k) { if (t[k] === undefined) t[k] = d[k]; });
+    if (!Array.isArray(t.screens)) t.screens = [];
+    if (!Array.isArray(t.events)) t.events = [];
+    if (!t.ratingSnap || typeof t.ratingSnap !== 'object') t.ratingSnap = {};
+    if (!t.milestonesHit || typeof t.milestonesHit !== 'object') t.milestonesHit = {};
+    return t;
+  }
+  function toolsSig(state) {
+    if (!state || !state.tools) return 'notools';
+    var t = state.tools;
+    return 'tools' + t.streak + '/' + t.freezes + '/' + t.totalClaimed + '/' +
+      (t.today ? t.today.day + ':' + t.today.list.map(function (c) { return c.claimed ? '1' : '0'; }).join('') : '-') +
+      '/' + t.screens.length + '/' + t.events.length;
+  }
+  function toolsEvent(state, text, good, loud) {
+    var t = toolsView(state);
+    if (state.tools) {
+      t.events.unshift({ day: state.day, text: text, good: !!good });
+      if (t.events.length > 30) t.events.length = 30;
+    }
+    if (loud && Array.isArray(state.newsFeed)) {
+      state.newsFeed.unshift({ day: state.day, cat: 'TOOLS', tag: '🎯 CHALLENGE', text: text });
+      if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+    }
+  }
+
+  /* ---------- shared derived helpers (pure; no state creation) ---------- */
+  function humanNW(state) { return num(state && state.human && state.human.netWorth); }
+  function wealthTier(state) {
+    var nw = humanNW(state);
+    return nw < 25000 ? 0 : nw < 100000 ? 1 : nw < 500000 ? 2 : nw < 2000000 ? 3 : nw < 10000000 ? 4 : 5;
+  }
+  function challengeRewardBase(state) {
+    /* 0.025% of net worth per challenge, floored/capped: meaningful at
+       every wealth level, never a money printer (typical 3-claim day
+       ~0.08% NW; balance-tools.js). */
+    return Math.round(clamp(humanNW(state) * 0.00025, 15, 2500));
+  }
+  function positionCount(state) {
+    var h = state.human || {};
+    return Object.keys(h.stocks || {}).length + Object.keys(h.etfs || {}).length;
+  }
+  function assetClassCount(state) {
+    var h = state.human || {}, n = 0;
+    if (Object.keys(h.stocks || {}).length) n++;
+    if (Object.keys(h.etfs || {}).length) n++;
+    if (h.bonds && ((h.bonds.tbills || []).length || (h.bonds.notes || []).length)) n++;
+    if (Array.isArray(h.realEstate) && h.realEstate.length) n++;
+    if (Array.isArray(h.smallBusinesses) && h.smallBusinesses.length) n++;
+    if (Array.isArray(h.vcHoldings) && h.vcHoldings.length) n++;
+    if (h.forex && Object.keys(h.forex).length) n++;
+    if (h.commodities && Object.keys(h.commodities).length) n++;
+    if (Array.isArray(h.options) && h.options.length) n++;
+    if ((state.companies || []).some(function (c) { return !c.bankrupt; })) n++;
+    return n;
+  }
+  function bondValue(state) {
+    var b = (state.human || {}).bonds || {}, v = 0;
+    (b.tbills || []).concat(b.notes || []).forEach(function (x) { v += num(x.face || x.principal || x.amount); });
+    return v;
+  }
+  function dailyDividendIncome(state) {
+    /* Mirrors the pristine daily dividend loop + analytics forecast:
+       long stock/ETF positions accrue yield/252 per day. Listed
+       player/rival/holdco shares pay quarterly lumps instead and are
+       reported separately in the dividend calendar. */
+    var h = state.human || {}, total = 0, rows = [];
+    var byTicker = {};
+    (state.stocks || []).forEach(function (s) { byTicker[s.ticker] = s; });
+    Object.keys(h.stocks || {}).forEach(function (tk) {
+      var pos = h.stocks[tk], st = byTicker[tk];
+      if (!st || !(pos.shares > 0) || !(st.divYield > 0)) return;
+      var daily = pos.shares * st.price * (st.divYield / 100) / 252;
+      total += daily;
+      rows.push({ ticker: tk, name: st.name, shares: pos.shares, price: st.price,
+        divYield: st.divYield, daily: daily, quarterly: !!(st.isPlayerCompany || st.isRivalCompany) });
+    });
+    var etfBySym = {};
+    (state.etfs || []).forEach(function (e) { etfBySym[e.sym || e.ticker] = e; });
+    Object.keys(h.etfs || {}).forEach(function (sym) {
+      var pos = h.etfs[sym], e = etfBySym[sym];
+      if (!e || !(pos.shares > 0)) return;
+      var y = num(e.divYield || e.yieldPct || e.dividendYield);
+      if (!(y > 0)) return;
+      var daily = pos.shares * num(e.price) * (y / 100) / 252;
+      total += daily;
+      rows.push({ ticker: sym, name: e.name || sym, shares: pos.shares, price: num(e.price),
+        divYield: y, daily: daily, quarterly: false, etf: true });
+    });
+    rows.sort(function (a, b) { return b.daily - a.daily; });
+    return { total: total, rows: rows };
+  }
+  function eraFavoredSectors(state) {
+    var e = eraOf(state), out = [];
+    Object.keys(e.sectors || {}).forEach(function (s) { if (e.sectors[s] > 0) out.push(s); });
+    return out;
+  }
+  function eraSectorHoldings(state) {
+    var fav = eraFavoredSectors(state);
+    if (!fav.length) return 0;
+    var byTicker = {}, n = 0;
+    (state.stocks || []).forEach(function (s) { byTicker[s.ticker] = s; });
+    Object.keys((state.human || {}).stocks || {}).forEach(function (tk) {
+      var st = byTicker[tk];
+      if (st && fav.indexOf(st.sector) >= 0 && state.human.stocks[tk].shares > 0) n++;
+    });
+    return n;
+  }
+  function companyDailyProfit(state) {
+    var v = 0;
+    (state.companies || []).forEach(function (co) {
+      if (!co.bankrupt && Array.isArray(co.profitHist) && co.profitHist.length) {
+        v += num(co.profitHist[co.profitHist.length - 1]);
+      }
+    });
+    return v;
+  }
+
+  /* ---------- daily challenges ---------- */
+  /* kind 'delta': progress = metric - base. kind 'level': progress = metric.
+     Every template is delta-based or level-with-raised-target, so nothing
+     is pre-satisfied at generation and fast-forwarding days cannot farm
+     rewards without doing the actions that day. */
+  var CHALLENGE_TEMPLATES = [
+    { id: 'trade', icon: '🔁', mult: 1.0,
+      title: function (t) { return 'Make ' + t + ' trade' + (t > 1 ? 's' : ''); },
+      desc: 'Buy or sell stocks today. Every executed order counts.',
+      eligible: function () { return true; },
+      metric: function (s) { return num((s.human || {}).tradeCount); },
+      target: function (s) { return [1, 2, 2, 3, 3, 3][wealthTier(s)]; } },
+    { id: 'nw_grow', icon: '📈', mult: 1.5,
+      title: function (t) { return 'Grow net worth by ' + fmtCompact(t); },
+      desc: 'End the day richer than you started it — market gains, income and company profit all count.',
+      eligible: function () { return true; },
+      metric: function (s) { return humanNW(s); },
+      target: function (s) { return Math.max(50, Math.round(humanNW(s) * 0.005)); } },
+    { id: 'passive', icon: '💵', mult: 1.2,
+      title: function (t) { return 'Earn ' + fmtCompact(t) + ' passive income'; },
+      desc: 'Dividends, bond interest and rent credited today.',
+      eligible: function (s) { return dailyDividendIncome(s).total > 0 || bondValue(s) > 0 || ((s.human || {}).realEstate || []).length > 0; },
+      metric: function (s) { return num(((s.human || {}).taxLedger || {}).ordinaryIncome); },
+      target: function (s) { return Math.max(5, Math.round(dailyDividendIncome(s).total * 0.8)); } },
+    { id: 'new_position', icon: '🧺', mult: 1.0,
+      title: function () { return 'Open a new position'; },
+      desc: 'Hold one more stock or ETF than you held this morning.',
+      eligible: function () { return true; },
+      metric: function (s) { return positionCount(s); },
+      target: function () { return 1; } },
+    { id: 'watchlist', icon: '👀', mult: 0.8,
+      title: function () { return 'Add to your watchlist'; },
+      desc: 'Track one more symbol in Portfolio. Research before you buy.',
+      eligible: function (s) { return (((s.human || {}).watchlist) || []).length < 30; },
+      metric: function (s) { return (((s.human || {}).watchlist) || []).length; },
+      target: function () { return 1; } },
+    { id: 'shift', icon: '🎰', mult: 1.0,
+      title: function () { return 'Work a casino shift'; },
+      desc: 'Clock in for the night shift (7 PM–3 AM) and earn wages. Auto clock counts.',
+      eligible: function (s) { return !(s.human || {}).fullTimeInvestor; },
+      metric: function (s) { return num((s.human || {}).totalCasinoWagesEarned); },
+      target: function () { return 1; } },
+    { id: 'casino_win', icon: '🃏', mult: 1.2,
+      title: function (t) { return 'Win ' + fmtCompact(t) + ' at the casino'; },
+      desc: 'Net casino winnings today across all 7 games. Know when to walk away.',
+      eligible: function () { return true; },
+      metric: function (s) { return num((s.human || {}).casinoNetProfit); },
+      target: function (s) { return [25, 50, 100, 250, 500, 1000][wealthTier(s)]; } },
+    { id: 'cash_save', icon: '🐷', mult: 1.0,
+      title: function (t) { return 'Grow cash by ' + fmtCompact(t); },
+      desc: 'Finish today with more cash on hand than this morning.',
+      eligible: function () { return true; },
+      metric: function (s) { return num((s.human || {}).cash); },
+      target: function (s) { return Math.max(100, Math.round(humanNW(s) * 0.01)); } },
+    { id: 'company_profit', icon: '🏢', mult: 1.3,
+      title: function (t) { return 'Company profit of ' + fmtCompact(t) + ' in a day'; },
+      desc: 'Your companies\' combined daily profit. Price, staff and marketing all move it.',
+      eligible: function (s) { return (s.companies || []).some(function (c) { return !c.bankrupt; }); },
+      metric: function (s) { return companyDailyProfit(s); },
+      target: function (s) {
+        var cur = companyDailyProfit(s);
+        return Math.max(50, Math.round(Math.max(cur * 1.15, humanNW(s) * 0.001)));
+      }, level: true },
+    { id: 'era_position', icon: '🌦️', mult: 1.2,
+      title: function () { return 'Position for the era'; },
+      desc: 'Buy into a sector the current market era favors.',
+      eligible: function (s) { return eraFavoredSectors(s).length > 0; },
+      metric: function (s) { return eraSectorHoldings(s); },
+      target: function () { return 1; } },
+    { id: 'bond_buy', icon: '🧾', mult: 1.0,
+      title: function (t) { return 'Add ' + fmtCompact(t) + ' in bonds'; },
+      desc: 'T-bills and Treasury notes pay interest with no market drama.',
+      eligible: function () { return true; },
+      metric: function (s) { return bondValue(s); },
+      target: function (s) { return [500, 1000, 2500, 5000, 10000, 25000][wealthTier(s)]; } },
+    { id: 'diversify', icon: '🧭', mult: 1.3,
+      title: function () { return 'Diversify into a new asset class'; },
+      desc: 'Stocks, ETFs, bonds, property, businesses, VC, forex, commodities, options, companies — own one more kind.',
+      eligible: function (s) { return assetClassCount(s) < 8; },
+      metric: function (s) { return assetClassCount(s); },
+      target: function () { return 1; } },
+    { id: 'dividend_level', icon: '🌊', mult: 1.2,
+      title: function (t) { return 'Reach ' + fmtCompact(t) + '/day dividend income'; },
+      desc: 'Raise your daily dividend accrual. Yield, position size and DRIP all help.',
+      eligible: function () { return true; },
+      metric: function (s) { return dailyDividendIncome(s).total; },
+      target: function (s) {
+        var cur = dailyDividendIncome(s).total;
+        return Math.max(2, Math.round(cur * 1.25 * 100) / 100);
+      }, level: true },
+    { id: 'screen', icon: '🔎', mult: 0.8,
+      title: function () { return 'Run the stock screener'; },
+      desc: 'Open Investor Tools → Screener and apply a filter. Knowledge compounds.',
+      eligible: function () { return true; },
+      metric: function (s) { return num((toolsView(s).screenRuns) || 0); },
+      target: function () { return 1; } }
+  ];
+  var CHALLENGE_MAP = {};
+  CHALLENGE_TEMPLATES.forEach(function (t) { CHALLENGE_MAP[t.id] = t; });
+
+  function generateChallenges(state, day) {
+    /* Deterministic per (seed, day): reloads and save/load cannot reroll
+       today's set. Baselines snapshot current metrics at generation. */
+    var rng = makeRng((num(state.seed) * 1000003 + day * 7919) >>> 0);
+    var pool = CHALLENGE_TEMPLATES.filter(function (t) {
+      try { return t.eligible(state); } catch (e) { return false; }
+    });
+    var picked = [];
+    var guard = 0;
+    while (picked.length < 3 && pool.length && guard++ < 60) {
+      var t = pool[Math.floor(rng.next() * pool.length)];
+      if (picked.some(function (p) { return p.id === t.id; })) continue;
+      picked.push(t);
+    }
+    var base = challengeRewardBase(state);
+    return picked.map(function (t) {
+      var target = t.target(state);
+      return {
+        id: t.id, icon: t.icon, title: t.title(target), desc: t.desc,
+        kind: t.level ? 'level' : 'delta',
+        base: t.level ? 0 : t.metric(state), target: target,
+        reward: Math.round(base * t.mult), claimed: false
+      };
+    });
+  }
+  function challengeProgress(state, ch) {
+    var t = CHALLENGE_MAP[ch.id];
+    if (!t) return 0;
+    var cur = t.metric(state);
+    return ch.kind === 'level' ? cur : cur - num(ch.base);
+  }
+  function challengeDone(state, ch) {
+    return challengeProgress(state, ch) >= num(ch.target);
+  }
+  function ensureTodayChallenges(state) {
+    var t = ensureTools(state);
+    if (!t.today || t.today.day !== state.day) {
+      t.today = { day: state.day, list: generateChallenges(state, state.day) };
+    }
+    return t.today;
+  }
+  function startChallenges(state) {
+    var existed = !!state.tools;
+    var t = ensureTools(state);
+    ensureTodayChallenges(state);
+    if (!existed) {
+      toolsEvent(state, '🎯 Daily challenges started. Three goals a day, streaks for showing up.', true, false);
+      logHuman(state, 'Started daily challenges.');
+    }
+    return { ok: true };
+  }
+  function claimChallenge(state, idx) {
+    if (!state.tools) return { ok: false, error: 'Start daily challenges first.' };
+    var t = ensureTools(state);
+    var today = ensureTodayChallenges(state);
+    var ch = today.list[idx];
+    if (!ch) return { ok: false, error: 'Challenge not found.' };
+    if (ch.claimed) return { ok: false, error: 'Already claimed today.' };
+    if (!challengeDone(state, ch)) return { ok: false, error: 'Not complete yet — progress ' +
+      fmtCompact(Math.max(0, challengeProgress(state, ch))) + ' / ' + fmtCompact(ch.target) + '.' };
+    ch.claimed = true;
+    state.human.cash = r2(num(state.human.cash) + ch.reward);
+    t.totalClaimed++;
+    t.totalRewardCash = r2(t.totalRewardCash + ch.reward);
+    t.points += 10;
+    t.rep = clamp(t.rep + 2, 0, 100);
+    var bonus = 0, milestone = 0, freezeEarned = false, freezeUsed = false;
+    if (t.lastClaimDay !== state.day) {
+      var gap = state.day - t.lastClaimDay;
+      if (t.lastClaimDay === 0 || gap === 1) t.streak = t.lastClaimDay === 0 ? 1 : t.streak + 1;
+      else if (gap === 2 && t.freezes > 0) { t.freezes--; freezeUsed = true; t.streak += 1; }
+      else t.streak = 1;
+      t.lastClaimDay = state.day;
+      if (t.streak > t.bestStreak) t.bestStreak = t.streak;
+      if (STREAK_MILESTONES.indexOf(t.streak) >= 0 && !t.milestonesHit[t.streak]) {
+        t.milestonesHit[t.streak] = state.day;
+        milestone = t.streak;
+        bonus = Math.round(clamp(humanNW(state) * 0.0005, 25, 5000) * Math.min(4, t.streak / 7));
+        state.human.cash = r2(num(state.human.cash) + bonus);
+        t.totalRewardCash = r2(t.totalRewardCash + bonus);
+        t.points += t.streak * 5;
+        if ((t.streak === 7 || t.streak === 30) && t.freezes < 2) { t.freezes++; freezeEarned = true; }
+      }
+    }
+    var msg = '🎯 Challenge complete: ' + ch.title + ' (+' + fmtMoney(ch.reward, 0) + '). Streak ' + t.streak + ' day' + (t.streak === 1 ? '' : 's') + '.';
+    if (freezeUsed) msg += ' 🧊 Streak freeze used.';
+    if (milestone) msg += ' 🔥 ' + milestone + '-day streak milestone bonus +' + fmtMoney(bonus, 0) + (freezeEarned ? ' and a streak freeze earned' : '') + '!';
+    toolsEvent(state, msg, true, true);
+    logHuman(state, msg);
+    return { ok: true, reward: ch.reward, bonus: bonus, streak: t.streak, milestone: milestone };
+  }
+
+  /* ---------- analyst ratings (derived; informative, not a cheat code) ---------- */
+  function analystOf(st) {
+    /* Distribution derived deterministically from the stock's existing
+       buyPct/rating substrate. Ratings carry only the small drift tilt
+       already in the price engine — following them is a modest edge,
+       proven in balance-tools.js, not a money printer. */
+    var bp = clamp(num(st.buyPct, 50), 0, 100);
+    var sb = Math.round(clamp((bp - 58) * 1.1, 0, 45));
+    var b = Math.round(clamp((bp - 38) * 0.9, 0, 45));
+    var s = Math.round(clamp((42 - bp) * 0.9, 0, 45));
+    var ss = Math.round(clamp((30 - bp) * 1.0, 0, 35));
+    var hold = Math.max(0, 100 - sb - b - s - ss);
+    var tot = sb + b + hold + s + ss || 1;
+    var score = (sb * 2 + b - s - ss * 2) / tot; /* -2..+2 */
+    var upside = st.price > 0 && st.targetPrice > 0 ? (st.targetPrice / st.price - 1) * 100 : 0;
+    return {
+      rating: st.rating || (bp >= 65 ? 'Strong Buy' : bp >= 55 ? 'Buy' : bp >= 42 ? 'Hold' : 'Sell'),
+      strongBuy: Math.round(sb / tot * 100), buy: Math.round(b / tot * 100),
+      hold: Math.round(hold / tot * 100), sell: Math.round(s / tot * 100),
+      strongSell: Math.round(ss / tot * 100),
+      score: Math.round(score * 100) / 100,
+      target: num(st.targetPrice), upsidePct: Math.round(upside * 10) / 10
+    };
+  }
+  function ratingRank(r) {
+    return { 'Strong Buy': 4, 'Buy': 3, 'Hold': 2, 'Sell': 1, 'Strong Sell': 0 }[r] || 2;
+  }
+
+  /* ---------- stock screener ---------- */
+  var SCREENER_PAGE_SIZE = 30;
+  var screenerCache = { key: '', result: null };
+  function defaultScreenFilters() {
+    return { q: '', sector: 'ALL', country: 'ALL', tier: 'ALL', rating: 'ALL',
+      era: 'ANY', yieldMin: 0, peMax: 0, priceMax: 0, volMax: 0, changeMin: -999,
+      heldOnly: false, watchOnly: false, sort: 'mktCap', page: 0 };
+  }
+  function runScreener(state, f) {
+    /* Pure + cached by (day, filters, holdings/watchlist signature).
+       Full scan of 15,025 + listings is a few ms; rendering is paginated
+       at 30 rows and never runs on the minute tick. */
+    f = Object.assign(defaultScreenFilters(), f || {});
+    var h = state.human || {};
+    var held = h.stocks || {};
+    var watch = {};
+    (h.watchlist || []).forEach(function (w) { if (w && w.sym) watch[w.sym] = true; });
+    var key = state.day + '|' + JSON.stringify(f) + '|' +
+      Object.keys(held).length + '|' + Object.keys(watch).length + '|' + (state.stocks || []).length;
+    if (screenerCache.key === key && screenerCache.result) return screenerCache.result;
+    var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    var fav = {}, dis = {};
+    var era = eraOf(state);
+    Object.keys(era.sectors || {}).forEach(function (s) {
+      if (era.sectors[s] > 0) fav[s] = true; else if (era.sectors[s] < 0) dis[s] = true;
+    });
+    var q = String(f.q || '').trim().toLowerCase();
+    var rows = [];
+    var stocks = state.stocks || [];
+    for (var i = 0; i < stocks.length; i++) {
+      var st = stocks[i];
+      if (q && st.ticker.toLowerCase().indexOf(q) < 0 &&
+          String(st.name || '').toLowerCase().indexOf(q) < 0 &&
+          String(st.subIndustry || '').toLowerCase().indexOf(q) < 0) continue;
+      if (f.sector === 'LISTED') { if (!st.isPlayerCompany && !st.isRivalCompany) continue; }
+      else if (f.sector === 'MINE') { if (!st.isPlayerCompany) continue; }
+      else if (f.sector === 'RIVALS') { if (!st.isRivalCompany) continue; }
+      else if (f.sector !== 'ALL' && st.sector !== f.sector) continue;
+      if (f.country !== 'ALL' && st.country !== f.country) continue;
+      if (f.tier !== 'ALL' && st.tier !== f.tier) continue;
+      if (f.rating !== 'ALL' && analystOf(st).rating !== f.rating) continue;
+      if (f.era === 'FAVORED' && !fav[st.sector]) continue;
+      if (f.era === 'DISFAVORED' && !dis[st.sector]) continue;
+      if (f.yieldMin > 0 && num(st.divYield) < f.yieldMin) continue;
+      if (f.peMax > 0 && !(num(st.pe) > 0 && num(st.pe) <= f.peMax)) continue;
+      if (f.priceMax > 0 && num(st.price) > f.priceMax) continue;
+      if (f.volMax > 0 && num(st.annualVol) > f.volMax) continue;
+      if (f.changeMin > -999 && num(st.changePct) < f.changeMin) continue;
+      if (f.heldOnly && !held[st.ticker]) continue;
+      if (f.watchOnly && !watch[st.ticker]) continue;
+      rows.push(st);
+    }
+    var sorters = {
+      mktCap: function (a, b) { return num(b.mktCap) - num(a.mktCap); },
+      price: function (a, b) { return num(b.price) - num(a.price); },
+      change: function (a, b) { return num(b.changePct) - num(a.changePct); },
+      changeAsc: function (a, b) { return num(a.changePct) - num(b.changePct); },
+      yield: function (a, b) { return num(b.divYield) - num(a.divYield); },
+      pe: function (a, b) { return (num(a.pe) || 9999) - (num(b.pe) || 9999); },
+      momentum: function (a, b) {
+        var ma = a.high52 > 0 ? a.price / a.high52 : 0, mb = b.high52 > 0 ? b.price / b.high52 : 0;
+        return mb - ma;
+      },
+      rating: function (a, b) { return analystOf(b).score - analystOf(a).score; },
+      upside: function (a, b) { return analystOf(b).upsidePct - analystOf(a).upsidePct; },
+      vol: function (a, b) { return num(a.annualVol) - num(b.annualVol); }
+    };
+    rows.sort(sorters[f.sort] || sorters.mktCap);
+    var total = rows.length;
+    var pages = Math.max(1, Math.ceil(total / SCREENER_PAGE_SIZE));
+    var page = clamp(Math.floor(num(f.page)), 0, pages - 1);
+    var slice = rows.slice(page * SCREENER_PAGE_SIZE, (page + 1) * SCREENER_PAGE_SIZE).map(function (st) {
+      var an = analystOf(st);
+      return {
+        ticker: st.ticker, name: st.name, sector: st.sector, country: st.country,
+        tier: st.tier, price: st.price, changePct: num(st.changePct), mktCap: num(st.mktCap),
+        pe: num(st.pe), divYield: num(st.divYield), annualVol: num(st.annualVol),
+        rating: an.rating, score: an.score, target: an.target, upsidePct: an.upsidePct,
+        dist: [an.strongBuy, an.buy, an.hold, an.sell, an.strongSell],
+        held: !!held[st.ticker], watched: !!watch[st.ticker],
+        mine: !!st.isPlayerCompany, rival: !!st.isRivalCompany,
+        era: fav[st.sector] ? 'favored' : dis[st.sector] ? 'disfavored' : 'neutral'
+      };
+    });
+    var t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    var result = { total: total, page: page, pages: pages, rows: slice, ms: Math.round((t1 - t0) * 10) / 10 };
+    screenerCache = { key: key, result: result };
+    return result;
+  }
+  function saveScreen(state, name, filters) {
+    var t = ensureTools(state);
+    name = String(name || '').trim().slice(0, 40);
+    if (!name) return { ok: false, error: 'Name your screen first.' };
+    var clean = Object.assign(defaultScreenFilters(), filters || {});
+    clean.page = 0;
+    var existing = t.screens.findIndex(function (s) { return s.name === name; });
+    if (existing >= 0) t.screens[existing].filters = clean;
+    else {
+      if (t.screens.length >= 10) return { ok: false, error: 'Screen limit reached (10). Delete one first.' };
+      t.screens.push({ name: name, filters: clean });
+    }
+    return { ok: true };
+  }
+  function deleteScreen(state, idx) {
+    if (!state.tools) return { ok: false, error: 'No saved screens.' };
+    var t = ensureTools(state);
+    if (!t.screens[idx]) return { ok: false, error: 'Screen not found.' };
+    t.screens.splice(idx, 1);
+    return { ok: true };
+  }
+
+  /* ---------- earnings calendar ---------- */
+  function lastSurprise(st) {
+    if (st && Array.isArray(st.quarterlyReports) && st.quarterlyReports.length) {
+      var r = st.quarterlyReports[0];
+      return { label: r.quarterLabel || '', surprisePct: num(r.surprisePct), divAction: r.divAction || '' };
+    }
+    return null;
+  }
+  function earningsCalendar(state) {
+    /* Schedule only — never qProfitAccum/expected/surprise-to-come, so the
+       Batch E insider mechanic is not defeated. Own-company entries carry
+       the material-info warning instead of any trade prompt. */
+    var h = state.human || {}, out = [], seen = {};
+    var byTicker = {};
+    (state.stocks || []).forEach(function (s) { byTicker[s.ticker] = s; });
+    function add(ticker, name, inDays, kind, exact) {
+      if (!ticker || seen[ticker]) return;
+      seen[ticker] = true;
+      var st = byTicker[ticker];
+      out.push({
+        ticker: ticker, name: name || (st && st.name) || ticker, kind: kind,
+        inDays: Math.max(0, Math.round(inDays)), day: state.day + Math.max(0, Math.round(inDays)),
+        exact: !!exact, last: st ? lastSurprise(st) : null,
+        held: !!((h.stocks || {})[ticker]),
+        material: kind === 'own' && inDays <= 15
+      });
+    }
+    (state.companies || []).forEach(function (co) {
+      if (co.listed && co.ticker && !co.bankrupt) {
+        add(co.ticker, co.name, num(co.lastEarningsDay) + 90 - state.day, 'own', true);
+      }
+      (co.rivals || []).forEach(function (r) {
+        if (r.listed && r.ticker) add(r.ticker, r.name, num(r.lastEarningsDay) + 90 - state.day, 'rival', true);
+      });
+    });
+    var holdco = holdcoOf(state);
+    if (holdco && holdco.listed && holdco.ticker) {
+      add(holdco.ticker, holdco.name || 'Holding Company', num(holdco.lastEarningsDay) + 90 - state.day, 'own', true);
+    }
+    Object.keys(h.stocks || {}).forEach(function (tk) {
+      var st = byTicker[tk];
+      if (st && !st.isPlayerCompany && !st.isRivalCompany) {
+        /* Held stocks tick earningsDays daily (full-math cohort), so this
+           date is exact while held. */
+        add(tk, st.name, num(st.earningsDays), 'holding', true);
+      }
+    });
+    (h.watchlist || []).forEach(function (w) {
+      if (!w || w.kind !== 'STOCK') return;
+      var st = byTicker[w.sym];
+      if (st && !st.isPlayerCompany && !st.isRivalCompany) {
+        /* Unheld stocks only decrement on cohort days — approximate. */
+        add(w.sym, st.name, num(st.earningsDays), 'watchlist', !!((h.stocks || {})[w.sym]));
+      }
+    });
+    out.sort(function (a, b) { return a.inDays - b.inDays; });
+    return out;
+  }
+  function daysToEarningsForTicker(state, ticker) {
+    var cal = earningsCalendar(state);
+    for (var i = 0; i < cal.length; i++) if (cal[i].ticker === ticker) return cal[i].inDays;
+    var st = findStock(state, ticker);
+    return st ? num(st.earningsDays) : null;
+  }
+
+  /* ---------- dividend calendar ---------- */
+  function dividendCalendar(state) {
+    /* Honest schedule: universe stocks/ETFs pay daily accruals (yield/252);
+       listed player/rival/holdco shares pay quarterly lumps at earnings.
+       No fabricated ex-dates. */
+    var daily = dailyDividendIncome(state);
+    var h = state.human || {}, quarterly = [];
+    var byTicker = {};
+    (state.stocks || []).forEach(function (s) { byTicker[s.ticker] = s; });
+    function qAdd(ticker, name, nextDay, payoutPct, lastPerShare, kind) {
+      var pos = (h.stocks || {})[ticker];
+      quarterly.push({
+        ticker: ticker, name: name, kind: kind,
+        nextDay: nextDay, inDays: Math.max(0, nextDay - state.day),
+        payoutPct: num(payoutPct), lastPerShare: num(lastPerShare),
+        shares: pos ? num(pos.shares) : 0,
+        estIfSame: pos && pos.shares > 0 ? r2(pos.shares * num(lastPerShare)) : 0
+      });
+    }
+    (state.companies || []).forEach(function (co) {
+      if (co.listed && co.ticker && !co.bankrupt) {
+        var st = byTicker[co.ticker];
+        qAdd(co.ticker, co.name, num(co.lastEarningsDay) + 90, co.divPayoutPct,
+          st ? num(st.annualDivPerShare) / 4 : 0, 'own');
+      }
+      (co.rivals || []).forEach(function (r) {
+        if (r.listed && r.ticker) {
+          var rst = byTicker[r.ticker];
+          qAdd(r.ticker, r.name, num(r.lastEarningsDay) + 90, r.divPayoutPct,
+            rst ? num(rst.annualDivPerShare) / 4 : 0, 'rival');
+        }
+      });
+    });
+    var holdco = holdcoOf(state);
+    if (holdco && holdco.listed && holdco.ticker) {
+      var hst = byTicker[holdco.ticker];
+      qAdd(holdco.ticker, holdco.name || 'Holding Company', num(holdco.lastEarningsDay) + 90,
+        holdco.divPayoutPct, hst ? num(hst.annualDivPerShare) / 4 : 0, 'own');
+    }
+    quarterly.sort(function (a, b) { return a.inDays - b.inDays; });
+    var dailyOnly = daily.rows.filter(function (r) { return !r.quarterly; });
+    var dailyTotal = dailyOnly.reduce(function (a, r) { return a + r.daily; }, 0);
+    return {
+      dailyRows: dailyOnly, dailyTotal: dailyTotal,
+      proj30: dailyTotal * 30, projYear: dailyTotal * 252,
+      quarterly: quarterly
+    };
+  }
+
+  /* ---------- daily tick: challenge rollover + rating-change news ---------- */
+  function toolsDaily(state, rng) {
+    if (!state.tools) return;
+    var t = ensureTools(state);
+    if (t.today && t.today.day < state.day) {
+      var claimedYesterday = t.today.list.some(function (c) { return c.claimed; });
+      if (!claimedYesterday && t.streak > 0 && t.lastClaimDay < t.today.day) {
+        /* Streak is evaluated at next claim (freeze may save a 1-day gap);
+           nothing punitive happens here. */
+      }
+      t.today = null;
+    }
+    ensureTodayChallenges(state);
+    /* Analyst upgrade/downgrade news for held + watched symbols. */
+    var h = state.human || {}, byTicker = {}, news = 0;
+    (state.stocks || []).forEach(function (s) { byTicker[s.ticker] = s; });
+    var syms = {};
+    Object.keys(h.stocks || {}).forEach(function (tk) { syms[tk] = true; });
+    (h.watchlist || []).forEach(function (w) { if (w && w.kind === 'STOCK') syms[w.sym] = true; });
+    Object.keys(syms).forEach(function (tk) {
+      var st = byTicker[tk];
+      if (!st) return;
+      var now = analystOf(st).rating;
+      var prev = t.ratingSnap[tk];
+      if (prev && prev !== now && news < 3 && Array.isArray(state.newsFeed)) {
+        var up = ratingRank(now) > ratingRank(prev);
+        state.newsFeed.unshift({
+          day: state.day, cat: 'ANALYST', tag: up ? '⬆️ UPGRADE' : '⬇️ DOWNGRADE',
+          text: 'Analysts ' + (up ? 'upgraded' : 'downgraded') + ' ' + tk + ' (' + st.name + ') from ' +
+            prev + ' to ' + now + '. Price target ' + fmtMoney(analystOf(st).target) + '.'
+        });
+        if (state.newsFeed.length > 180) state.newsFeed.length = 180;
+        news++;
+      }
+      t.ratingSnap[tk] = now;
+    });
+    /* Prune snapshots for symbols no longer held/watched. */
+    Object.keys(t.ratingSnap).forEach(function (tk) { if (!syms[tk]) delete t.ratingSnap[tk]; });
+  }
+
+  /* ---- Batch G UI ---- */
+  function toolsCardHtml(state) {
+    var t = toolsView(state);
+    var bits = [];
+    if (state.tools) {
+      var today = t.today && t.today.day === state.day ? t.today : null;
+      var done = today ? today.list.filter(function (c) { return c.claimed; }).length : 0;
+      bits.push('🎯 ' + done + '/3 claimed today');
+      if (t.streak) bits.push('🔥 ' + t.streak + '-day streak');
+      if (t.freezes) bits.push('🧊 ' + t.freezes + ' freeze' + (t.freezes > 1 ? 's' : ''));
+      if (t.screens.length) bits.push('🔎 ' + t.screens.length + ' saved screen' + (t.screens.length > 1 ? 's' : ''));
+    }
+    return '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🎯 Investor Tools — Challenges · Screener · Calendars</div>' +
+      '<p class="text-[11px] text-[#8A919E]">' + (bits.length ? esc(bits.join(' · ')) :
+        'Daily challenges with streaks, a full stock screener with analyst ratings, and earnings + dividend calendars. Optional — sandbox play is untouched.') + '</p>' +
+      '<button type="button" onclick="__coAction.toolsMode(\'challenges\')" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px">Open Investor Tools</button></div>';
+  }
+  function toolsHtml(state) {
+    var tab = ui.toolsTab || 'challenges';
+    var tabs = [['challenges', '🎯 Challenges'], ['screener', '🔎 Screener'], ['calendars', '🗓️ Calendars']].map(function (x) {
+      return '<button type="button" onclick="__coAction.toolsTab(\'' + x[0] + '\')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+        (tab === x[0] ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px;flex:1 1 0">' + x[1] + '</button>';
+    }).join('');
+    var t = toolsView(state);
+    var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
+      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white">🎯 Investor Tools</span>' +
+      '<span class="text-[11px] text-[#8A919E]">' + (state.tools ?
+        '🔥 Streak ' + t.streak + ' (best ' + t.bestStreak + ') · 🧊 Freezes ' + t.freezes +
+        ' · ⭐ ' + t.points + ' pts · Claimed ' + t.totalClaimed + ' (' + fmtCompact(t.totalRewardCash) + ')' :
+        'Daily challenges, screener, analyst ratings, calendars') + '</span></div></div>' +
+      '<div class="flex gap-1">' + tabs + '</div>';
+    if (tab === 'screener') h += screenerHtml(state);
+    else if (tab === 'calendars') h += calendarsHtml(state);
+    else h += challengesHtml(state);
+    if (state.tools && t.events.length) {
+      h += '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-[11px] text-[#8A919E] font-bold">TOOLS LOG</div>' +
+        t.events.slice(0, 8).map(function (e) {
+          return '<div class="text-[11px] ' + (e.good ? 'text-[#9fd8a8]' : 'text-[#e8a0a0]') + '">Day ' + e.day + ': ' + esc(e.text) + '</div>';
+        }).join('') + '</div>';
+    }
+    return h;
+  }
+  function challengesHtml(state) {
+    if (!state.tools) {
+      return '<div class="rh-card p-4 flex flex-col gap-2">' +
+        '<div class="text-sm font-extrabold text-[#111111]">🎯 Daily Challenges</div>' +
+        '<p class="text-[11px] text-[#8A919E]">Three goals a day, scaled to your wealth — trades, passive income, company profit, era positioning and more. ' +
+        'Each pays cash (about ' + fmtMoney(challengeRewardBase(state), 0) + ' at your net worth), claims build a streak, and streak milestones pay bonuses and earn freezes. ' +
+        'Miss a day and only the streak resets. Nothing else is punished.</p>' +
+        '<button type="button" onclick="__coAction.chalStart()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px">Start Daily Challenges</button></div>';
+    }
+    var t = ensureTools(state);
+    var today = ensureTodayChallenges(state);
+    var h = '<div class="flex flex-col gap-2">';
+    h += today.list.map(function (ch, i) {
+      var prog = Math.max(0, challengeProgress(state, ch));
+      var pct = ch.target > 0 ? clamp(prog / ch.target * 100, 0, 100) : 0;
+      var done = challengeDone(state, ch);
+      return '<div class="rh-card p-4 flex flex-col gap-1">' +
+        '<div class="flex items-center justify-between gap-2"><span class="text-sm font-extrabold text-[#111111]">' + ch.icon + ' ' + esc(ch.title) + '</span>' +
+        '<span class="text-[11px] font-extrabold ' + (ch.claimed ? 'text-[#00C805]' : 'text-[#fbbf24]') + '">' +
+        (ch.claimed ? '✅ CLAIMED' : '+' + fmtMoney(ch.reward, 0)) + '</span></div>' +
+        '<p class="text-[11px] text-[#8A919E]">' + esc(ch.desc) + '</p>' +
+        '<div style="height:8px;border-radius:4px;background:#E5E7EB;overflow:hidden"><div style="height:8px;width:' + pct.toFixed(0) + '%;background:#00C805"></div></div>' +
+        '<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[#8A919E] font-bold">' +
+        fmtCompact(Math.min(prog, ch.target)) + ' / ' + fmtCompact(ch.target) + '</span>' +
+        (ch.claimed ? '<span class="text-[11px] text-[#00C805] font-bold">Done for today</span>' :
+          '<button type="button" onclick="__coAction.chalClaim(' + i + ')" class="px-3 py-2 rounded-lg font-extrabold text-xs ' +
+          (done ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">Claim ' + fmtMoney(ch.reward, 0) + '</button>') +
+        '</div></div>';
+    }).join('');
+    var nextMs = STREAK_MILESTONES.filter(function (m) { return m > t.streak; })[0];
+    h += '<div class="rh-card p-4 flex flex-col gap-1"><div class="text-[11px] text-[#8A919E] font-bold">STREAK</div>' +
+      '<div class="text-[11px] text-[#8A919E]">🔥 ' + t.streak + ' day' + (t.streak === 1 ? '' : 's') +
+      ' · Best ' + t.bestStreak + ' · 🧊 Freezes ' + t.freezes + '/2' +
+      (nextMs ? ' · Next milestone ' + nextMs + ' days' : ' · All milestones hit') +
+      '. Claim at least one challenge a day to keep it alive; a freeze covers one missed day.</div></div>';
+    h += '</div>';
+    return h;
+  }
+  function scrSelect(id, label, options, value) {
+    return '<label class="flex flex-col gap-1" style="flex:1 1 30%"><span class="text-[10px] text-[#8A919E] font-bold">' + label + '</span>' +
+      '<select id="' + id + '" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white text-xs font-bold" style="min-height:44px;width:100%">' +
+      options.map(function (o) {
+        return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(value) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select></label>';
+  }
+  function screenerHtml(state) {
+    if (!ui.scr) ui.scr = defaultScreenFilters();
+    var f = ui.scr;
+    var res = runScreener(state, f);
+    var era = eraOf(state);
+    var sectorOpts = [['ALL', 'All sectors'], ['LISTED', 'Listed companies'], ['MINE', 'My companies'], ['RIVALS', 'Listed rivals']]
+      .concat(TOOL_SECTORS.map(function (s) { return [s, s]; }));
+    var h = '<div class="rh-card p-4 flex flex-col gap-2">' +
+      '<div class="text-sm font-extrabold text-[#111111]">🔎 Stock Screener</div>' +
+      '<p class="text-[11px] text-[#8A919E]">All 15,025 stocks plus listed player/rival companies. ' +
+      esc(era.icon + ' ' + era.name) + ' era — favored sectors get a tailwind. Analyst ratings are a modest signal, not a guarantee.</p>' +
+      '<input id="scrQ" type="text" placeholder="Search ticker, name, industry…" value="' + esc(f.q) + '" ' +
+      'class="px-3 py-2 rounded-lg bg-[#1C2024] text-white text-xs font-bold" style="min-height:44px;width:100%">' +
+      '<div class="flex gap-2 flex-wrap">' +
+      scrSelect('scrSector', 'SECTOR', sectorOpts, f.sector) +
+      scrSelect('scrCountry', 'COUNTRY', [['ALL', 'All']].concat(TOOL_COUNTRIES.map(function (c) { return [c, c]; })), f.country) +
+      scrSelect('scrTier', 'SIZE', [['ALL', 'All']].concat(TOOL_TIERS.map(function (x) { return [x, x]; })), f.tier) +
+      scrSelect('scrRating', 'ANALYST', [['ALL', 'Any rating']].concat(TOOL_RATINGS.map(function (r) { return [r, r]; })), f.rating) +
+      scrSelect('scrEra', 'ERA', [['ANY', 'Any'], ['FAVORED', 'Era-favored'], ['DISFAVORED', 'Era-disfavored']], f.era) +
+      scrSelect('scrSort', 'SORT', [['mktCap', 'Market cap'], ['rating', 'Analyst score'], ['upside', 'Target upside'],
+        ['yield', 'Dividend yield'], ['pe', 'Lowest P/E'], ['change', 'Top gainers'], ['changeAsc', 'Top losers'],
+        ['momentum', 'Near 52w high'], ['price', 'Price'], ['vol', 'Lowest volatility']], f.sort) +
+      '</div>' +
+      '<div class="flex gap-2 flex-wrap">' +
+      scrSelect('scrYield', 'MIN YIELD', [[0, 'Any'], [2, '2%+'], [4, '4%+'], [6, '6%+']], f.yieldMin) +
+      scrSelect('scrPe', 'MAX P/E', [[0, 'Any'], [10, '≤10'], [15, '≤15'], [25, '≤25']], f.peMax) +
+      scrSelect('scrPrice', 'MAX PRICE', [[0, 'Any'], [10, '≤$10'], [50, '≤$50'], [200, '≤$200']], f.priceMax) +
+      scrSelect('scrVol', 'MAX VOL', [[0, 'Any'], [0.2, '≤20%'], [0.35, '≤35%'], [0.6, '≤60%']], f.volMax) +
+      '</div>' +
+      '<div class="flex gap-2 flex-wrap">' +
+      '<button type="button" onclick="__coAction.scrToggle(\'heldOnly\')" class="px-3 py-2 rounded-lg font-extrabold text-xs ' +
+      (f.heldOnly ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px;flex:1 1 30%">Held only</button>' +
+      '<button type="button" onclick="__coAction.scrToggle(\'watchOnly\')" class="px-3 py-2 rounded-lg font-extrabold text-xs ' +
+      (f.watchOnly ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px;flex:1 1 30%">Watchlist only</button>' +
+      '<button type="button" onclick="__coAction.scrApply()" class="px-3 py-2 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px;flex:1 1 30%">Apply filters</button>' +
+      '</div>' +
+      '<div class="flex gap-2 flex-wrap items-end">' +
+      '<input id="scrName" type="text" placeholder="Name this screen…" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white text-xs font-bold" style="min-height:44px;flex:1 1 55%">' +
+      '<button type="button" onclick="__coAction.scrSave()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px;flex:1 1 30%">Save screen</button></div>';
+    var t = toolsView(state);
+    if (t.screens.length) {
+      h += '<div class="flex gap-2 flex-wrap">' + t.screens.map(function (s, i) {
+        return '<span class="flex gap-1"><button type="button" onclick="__coAction.scrLoad(' + i + ')" class="px-3 py-2 rounded-lg bg-[#0d2a3a] text-[#38bdf8] font-extrabold text-xs" style="min-height:44px">' + esc(s.name) + '</button>' +
+          '<button type="button" onclick="__coAction.scrDelete(' + i + ')" class="px-2 py-2 rounded-lg bg-[#3a0d0d] text-[#ff6b6b] font-extrabold text-xs" style="min-height:44px">✕</button></span>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="text-[11px] text-[#8A919E] font-bold">' + res.total.toLocaleString() + ' matches · page ' +
+      (res.page + 1) + '/' + res.pages + ' · screened in ' + res.ms + 'ms</div></div>';
+    h += '<div class="flex flex-col gap-2">' + res.rows.map(function (r) {
+      var ratingColor = r.rating === 'Strong Buy' || r.rating === 'Buy' ? '#00C805' : r.rating === 'Sell' ? '#ff6b6b' : '#fbbf24';
+      return '<button type="button" onclick="openStockPage(\'' + esc(r.ticker) + '\')" class="rh-card p-3 flex flex-col gap-1 text-left w-full" style="min-height:44px">' +
+        '<span class="flex items-center justify-between gap-2"><span class="text-sm font-extrabold text-[#111111]">' + esc(r.ticker) +
+        (r.mine ? ' 🏢' : r.rival ? ' 🥊' : '') + (r.held ? ' ✅' : '') + (r.watched ? ' 👀' : '') + '</span>' +
+        '<span class="text-sm font-extrabold text-[#111111]">' + fmtMoney(r.price) + ' <span style="color:' +
+        (r.changePct >= 0 ? '#00C805' : '#ff6b6b') + '">' + (r.changePct >= 0 ? '+' : '') + r.changePct.toFixed(2) + '%</span></span></span>' +
+        '<span class="text-[11px] text-[#8A919E]">' + esc(r.name) + ' · ' + esc(r.sector) + ' · ' + esc(r.country) + ' ' + esc(r.tier) +
+        ' · Cap ' + fmtCompact(r.mktCap) + (r.pe > 0 ? ' · P/E ' + r.pe.toFixed(1) : '') +
+        (r.divYield > 0 ? ' · Yield ' + r.divYield.toFixed(2) + '%' : '') +
+        (r.era !== 'neutral' ? ' · ' + (r.era === 'favored' ? '🌤️ era-favored' : '🌧️ era-disfavored') : '') + '</span>' +
+        '<span class="text-[11px] font-bold" style="color:' + ratingColor + '">' + esc(r.rating) +
+        ' <span class="text-[#8A919E]">(' + r.dist[0] + '/' + r.dist[1] + '/' + r.dist[2] + '/' + r.dist[3] + '/' + r.dist[4] +
+        ' SB/B/H/S/SS · target ' + fmtMoney(r.target) + ' ' + (r.upsidePct >= 0 ? '+' : '') + r.upsidePct + '%)</span></span></button>';
+    }).join('') + '</div>';
+    if (res.pages > 1) {
+      h += '<div class="flex gap-2">' +
+        '<button type="button" onclick="__coAction.scrPage(-1)" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px;flex:1 1 0">‹ Prev</button>' +
+        '<button type="button" onclick="__coAction.scrPage(1)" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-extrabold text-xs" style="min-height:44px;flex:1 1 0">Next ›</button></div>';
+    }
+    return h;
+  }
+  function calendarsHtml(state) {
+    var earn = earningsCalendar(state);
+    var div = dividendCalendar(state);
+    var h = '<div class="rh-card p-4 flex flex-col gap-2">' +
+      '<div class="text-sm font-extrabold text-[#111111]">🗓️ Earnings Calendar</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Upcoming reports for your companies, listed rivals, holdings and watchlist. ' +
+      'Dates only — results stay unknown until the report, same as real life.</p>';
+    if (!earn.length) {
+      h += '<p class="text-[11px] text-[#8A919E]">Nothing scheduled yet. Hold or watch a stock, or take a company public, and its earnings date appears here.</p>';
+    } else {
+      h += earn.slice(0, 25).map(function (e) {
+        var kindLabel = e.kind === 'own' ? '🏢 Your company' : e.kind === 'rival' ? '🥊 Listed rival' :
+          e.kind === 'holding' ? '✅ Holding' : '👀 Watchlist';
+        return '<div class="flex flex-col gap-0" style="border-top:1px solid #24282D;padding-top:6px">' +
+          '<div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-[#111111]">' +
+          esc(e.ticker) + ' · ' + esc(e.name) + '</span><span class="text-[11px] font-extrabold text-[#38bdf8]">' +
+          (e.inDays === 0 ? 'Today' : 'in ' + e.inDays + 'd') + (e.exact ? '' : ' ~') + '</span></div>' +
+          '<div class="text-[11px] text-[#8A919E]">' + kindLabel + ' · Day ' + e.day +
+          (e.last ? ' · Last: ' + esc(e.last.label) + ' surprise ' + (e.last.surprisePct >= 0 ? '+' : '') +
+            e.last.surprisePct.toFixed(1) + '%' + (e.last.divAction ? ' · ' + esc(e.last.divAction) : '') : '') + '</div>' +
+          (e.material ? '<div class="text-[11px] font-bold text-[#fbbf24]">⚠️ Material-info window: options on your own company right now can draw SEC heat.</div>' : '') +
+          '</div>';
+      }).join('');
+    }
+    h += '</div>';
+    h += '<div class="rh-card p-4 flex flex-col gap-2">' +
+      '<div class="text-sm font-extrabold text-[#111111]">💵 Dividend Calendar</div>' +
+      '<p class="text-[11px] text-[#8A919E]">Universe stocks and ETFs pay dividends as a daily accrual (yield ÷ 252). ' +
+      'Your listed companies and rivals pay quarterly lumps at earnings.</p>' +
+      '<div class="flex items-center justify-between gap-2"><span class="text-[11px] text-[#8A919E] font-bold">DAILY ACCRUAL</span>' +
+      '<span class="text-sm font-extrabold text-[#00C805]">' + fmtMoney(div.dailyTotal) + '/day</span></div>' +
+      '<div class="text-[11px] text-[#8A919E]">Projected next 30 days ' + fmtMoney(div.proj30, 0) +
+      ' · next year ' + fmtMoney(div.projYear, 0) + ' at current prices/yields.</div>';
+    if (div.dailyRows.length) {
+      h += div.dailyRows.slice(0, 15).map(function (r) {
+        return '<div class="flex items-center justify-between gap-2" style="border-top:1px solid #24282D;padding-top:6px">' +
+          '<span class="text-xs font-bold text-[#111111]">' + esc(r.ticker) + (r.etf ? ' (ETF)' : '') +
+          ' <span class="text-[#8A919E] font-normal">' + r.divYield.toFixed(2) + '% yield</span></span>' +
+          '<span class="text-[11px] font-extrabold text-[#00C805]">' + fmtMoney(r.daily) + '/day</span></div>';
+      }).join('');
+    } else {
+      h += '<p class="text-[11px] text-[#8A919E]">No dividend-paying holdings yet. Screen for yield in the Screener tab.</p>';
+    }
+    if (div.quarterly.length) {
+      h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">QUARTERLY LUMPS (LISTED COMPANIES)</div>' +
+        div.quarterly.map(function (q) {
+          return '<div class="flex flex-col gap-0" style="border-top:1px solid #24282D;padding-top:6px">' +
+            '<div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-[#111111]">' +
+            esc(q.ticker) + ' · ' + esc(q.name) + '</span><span class="text-[11px] font-extrabold text-[#38bdf8]">' +
+            (q.inDays === 0 ? 'Today' : 'in ' + q.inDays + 'd') + '</span></div>' +
+            '<div class="text-[11px] text-[#8A919E]">' + (q.kind === 'own' ? '🏢 Your company' : '🥊 Listed rival') +
+            ' · payout ' + Math.round(q.payoutPct) + '% of quarterly profit' +
+            (q.lastPerShare > 0 ? ' · last ' + fmtMoney(q.lastPerShare) + '/share' : ' · no dividend paid yet') +
+            (q.shares > 0 && q.estIfSame > 0 ? ' · your ' + q.shares.toLocaleString() + ' sh ≈ ' + fmtMoney(q.estIfSame, 0) + ' if repeated' : '') +
+            '</div></div>';
+        }).join('');
+    }
+    h += '</div>';
+    return h;
+  }
+
+  /* =========================================================================
      UI — tab-company mount. Structural rebuild only when the view signature
      changes; per-tick updates write live text spans, so inputs the player
      is typing in are never destroyed (select-kill lesson, Nov 17).
      ========================================================================= */
-  var ui = { mode: 'list', catId: null, coId: null, sig: '', tab: 'overview', entity: 'llc', scenarioConfirm: null, lifeTab: 'story' };
+  var ui = { mode: 'list', catId: null, coId: null, sig: '', tab: 'overview', entity: 'llc', scenarioConfirm: null, lifeTab: 'story', toolsTab: 'challenges', scr: null };
   function G() { return (typeof window !== 'undefined' && window.G) || null; }
   function toast(title, msg, good) {
     if (typeof window !== 'undefined' && typeof window.showToast === 'function') window.showToast(title, msg, good !== false);
@@ -46228,7 +47260,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     } else {
       h += '<div class="flex flex-col gap-2">' + list.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
     }
-    h += eraCardHtml(state) + lifeCardHtml(state) + moneyListCardHtml(state) + endgameListCardHtml(state) + holdcoListHtml(state) + franchiseOffersHtml(state);
+    h += toolsCardHtml(state) + eraCardHtml(state) + lifeCardHtml(state) + moneyListCardHtml(state) + endgameListCardHtml(state) + holdcoListHtml(state) + franchiseOffersHtml(state);
     if (dead.length) {
       h += '<div class="text-[11px] text-[#8A919E] font-bold mt-1">GRAVEYARD</div><div class="flex flex-col gap-2" style="opacity:.55">' +
         dead.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
@@ -47907,7 +48939,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var anyNeg = ensureCompanies(state).some(function (c) { return !c.bankrupt && c.negDays > 0; });
       return base + '|' + ensureCompanies(state).map(function (c) { return c.id + (c.bankrupt ? 'x' : '') + (c.listed ? 'L' : '') + (c.negDays > 0 ? 'N' + c.negDays : ''); }).join(',') +
         '|' + (anyNeg ? state.day : Math.floor(state.day / 7)) + '|' + (hh ? hh.subIds.join(',') + (hh.listed ? 'HL' : '') : '-') + '|' + livingMarketSig(state) + '|' + endgamePlayerSig(state) +
-        '|' + scenarioSig(state) + '|' + lifeSig(state);
+        '|' + scenarioSig(state) + '|' + lifeSig(state) + '|' + toolsSig(state);
     }
     if (ui.mode === 'fund' || ui.mode === 'activist' || ui.mode === 'lobby') {
       var mm = moneyView(state);
@@ -47921,6 +48953,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (ui.mode === 'scenarios') {
       return base + '|' + state.day + '|' + (ui.scenarioConfirm || '-') + '|' + scenarioSig(state) + '|' +
         Math.round(num(state.human.cash) / 1000) + '|' + ensureCompanies(state).length + '|' + scenarioPoints(state);
+    }
+    if (ui.mode === 'tools') {
+      return base + '|' + (ui.toolsTab || 'challenges') + '|' + state.day + '|' + toolsSig(state) +
+        '|' + JSON.stringify(ui.scr || {}) + '|' + Math.round(num(state.human.cash) / 1000) +
+        '|' + positionCount(state) + '|' + num((state.human || {}).tradeCount);
     }
     if (ui.mode === 'life') {
       return base + '|' + (ui.lifeTab || 'story') + '|' + lifeSig(state) + '|' + Math.round(num(state.human.cash) / 1000) + '|' + storyObjectiveMet(state);
@@ -48035,6 +49072,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       else if (ui.mode === 'foundation') html = foundationHtml(state);
       else if (ui.mode === 'scenarios') html = scenariosHtml(state);
       else if (ui.mode === 'life') html = lifeHtml(state);
+      else if (ui.mode === 'tools') html = toolsHtml(state);
       else if (ui.mode === 'dash') {
         var co = findCompany(state, ui.coId);
         html = co ? dashboardHtml(state, co) : listHtml(state);
@@ -48118,6 +49156,52 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     famFundKid: function (i) { act(function (s) { return fundKidEducation(s, i, 10000); }); },
     famRetire: function (i) { act(function (s) { return retireToHeir(s, i); }, '👑 The torch is passed.'); },
     famDivorce: function () { act(function (s) { return divorce(s); }); },
+    /* Batch G tools & engagement */
+    toolsMode: function (tab) { ui.mode = 'tools'; ui.toolsTab = tab || 'challenges'; ui.sig = ''; renderCompanyTab(); },
+    toolsTab: function (tab) { ui.toolsTab = tab; ui.sig = ''; renderCompanyTab(); },
+    chalStart: function () { var s = G(); if (s) { startChallenges(s); ui.sig = ''; renderCompanyTab(); } },
+    chalClaim: function (i) { act(function (s) { return claimChallenge(s, i); }, '🎯 Challenge claimed!'); },
+    scrApply: function () {
+      var s = G(); if (!s) return;
+      if (!ui.scr) ui.scr = defaultScreenFilters();
+      var val = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+      ui.scr.q = val('scrQ'); ui.scr.sector = val('scrSector') || 'ALL';
+      ui.scr.country = val('scrCountry') || 'ALL'; ui.scr.tier = val('scrTier') || 'ALL';
+      ui.scr.rating = val('scrRating') || 'ALL'; ui.scr.era = val('scrEra') || 'ANY';
+      ui.scr.sort = val('scrSort') || 'mktCap';
+      ui.scr.yieldMin = num(val('scrYield')); ui.scr.peMax = num(val('scrPe'));
+      ui.scr.priceMax = num(val('scrPrice')); ui.scr.volMax = num(val('scrVol'));
+      ui.scr.page = 0;
+      if (s.tools) ensureTools(s).screenRuns = num(ensureTools(s).screenRuns) + 1;
+      ui.sig = ''; renderCompanyTab();
+    },
+    scrToggle: function (k) {
+      if (!ui.scr) ui.scr = defaultScreenFilters();
+      ui.scr[k] = !ui.scr[k]; ui.scr.page = 0; ui.sig = ''; renderCompanyTab();
+    },
+    scrPage: function (d) {
+      if (!ui.scr) ui.scr = defaultScreenFilters();
+      ui.scr.page = Math.max(0, num(ui.scr.page) + d); ui.sig = ''; renderCompanyTab();
+    },
+    scrSave: function () {
+      var s = G(); if (!s) return;
+      var el = document.getElementById('scrName');
+      var res = saveScreen(s, el ? el.value : '', ui.scr || defaultScreenFilters());
+      if (!res.ok) { toast('🔎 Screener', res.error, false); return; }
+      toast('🔎 Screener', 'Screen saved.', true);
+      ui.sig = ''; renderCompanyTab();
+    },
+    scrLoad: function (i) {
+      var s = G(); if (!s) return;
+      var scr = toolsView(s).screens[i];
+      if (scr) { ui.scr = Object.assign(defaultScreenFilters(), scr.filters); ui.sig = ''; renderCompanyTab(); }
+    },
+    scrDelete: function (i) {
+      var s = G(); if (!s) return;
+      var res = deleteScreen(s, i);
+      if (!res.ok) { toast('🔎 Screener', res.error, false); return; }
+      ui.sig = ''; renderCompanyTab();
+    },
     /* historical scenarios: two-step inline confirms; swaps are gated
        behind the casino-shift gate like money actions (see engine note) */
     scenarioMode: function () { ui.mode = 'scenarios'; ui.sig = ''; renderCompanyTab(); },
@@ -49070,7 +50154,18 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     retireToHeir: retireToHeir, dynastyScore: dynastyScore,
     storyStats: storyStats, startStory: startStory, pauseStory: pauseStory,
     storyAdvance: storyAdvance, storyChoose: storyChoose,
-    storyObjectiveMet: storyObjectiveMet, storyClaim: storyClaim
+    storyObjectiveMet: storyObjectiveMet, storyClaim: storyClaim,
+    /* Batch G tools & engagement */
+    toolsView: toolsView, ensureTools: ensureTools, toolsDaily: toolsDaily,
+    startChallenges: startChallenges, claimChallenge: claimChallenge,
+    ensureTodayChallenges: ensureTodayChallenges, generateChallenges: generateChallenges,
+    challengeProgress: challengeProgress, challengeDone: challengeDone,
+    challengeRewardBase: challengeRewardBase, CHALLENGE_TEMPLATES: CHALLENGE_TEMPLATES,
+    analystOf: analystOf, runScreener: runScreener, defaultScreenFilters: defaultScreenFilters,
+    saveScreen: saveScreen, deleteScreen: deleteScreen,
+    earningsCalendar: earningsCalendar, dividendCalendar: dividendCalendar,
+    daysToEarningsForTicker: daysToEarningsForTicker, dailyDividendIncome: dailyDividendIncome,
+    assetClassCount: assetClassCount, positionCount: positionCount
   };
   if (typeof window !== 'undefined') {
     window.__company = api;
@@ -49090,6 +50185,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     window.__recordOwnOptionTrade = function (info) { var s = G(); return s ? recordOwnOptionTrade(s, info) : null; };
     window.__ownOptionBanned = function (ticker) { var s = G(); return s ? ownOptionBanned(s, ticker) : false; };
     window.__eduWageFactor = function () { var s = G(); return s ? eduWageFactor(s) : 1; }; /* Batch F */
+    window.__daysToEarnings = function (ticker) { var s = G(); return s ? daysToEarningsForTicker(s, ticker) : null; }; /* Batch G */
     window.renderCompanyTab = renderCompanyTab;
   }
   if (typeof window !== 'undefined' && window.G) {
