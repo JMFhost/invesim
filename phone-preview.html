@@ -3049,6 +3049,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             <span>🎫</span> <span>Scratch-Offs (5×4)</span>
           </button>
         </div>
+        <!-- Casino AI Tables lobby mount (Dec 29, 2026): rendered by ph-company.js -->
+        <div id="casinoTablesMount" class="flex flex-col gap-2"></div>
       </div>
 
       <!-- Main 2D Casino Table Canvas + Immediate Play Buttons Right Below Canvas -->
@@ -24300,6 +24302,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
       // Dynamic Come-and-Go Mechanic for Casino Table AI Patrons (Blackjack, Baccarat, Texas Hold'em Poker, Roulette & 2D Rocket)
       function rotateCasinoTablePatronsIfNeeded(gameMode) {
+        /* Casino AI Tables: persistent roster players rotate via ph-company */
+        if (typeof window.__casinoTablesRotate === 'function' && window.__casinoTablesRotate(gameMode)) return;
         let list = null;
         let stateObj = null;
         if (gameMode === 'BLACKJACK') { stateObj = casinoState.bj; list = stateObj.aiPlayers; }
@@ -24337,6 +24341,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       window.rotateCasinoTablePatronsIfNeeded = rotateCasinoTablePatronsIfNeeded;
 
       function refreshMonthlyCasinoAiPlayers(forceRefresh = false) {
+        if (typeof window.__casinoTablesRefresh === 'function' && window.__casinoTablesRefresh()) return; /* Casino AI Tables: roster persists */
         const curMonth = Math.floor(((G ? G.day : 1) - 1) / 21);
         const humanCash = Math.max(100, Number(G ? G.human.cash : 1000));
         const cashDrifted = casinoState.lastAiHumanCashRef <= 0 ||
@@ -24355,6 +24360,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       window.refreshMonthlyCasinoAiPlayers = refreshMonthlyCasinoAiPlayers;
 
       function ensureAllCasinoAiTables() {
+        if (typeof window.__casinoTablesEnsure === 'function' && window.__casinoTablesEnsure()) return; /* Casino AI Tables seats roster patrons */
         if (!casinoState.bj.aiPlayers || casinoState.bj.aiPlayers.length !== 3) {
           casinoState.bj.aiPlayers = generateThreeAiGamblers('BLACKJACK');
         }
@@ -24585,6 +24591,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       window.rerollCasinoAiTable = function(modeOpt) {
         const mode = modeOpt || casinoState.activeGame;
         if (REMOVED_CASINO_GAMES.includes(mode)) { migrateRemovedCasinoGames(); return; }
+        if (typeof window.__casinoTablesReroll === 'function' && window.__casinoTablesReroll(mode)) return; /* Casino AI Tables: move tables */
         if (mode === 'POKER' && casinoState.poker.inHand) {
           showToast("Finish Active Hand First", "Complete or Fold your current Texas Hold'em hand before switching AI tables!", false);
           return;
@@ -24699,7 +24706,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         } else if (cleanKey === 'BLACKJACK') {
           casinoState.statusText = `🃏 2D Blackjack (3:2 BJ • Hit, Stand, Double, Split & Surrender): Place your wager and tap Deal Hand!`;
         } else if (cleanKey === 'BACCARAT') {
-          casinoState.statusText = `🎴 2D Baccarat (Punto Banco • You + 3 Casino AI Players): Bet on Player (1:1), Banker (0.95:1), Tie (8:1), or Pairs (11:1)!`;
+          casinoState.statusText = `🎴 2D Baccarat (Punto Banco • Tables seat up to 6): Join a table below, bet on Player (1:1), Banker (0.95:1), Tie (8:1), or Pairs (11:1)!`;
         } else if (cleanKey === 'ROCKET') {
           casinoState.statusText = `🚀 2D Rocket (97% RTP • 1,000x Max Multiplier): Place your bet, watch the multiplier climb, and Cash Out before the rocket explodes!`;
         } else if (cleanKey === 'CHESS') {
@@ -24717,7 +24724,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         } else if (cleanKey === 'ROULETTE') {
           casinoState.statusText = `🎡 2D European Roulette: Choose your bet type below and tap Spin Roulette Wheel!`;
         } else if (cleanKey === 'POKER') {
-          casinoState.statusText = `🤠 2D Texas Hold'em Poker: Tap Deal Hand to battle 3 Casino AI Patrons!`;
+          casinoState.statusText = `🤠 2D Texas Hold'em Poker: Join a table below (up to 6 players), then tap Deal Hand!`;
         } else if (cleanKey === 'SLOTS') {
           casinoState.statusText = `🎰 4-Row Royal Gold Slots (4×4 • 10 Paylines): Tap Spin 4-Row Slot Machine!`;
         }
@@ -24769,6 +24776,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           raw = 10000;
           if (inp) inp.value = '10000';
           showToast('♟️ $10,000 Max Bet Applied', '2D Chess vs. Old Grandmaster (2300–2500 ELO • 5x Prize) has a maximum bet of $10,000.', true);
+        }
+        /* Casino AI Tables: seat / full-table / table min-max gate */
+        if (typeof window.__casinoTableGate === 'function') {
+          const gated = window.__casinoTableGate(casinoState.activeGame, raw);
+          if (gated === null || gated === undefined) return null;
+          raw = gated;
         }
         casinoState.betAmount = raw;
         if (!G || G.human.cash < raw) {
@@ -25142,7 +25155,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const dUpVal = dealerUpcardValue(bj.dealerHand[0]);
         for (const ai of bj.aiPlayers) {
           const countEdge = bj.trueCount >= 2 ? 1.25 : 1.0;
-          const wager = Math.max(10, Math.min(ai.chips, Math.round(bet * (0.75 + Math.random() * 0.45) * countEdge)));
+          const aiBaseBj = (typeof window.__casinoTableStake === 'function' && window.__casinoTableStake('BLACKJACK')) || bet;
+          const wager = Math.max(10, Math.min(ai.chips, Math.round(aiBaseBj * (0.8 + Math.random() * 0.9) * countEdge)));
           ai.bet = wager;
           ai.chips = Math.max(0, ai.chips - wager);
           ai.hand = [drawShoeCardWithCount(bj), drawShoeCardWithCount(bj)];
@@ -25474,7 +25488,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         // Settle the 3 Casino AI Table Patrons at the Baccarat table
         const bChoices = ['PLAYER', 'BANKER', 'PLAYER', 'BANKER', 'TIE'];
         for (const ai of (bc.aiPlayers || [])) {
-          const aiWager = Math.max(10, Math.min(ai.chips, Math.round(mainBet * (0.70 + Math.random() * 0.60))));
+          const aiBaseBc = (typeof window.__casinoTableStake === 'function' && window.__casinoTableStake('BACCARAT')) || mainBet;
+          const aiWager = Math.max(10, Math.min(ai.chips, Math.round(aiBaseBc * (0.8 + Math.random() * 0.9))));
           ai.bet = aiWager;
           ai.chips = Math.max(0, ai.chips - aiWager);
           const pick = bChoices[Math.floor(Math.random() * bChoices.length)];
@@ -25613,7 +25628,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
         // Setup 3 Casino AI Rocket Bettors for this launch
         for (const ai of (rk.aiPlayers || [])) {
-          const wager = Math.max(10, Math.min(ai.chips, Math.round(bet * (0.65 + Math.random() * 0.70))));
+          const aiBaseRk = (typeof window.__casinoTableStake === 'function' && window.__casinoTableStake('ROCKET')) || bet;
+          const wager = Math.max(10, Math.min(ai.chips, Math.round(aiBaseRk * (0.8 + Math.random() * 0.9))));
           ai.bet = wager;
           ai.chips = Math.max(0, ai.chips - wager);
           // AI chooses a realistic target multiplier between 1.20x and 18.00x (occasionally aiming for 50x+)
@@ -27100,7 +27116,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (!bet) return;
         recordCasinoDelta(-bet);
         const r = casinoState.roulette;
-        chooseSmartRouletteAiBets(r, bet);
+        chooseSmartRouletteAiBets(r, (typeof window.__casinoTableStake === 'function' && window.__casinoTableStake('ROULETTE')) || bet);
 
         const landed = Math.floor(Math.random() * 37);
         r.lastNumber = landed;
@@ -27324,7 +27340,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         pk.pot = ante;
 
         for (const ai of pk.aiGamblers) {
-          if (ai.chips < ante * 2) {
+          if (ai.chips < ante * 2 && !ai.rosterId) {
             const humanCash = Math.max(200, Number(G ? G.human.cash : 1000));
             ai.chips = Math.round(humanCash * (0.80 + Math.random() * 0.40));
           }
@@ -28141,9 +28157,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           ctx.fillText(bc.playerPairHit ? '💠 PLAYER PAIR (11:1)!' : 'Pays 1:1 Even Money', pBoxX + boxW / 2, boxY + 94);
           ctx.fillText(bc.bankerPairHit ? '🔶 BANKER PAIR (11:1)!' : 'Pays 0.95:1 (5% Comm)', bBoxX + boxW / 2, boxY + 94);
 
-          // Render 3 Casino AI Patrons at Baccarat Table
+          // Render seated Casino AI Patrons at Baccarat Table (up to 5)
           const aiRowY = H - 108;
-          const cardW = Math.floor((W - 28) / 3);
+          const cardW = Math.floor((W - 28) / Math.max(3, (bc.aiPlayers || []).length));
           (bc.aiPlayers || []).forEach((ai, idx) => {
             const ax = 12 + idx * (cardW + 2);
             ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -28319,10 +28335,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             ctx.fillText('🚀 2D ROCKET • 97% RTP • UP TO 1,000x MULTIPLIER', W / 2, H * 0.42 + 20);
           }
 
-          // Bottom 3 Casino AI Rocket Bettors
+          // Bottom Casino AI Rocket Bettors (top 3 shown; tables seat up to 19 AI)
           const aiRowY = H - 64;
           const cardW = Math.floor((W - 24) / 3);
-          (rk.aiPlayers || []).forEach((ai, idx) => {
+          if ((rk.aiPlayers || []).length > 3) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#93C5FD';
+            ctx.font = 'bold 9px Inter, sans-serif';
+            ctx.fillText('+' + ((rk.aiPlayers || []).length - 3) + ' more bettors at your table', W - 10, aiRowY - 6);
+          }
+          (rk.aiPlayers || []).slice(0, 3).forEach((ai, idx) => {
             const ax = 10 + idx * (cardW + 2);
             ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
             ctx.strokeStyle = ai.rocketCashedOut ? '#4ADE80' : (rk.crashed ? '#EF4444' : '#38BDF8');
@@ -28957,7 +28979,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           }
 
           const aiRowY = H - 66;
-          const cardW = Math.floor((W - 24) / 3);
+          const cardW = Math.floor((W - 24) / Math.max(3, (r.aiPlayers || []).length));
           (r.aiPlayers || []).forEach((ai, idx) => {
             const ax = 10 + idx * (cardW + 2);
             ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
@@ -28996,11 +29018,22 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           ctx.restore();
 
           let dealOrder = 0;
-          const aiPositions = [
-            { x: Math.max(58, W * 0.16), y: H * 0.25 },
-            { x: W / 2,                  y: 38 },
-            { x: Math.min(W - 58, W * 0.84), y: H * 0.25 }
-          ];
+          /* Casino AI Tables: dynamic arc for 1-5 seated AI (was fixed 3) */
+          const aiCount = Math.max(1, pk.aiGamblers.length);
+          const aiPositions = pk.aiGamblers.map((_, i) => {
+            if (aiCount === 3) {
+              return [
+                { x: Math.max(58, W * 0.16), y: H * 0.25 },
+                { x: W / 2,                  y: 38 },
+                { x: Math.min(W - 58, W * 0.84), y: H * 0.25 }
+              ][i];
+            }
+            const frac = aiCount === 1 ? 0.5 : i / (aiCount - 1);
+            return {
+              x: Math.max(54, Math.min(W - 54, W * (0.14 + 0.72 * frac))),
+              y: 38 + Math.abs(frac - 0.5) * H * 0.22
+            };
+          });
           pk.aiGamblers.forEach((ai, idx) => {
             const pos = aiPositions[idx];
             ctx.save();
@@ -31597,10 +31630,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             aiCard.innerHTML = `
               <div class="flex items-center justify-between text-xs">
                 <div>
-                  <div class="font-extrabold text-white">🎲 3 Random Casino AI Players</div>
-                  <div class="text-[10px] text-[#8A919E]">Purely random Casino Patrons • Come &amp; go dynamically between rounds!</div>
+                  <div class="font-extrabold text-white">${(typeof window.__casinoTablesActive === 'function' && window.__casinoTablesActive()) ? '🪑 InveSim AI Players at Your Table' : '🎲 3 Random Casino AI Players'}</div>
+                  <div class="text-[10px] text-[#8A919E]">${(typeof window.__casinoTablesActive === 'function' && window.__casinoTablesActive()) ? 'Persistent regulars with real bankrolls • Join tables above' : 'Purely random Casino Patrons • Come &amp; go dynamically between rounds!'}</div>
                 </div>
-                <button type="button" onclick="rerollCasinoAiTable('${activeMode}')" class="px-2.5 py-1 rounded-lg bg-[#1C2024] hover:bg-[#262B31] text-amber-400 font-bold text-[11px]">🎲 New Table</button>
+                <button type="button" onclick="rerollCasinoAiTable('${activeMode}')" class="px-2.5 py-1 rounded-lg bg-[#1C2024] hover:bg-[#262B31] text-amber-400 font-bold text-[11px]">🪑 Move Table</button>
               </div>
               <div class="px-2.5 py-1.5 rounded-lg bg-[#141922] border border-sky-500/30 text-[10px] text-sky-300 font-mono">
                 ${seatNotice}
@@ -31628,6 +31661,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         }
 
         drawCasinoCanvas();
+        if (typeof window.renderCasinoTables === 'function') window.renderCasinoTables(); /* Casino AI Tables lobby */
       }
 
       function renderCommoditiesTab() {
@@ -33128,6 +33162,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           livingMarket: state.livingMarket || null, /* Batch E */
           life: state.life || null, /* Batch F player life */
           tools: state.tools || null, /* Batch G tools & engagement */
+          casinoTables: state.casinoTables || null, /* Casino AI Tables */
           compactAi,
           commodities: state.commodities,
           compactEtfs,
@@ -33313,6 +33348,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (snap.livingMarket && typeof snap.livingMarket === 'object') base.livingMarket = snap.livingMarket; /* Batch E */
         if (snap.life && typeof snap.life === 'object') base.life = snap.life; /* Batch F player life */
         if (snap.tools && typeof snap.tools === 'object') base.tools = snap.tools; /* Batch G tools */
+        if (snap.casinoTables && typeof snap.casinoTables === 'object') base.casinoTables = snap.casinoTables; /* Casino AI Tables */
         if (window.__company && typeof window.__company.relistCompanies === 'function') {
           try { window.__company.relistCompanies(base); } catch (e) {}
         }
@@ -40158,6 +40194,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (state.endgame) endgameDaily(state, rng); /* lifestyle + foundation; absent = inert */
     if (state.life) lifeDaily(state, rng); /* Batch F player life; absent = inert */
     if (state.tools) toolsDaily(state, rng); /* Batch G tools; absent = inert */
+    if (state.casinoTables) casinoTablesDaily(state, rng); /* Casino AI Tables; absent = inert */
   }
   /* net-worth contribution: private equity only (listed holdings already
      count via human.stocks in recalculateAllNetWorths) */
@@ -47798,6 +47835,745 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
 
   /* =========================================================================
+     CASINO AI TABLES (Dec 29, 2026) — Jesse's orders Dec 28, 2026:
+     "instead of randomly generated AI players, we will have InveSim AI
+     players to play casino games. Each games have tables to join and when
+     the tables are full, player won't be able to play that game."
+     Seat caps: blackjack 4, poker 6, baccarat 6, roulette 6, rocket
+     tables (multiple) 20 each; slots + scratch-offs no player limit.
+     Stake tiers for every game so all wealth can play: low $5..$100,
+     rich $500..$10,000, wealthy $50,000..$1,000,000 (table stake =
+     minimum bet, table max = 20x stake).
+     Engine + UI live here; pristine carries small guarded hooks only:
+     #casinoTablesMount + renderCasinoTables() call in renderCasinoTab,
+     snapshot/restore lines, delegation at the top of
+     rotateCasinoTablePatronsIfNeeded / ensureAllCasinoAiTables /
+     refreshMonthlyCasinoAiPlayers / rerollCasinoAiTable, bet-range gate
+     inside getValidatedCasinoBet, AI wager base = table stake, poker
+     short-stack top-up skipped for roster players, dynamic canvas seat
+     layouts, sidebar title. State: state.casinoTables, ABSENT until the
+     player first opens the Casino app (render) or starts a table game
+     (bet gate); creation consumes no sim RNG (own seeded rng) and moves
+     no money, so untouched saves stay inert. No AI table talk: names,
+     bankrolls and bets only.
+     ========================================================================= */
+  var CT_GAMES = {
+    BLACKJACK: { label: '2D Blackjack', icon: '🃏', cap: 4, edge: 0.008, roundsDay: 40 },
+    BACCARAT: { label: '2D Baccarat', icon: '🎴', cap: 6, edge: 0.012, roundsDay: 45 },
+    ROCKET: { label: '2D Rocket', icon: '🚀', cap: 20, edge: 0.03, roundsDay: 60 },
+    ROULETTE: { label: '2D Roulette', icon: '🎡', cap: 6, edge: 0.027, roundsDay: 35 },
+    POKER: { label: "Texas Hold'em", icon: '🤠', cap: 6, edge: 0.02, roundsDay: 30 }
+  };
+  var CT_GAME_KEYS = ['BLACKJACK', 'BACCARAT', 'ROCKET', 'ROULETTE', 'POKER'];
+  var CT_STAKES = [5, 10, 15, 20, 25, 50, 100, 500, 1000, 1500, 2000, 2500, 5000, 10000,
+    50000, 100000, 150000, 200000, 500000, 1000000];
+  var CT_ROSTER_SIZE = 260;
+  var CT_FIRST = ['Viktor', 'Sora', 'Dante', 'Elena', 'Marcus', 'Freya', 'Tariq', 'Chloe', 'Gideon', 'Nadia',
+    'Lorenzo', 'Kira', 'Aria', 'Julian', 'Kenji', 'Lucas', 'Maya', 'Noah', 'Zara', 'Devon',
+    'Caleb', 'Linnea', 'Owen', 'Leila', 'Sebastian', 'Mateo', 'Eva', 'Felix', 'Claire', 'Adrian',
+    'Naomi', 'Xavier', 'Iris', 'Miles', 'Roman', 'Camila', 'Leo', 'Tessa', 'Hugo', 'Vera',
+    'Enzo', 'Sienna', 'Rafael', 'Astrid', 'Damon', 'Bianca', 'Niko', 'Valeria', 'Cassian', 'Yuna',
+    'Malik', 'Celeste', 'Ronan', 'Elodie', 'Zayn', 'Daphne', 'Bastian', 'Keira', 'Stellan', 'Amara',
+    'Lucian', 'Maeve', 'Thiago', 'Serena', 'Orion', 'Noemi', 'Gael', 'Lyra', 'Kieran', 'Sabrina'];
+  var CT_LAST = ['Thorne', 'Sterling', 'Montoya', 'Volkov', 'Vance', 'Takahashi', 'Mercer', 'LeBlanc', 'Kovacs', 'Reyes',
+    'Sinclair', 'Frost', 'Kapoor', 'Chen', 'Patel', 'Brooks', 'Rostova', 'Morales', 'Sato', 'Lindqvist',
+    'Moreau', 'Keller', 'Voss', 'Blackwood', 'Okafor', 'Harrington', 'Kim', 'Bauer', 'Shah', 'Gallagher',
+    'Castillo', 'Novak', 'Adebayo', 'Fischer', 'Mehta', 'Laurent', 'Bergstrom', 'Silva', 'Delgado', 'Cross',
+    'Alvarez', 'Bellamy', 'Romano', 'Nakamura', 'Santoro', 'Lennox', 'Fontaine', 'Mercier', 'Kowalski', 'Vargas',
+    'Hendricks', 'Solis', 'Callahan', 'Drummond', 'Ishikawa', 'Mendoza', 'Faulkner', 'Sorensen', 'Navarro', 'Winslow'];
+  var CT_AVATARS = ['🕶️', '🎩', '🦈', '👑', '⚡', '🎯', '💎', '🦊', '🦁', '🎲', '🃏', '🔥', '🦅', '🐉', '🌟', '🍸'];
+
+  function ctTablesPerStake(stake) { return stake <= 20 ? 3 : (stake <= 100 ? 2 : 1); }
+  function ctTableMax(stake) { return stake * 20; }
+  function ctStakeTier(stake) { return stake <= 100 ? 'low' : (stake <= 10000 ? 'rich' : 'wealthy'); }
+  function ctTierLabel(tier) { return tier === 'low' ? 'Low Tables' : (tier === 'rich' ? 'Rich Tables' : 'Wealthy Tables'); }
+
+  function ctBuildTables() {
+    var tables = {};
+    CT_GAME_KEYS.forEach(function (game) {
+      tables[game] = [];
+      CT_STAKES.forEach(function (stake) {
+        var n = ctTablesPerStake(stake);
+        for (var i = 0; i < n; i++) {
+          tables[game].push({ id: game + '-' + stake + '-' + i, game: game, stake: stake, seats: [] });
+        }
+      });
+    });
+    return tables;
+  }
+  function ctRosterBankroll(rng) {
+    var roll = rng.next();
+    var lo, hi;
+    if (roll < 0.52) { lo = 200; hi = 6000; }
+    else if (roll < 0.78) { lo = 6000; hi = 60000; }
+    else if (roll < 0.90) { lo = 60000; hi = 600000; }
+    else if (roll < 0.97) { lo = 600000; hi = 6000000; }
+    else { lo = 6000000; hi = 80000000; }
+    return Math.round(Math.exp(Math.log(lo) + rng.next() * (Math.log(hi) - Math.log(lo))));
+  }
+  function casinoTablesDefaults(state) {
+    var rng = makeRng(((state && state.seed) || 1) * 7919 + 424243);
+    var used = {};
+    var roster = [];
+    for (var i = 0; i < CT_ROSTER_SIZE; i++) {
+      var name = '', guard = 0;
+      do {
+        name = rng.pick(CT_FIRST) + ' ' + rng.pick(CT_LAST);
+        guard++;
+      } while (used[name] && guard < 200);
+      if (used[name]) name = name + ' ' + (i + 1);
+      used[name] = true;
+      var bank = ctRosterBankroll(rng);
+      roster.push({
+        id: 'CTP_' + i, name: name, avatar: rng.pick(CT_AVATARS),
+        bank: bank, homeBank: bank, stack: 0,
+        fav: rng.pick(CT_GAME_KEYS),
+        agg: Number((0.48 + rng.next() * 0.42).toFixed(2)),
+        bluff: Number((0.10 + rng.next() * 0.28).toFixed(2)),
+        fold: Number((0.20 + rng.next() * 0.18).toFixed(2)),
+        skill: Math.round(30 + rng.next() * 65),
+        wins: 0, losses: 0, hands: 0, awayUntil: 0, seatGame: null, seatTable: null
+      });
+    }
+    var ct = {
+      v: 1, createdDay: (state && state.day) || 1, roster: roster,
+      tables: ctBuildTables(), playerSeat: null,
+      lastSimDay: (state && state.day) || 1, lastLobbyAbs: 0,
+      stats: { joins: 0, blocked: 0, autoSeats: 0 }
+    };
+    /* Populate the floor so the first lobby view is alive. Own rng only;
+       no money moves (stacks are part of bank). */
+    for (var d = 0; d < 6; d++) ctChurn(state, ct, rng, 1);
+    return ct;
+  }
+  function casinoTablesView(state) {
+    return (state && state.casinoTables && typeof state.casinoTables === 'object') ? state.casinoTables : null;
+  }
+  function ensureCasinoTables(state) {
+    if (!state) return null;
+    /* Adopt the lobby preview floor (viewing never mutates the save;
+       joining / betting persists the exact floor the player saw). */
+    if (!casinoTablesView(state) && typeof ctUi !== 'undefined' &&
+        ctUi.preview && ctUi.previewState === state) {
+      state.casinoTables = ctUi.preview;
+      ctUi.preview = null; ctUi.previewState = null;
+    }
+    if (!casinoTablesView(state)) state.casinoTables = casinoTablesDefaults(state);
+    var ct = state.casinoTables;
+    if (!Array.isArray(ct.roster) || !ct.tables) { state.casinoTables = casinoTablesDefaults(state); ct = state.casinoTables; }
+    CT_GAME_KEYS.forEach(function (g) { if (!Array.isArray(ct.tables[g])) ct.tables[g] = ctBuildTables()[g]; });
+    if (!ct.stats) ct.stats = { joins: 0, blocked: 0, autoSeats: 0 };
+    return ct;
+  }
+  function ctAiById(ct, id) {
+    for (var i = 0; i < ct.roster.length; i++) if (ct.roster[i].id === id) return ct.roster[i];
+    return null;
+  }
+  function ctTableById(ct, game, tableId) {
+    var list = ct.tables[game] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === tableId) return list[i];
+    return null;
+  }
+  function ctPlayerAt(ct, table) {
+    return !!(ct.playerSeat && ct.playerSeat.game === table.game && ct.playerSeat.tableId === table.id);
+  }
+  function ctOccupied(ct, table) { return table.seats.length + (ctPlayerAt(ct, table) ? 1 : 0); }
+  function ctFreeSeats(ct, table) { return CT_GAMES[table.game].cap - ctOccupied(ct, table); }
+  function ctStakeFits(ai, stake) {
+    /* AI sits where the minimum bet is a sane slice of the bankroll:
+       at least 8 buy-ins of cushion, not slumming 4000x below means. */
+    return ai.bank >= stake * 8 && ai.bank <= stake * 6000;
+  }
+  function ctSitAi(state, ct, ai, table, rng) {
+    if (ai.seatTable || ctFreeSeats(ct, table) <= 0) return false;
+    var stack = clamp(Math.round(ai.bank * 0.3), table.stake * 10, table.stake * 60);
+    stack = Math.min(stack, Math.round(ai.bank * 0.8));
+    if (stack < table.stake * 2) return false;
+    ai.stack = stack;
+    ai.seatGame = table.game;
+    ai.seatTable = table.id;
+    table.seats.push({ id: ai.id, since: (state && state.day) || 1, hands: 0, sessionDays: 2 + Math.floor(rng.next() * 6) });
+    return true;
+  }
+  function ctLeaveAi(ct, ai) {
+    if (!ai.seatTable) return;
+    var table = ctTableById(ct, ai.seatGame, ai.seatTable);
+    if (table) table.seats = table.seats.filter(function (s) { return s.id !== ai.id; });
+    ai.stack = 0; /* stack already counted inside bank */
+    ai.seatGame = null;
+    ai.seatTable = null;
+  }
+  function ctPickTableForAi(ct, ai, rng) {
+    var game = rng.next() < 0.7 ? ai.fav : rng.pick(CT_GAME_KEYS);
+    var cands = (ct.tables[game] || []).filter(function (t) {
+      return ctFreeSeats(ct, t) > 0 && ctStakeFits(ai, t.stake);
+    });
+    if (!cands.length) {
+      /* favorite game full / no fit: try any game */
+      cands = [];
+      CT_GAME_KEYS.forEach(function (g) {
+        (ct.tables[g] || []).forEach(function (t) {
+          if (ctFreeSeats(ct, t) > 0 && ctStakeFits(ai, t.stake)) cands.push(t);
+        });
+      });
+    }
+    if (!cands.length) return null;
+    /* Prefer livelier tables and stakes near bank/60. */
+    var ideal = Math.max(5, ai.bank / 60);
+    cands.sort(function (a, b) {
+      var sa = Math.abs(Math.log(a.stake / ideal)) - a.seats.length * 0.8;
+      var sb = Math.abs(Math.log(b.stake / ideal)) - b.seats.length * 0.8;
+      return sa - sb;
+    });
+    return cands[Math.floor(Math.pow(rng.next(), 2) * Math.min(3, cands.length))];
+  }
+  function ctChurn(state, ct, rng, intensity) {
+    var day = (state && state.day) || 1;
+    /* departures */
+    ct.roster.forEach(function (ai) {
+      if (!ai.seatTable) return;
+      var table = ctTableById(ct, ai.seatGame, ai.seatTable);
+      if (!table) { ai.seatGame = null; ai.seatTable = null; ai.stack = 0; return; }
+      var seat = null;
+      table.seats.forEach(function (s) { if (s.id === ai.id) seat = s; });
+      var sessionDone = seat && (day - seat.since) >= seat.sessionDays;
+      var broke = ai.stack < table.stake * 2;
+      var cashedBig = ai.stack > table.stake * 90 && rng.next() < 0.4 * intensity;
+      if (broke || sessionDone || cashedBig || rng.next() < 0.04 * intensity) {
+        ctLeaveAi(ct, ai);
+        ai.awayUntil = day + (broke ? 2 + Math.floor(rng.next() * 5) : Math.floor(rng.next() * 2));
+      }
+    });
+    /* arrivals */
+    ct.roster.forEach(function (ai) {
+      if (ai.seatTable || ai.awayUntil > day) return;
+      if (rng.next() > 0.88 * intensity) return;
+      var table = ctPickTableForAi(ct, ai, rng);
+      if (table) ctSitAi(state, ct, ai, table, rng);
+    });
+  }
+  function ctBackgroundRounds(state, ct, rng) {
+    CT_GAME_KEYS.forEach(function (game) {
+      var def = CT_GAMES[game];
+      (ct.tables[game] || []).forEach(function (table) {
+        if (!table.seats.length) return;
+        var rounds = Math.round(def.roundsDay * (0.6 + rng.next() * 0.8));
+        var deltas = table.seats.map(function (seat) {
+          var ai = ctAiById(ct, seat.id);
+          if (!ai) return 0;
+          var betAvg = table.stake * 1.4;
+          var delta = -def.edge * betAvg * rounds + rng.normal(0, betAvg * Math.sqrt(rounds) * 1.05);
+          return delta;
+        });
+        if (game === 'POKER' && deltas.length > 1) {
+          /* zero-sum among seated, minus rake */
+          var mean = deltas.reduce(function (a, b) { return a + b; }, 0) / deltas.length;
+          deltas = deltas.map(function (d) { return d - mean - def.edge * table.stake * 1.4 * rounds / deltas.length; });
+        }
+        table.seats.forEach(function (seat, idx) {
+          var ai = ctAiById(ct, seat.id);
+          if (!ai) return;
+          var delta = Math.round(deltas[idx]);
+          delta = Math.max(delta, -ai.stack); /* cannot lose more than the stack */
+          ai.stack = Math.max(0, ai.stack + delta);
+          ai.bank = Math.max(0, ai.bank + delta);
+          seat.hands += rounds;
+          ai.hands += rounds;
+          if (delta > 0) ai.wins++; else if (delta < 0) ai.losses++;
+        });
+      });
+    });
+  }
+  function casinoTablesDaily(state, rng) {
+    var ct = casinoTablesView(state);
+    if (!ct) return;
+    rng = rng || browserRng;
+    ctBackgroundRounds(state, ct, rng);
+    /* replenishment: broke regulars earn it back (jobs / investing) */
+    ct.roster.forEach(function (ai) {
+      if (!ai.seatTable && ai.bank < ai.homeBank * 0.6) {
+        ai.bank = Math.min(ai.homeBank * 0.6, ai.bank + Math.max(25, ai.homeBank * 0.012));
+      } else if (!ai.seatTable && ai.bank < ai.homeBank) {
+        ai.bank = Math.min(ai.homeBank, ai.bank * 1.001 + 10);
+      }
+      ai.bank = Math.round(ai.bank);
+    });
+    ctChurn(state, ct, rng, 1);
+    ct.lastSimDay = state.day;
+  }
+  function ctJoin(state, game, tableId, rng) {
+    var ct = ensureCasinoTables(state);
+    if (!ct || !CT_GAMES[game]) return { ok: false, error: 'Unknown game.' };
+    var table = ctTableById(ct, game, tableId);
+    if (!table) return { ok: false, error: 'Table not found.' };
+    if (ctPlayerAt(ct, table)) return { ok: true, table: table, already: true };
+    if (ctFreeSeats(ct, table) <= 0) {
+      ct.stats.blocked++;
+      return { ok: false, error: 'That table is full (' + CT_GAMES[game].cap + ' players). Pick another table or wait for a seat to open.', full: true };
+    }
+    var cash = state.human ? num(state.human.cash) : 0;
+    if (cash < table.stake) {
+      return { ok: false, error: 'You need at least ' + fmtMoney(table.stake, 0) + ' cash for the ' + fmtMoney(table.stake, 0) + ' minimum table (you have ' + fmtMoney(cash, 0) + ').' };
+    }
+    ct.playerSeat = { game: game, tableId: table.id };
+    ct.stats.joins++;
+    return { ok: true, table: table };
+  }
+  function ctLeave(state) {
+    var ct = casinoTablesView(state);
+    if (!ct) return { ok: true };
+    ct.playerSeat = null;
+    return { ok: true };
+  }
+  function ctAutoSeat(state, game, bet, rng) {
+    var ct = ensureCasinoTables(state);
+    if (!ct || !CT_GAMES[game]) return { ok: false, error: 'Unknown game.' };
+    if (ct.playerSeat && ct.playerSeat.game === game) {
+      var cur = ctTableById(ct, game, ct.playerSeat.tableId);
+      if (cur) return { ok: true, table: cur, already: true };
+      ct.playerSeat = null;
+    }
+    var cash = state.human ? num(state.human.cash) : 0;
+    var tables = ct.tables[game] || [];
+    var anyFree = tables.some(function (t) { return ctFreeSeats(ct, t) > 0; });
+    if (!anyFree) {
+      ct.stats.blocked++;
+      return { ok: false, full: true, error: 'All ' + CT_GAMES[game].label + ' tables are full right now. Try another game or wait — seats open as players come and go.' };
+    }
+    var cands = tables.filter(function (t) {
+      return ctFreeSeats(ct, t) > 0 && bet >= t.stake && bet <= ctTableMax(t.stake) && cash >= t.stake;
+    });
+    if (game === 'POKER') {
+      var withAi = cands.filter(function (t) { return t.seats.length >= 1; });
+      if (withAi.length) cands = withAi;
+    }
+    if (!cands.length) {
+      ct.stats.blocked++;
+      var open = tables.filter(function (t) { return ctFreeSeats(ct, t) > 0; });
+      var mins = open.map(function (t) { return t.stake; });
+      return { ok: false, error: 'No open ' + CT_GAMES[game].label + ' table fits a ' + fmtMoney(bet, 0) + ' bet (open minimums: ' +
+        fmtMoney(Math.min.apply(null, mins), 0) + '–' + fmtMoney(Math.max.apply(null, mins), 0) +
+        ', max bet is 20x the minimum). Join a table below or adjust your bet.' };
+    }
+    cands.sort(function (a, b) {
+      return (b.seats.length - a.seats.length) || (b.stake - a.stake);
+    });
+    var pick = cands[0];
+    var res = ctJoin(state, game, pick.id, rng);
+    if (res.ok) ct.stats.autoSeats++;
+    return res;
+  }
+  function ctOccupancy(state) {
+    var ct = casinoTablesView(state);
+    if (!ct) return null;
+    var out = {};
+    CT_GAME_KEYS.forEach(function (game) {
+      var tiers = { low: { tables: 0, full: 0, seats: 0, cap: 0 }, rich: { tables: 0, full: 0, seats: 0, cap: 0 }, wealthy: { tables: 0, full: 0, seats: 0, cap: 0 } };
+      (ct.tables[game] || []).forEach(function (t) {
+        var tier = tiers[ctStakeTier(t.stake)];
+        tier.tables++;
+        tier.seats += ctOccupied(ct, t);
+        tier.cap += CT_GAMES[game].cap;
+        if (ctFreeSeats(ct, t) <= 0) tier.full++;
+      });
+      out[game] = tiers;
+    });
+    return out;
+  }
+
+  /* ---- Casino AI Tables browser layer: patron seating, lobby UI, hooks ---- */
+  var ctUi = { sig: '', stateRef: null, tier: 'low', preview: null, previewState: null };
+  /* The floor as shown in the lobby: real state once the player joins or
+     bets; before that an in-memory preview (deterministic from the save
+     seed) so merely viewing the casino never mutates the save. */
+  function ctPreviewTables(state) {
+    var real = casinoTablesView(state);
+    if (real) return real;
+    if (ctUi.preview && ctUi.previewState === state) return ctUi.preview;
+    ctUi.preview = casinoTablesDefaults(state);
+    ctUi.previewState = state;
+    return ctUi.preview;
+  }
+  function ctHasFloor(state) {
+    return !!state && (!!casinoTablesView(state) ||
+      !!(ctUi.preview && ctUi.previewState === state));
+  }
+  function ctCasinoState() { return (typeof window !== 'undefined' && window.casinoState) || null; }
+  function ctPatronList(cs, game) {
+    if (!cs) return null;
+    if (game === 'BLACKJACK') return cs.bj;
+    if (game === 'BACCARAT') return cs.baccarat;
+    if (game === 'ROCKET') return cs.rocket;
+    if (game === 'ROULETTE') return cs.roulette;
+    if (game === 'POKER') return cs.poker;
+    return null;
+  }
+  function ctPatronsOf(cs, game) {
+    var holder = ctPatronList(cs, game);
+    if (!holder) return [];
+    return game === 'POKER' ? (holder.aiGamblers || []) : (holder.aiPlayers || []);
+  }
+  function ctSetPatrons(cs, game, list) {
+    var holder = ctPatronList(cs, game);
+    if (!holder) return;
+    if (game === 'POKER') holder.aiGamblers = list; else holder.aiPlayers = list;
+  }
+  function ctMakePatron(ai, seatNum, table) {
+    var bPick = ['PLAYER', 'BANKER', 'PLAYER', 'BANKER', 'TIE'][seatNum % 5];
+    return {
+      rosterId: ai.id, seat: seatNum, name: ai.name, avatar: ai.avatar,
+      agg: ai.agg, bluffRate: ai.bluff, foldThresh: ai.fold,
+      chips: Math.round(ai.stack), initialChips: Math.round(ai.stack),
+      handsAtTable: 0, maxHandsAtTable: 999,
+      cards: [], hand: [], splitHand: null, folded: false,
+      bet: table.stake, betInRound: 0, streetBet: 0,
+      rouletteBetType: seatNum === 1 ? 'RED' : (seatNum === 2 ? 'DOZ2' : 'BLACK'),
+      roulettePickLabel: seatNum === 1 ? '🔴 Red (1:1)' : (seatNum === 2 ? '🎯 2nd 12 (2:1)' : '⚫ Black (1:1)'),
+      baccaratBetType: bPick, baccaratPairBet: null,
+      baccaratPickLabel: bPick === 'BANKER' ? '🔴 Banker (0.95:1)' : (bPick === 'TIE' ? '🟢 Tie (8:1)' : '🔵 Player (1:1)'),
+      rocketTargetMult: 2.0, rocketCashedOut: false, rocketCashOutMult: null,
+      lastAction: '🪑 Seated at your table', outcome: '', handLabel: ''
+    };
+  }
+  /* Sync patron chips back into roster bankrolls (delta-exact, idempotent). */
+  function ctSyncChips(state) {
+    var ct = casinoTablesView(state), cs = ctCasinoState();
+    if (!ct || !cs) return;
+    CT_GAME_KEYS.forEach(function (game) {
+      ctPatronsOf(cs, game).forEach(function (patron) {
+        if (!patron.rosterId) return;
+        var ai = ctAiById(ct, patron.rosterId);
+        if (!ai) return;
+        var chips = Math.max(0, Math.round(num(patron.chips)));
+        var delta = chips - Math.round(ai.stack);
+        if (delta !== 0) {
+          ai.bank = Math.max(0, Math.round(ai.bank + delta));
+          ai.stack = chips;
+        }
+      });
+    });
+  }
+  /* Seat the player's table AI into the pristine patron list for `game`.
+     Preserves live patron objects (hands in progress) by rosterId. */
+  function ctSeatPatrons(state, game) {
+    var ct = casinoTablesView(state), cs = ctCasinoState();
+    if (!ct || !cs || !CT_GAMES[game]) return false;
+    ctSyncChips(state);
+    var table = (ct.playerSeat && ct.playerSeat.game === game)
+      ? ctTableById(ct, game, ct.playerSeat.tableId) : null;
+    var existing = {};
+    ctPatronsOf(cs, game).forEach(function (p) { if (p.rosterId) existing[p.rosterId] = p; });
+    var list = [];
+    if (table) {
+      table.seats.forEach(function (seat, idx) {
+        var ai = ctAiById(ct, seat.id);
+        if (!ai) return;
+        var patron = existing[ai.id] || ctMakePatron(ai, idx + 1, table);
+        patron.seat = idx + 1;
+        if (!existing[ai.id]) patron.chips = Math.round(ai.stack);
+        list.push(patron);
+      });
+    }
+    ctSetPatrons(cs, game, list);
+    return true;
+  }
+  function ctActiveBetGame() {
+    if (typeof window !== 'undefined' && typeof window.getActiveCasinoBetGameInfo === 'function') {
+      var info = window.getActiveCasinoBetGameInfo();
+      return info ? info.gameKey : null;
+    }
+    return null;
+  }
+  /* After a hand/round: session/bust departures at the player's table,
+     arrivals fill open seats, patron list reseated. Returns true when the
+     module handled rotation (pristine random rotation must not run). */
+  function ctRotate(state, game) {
+    var ct = casinoTablesView(state);
+    if (!ct || !CT_GAMES[game]) return false;
+    ctSyncChips(state);
+    var rng = browserRng;
+    var table = (ct.playerSeat && ct.playerSeat.game === game)
+      ? ctTableById(ct, game, ct.playerSeat.tableId) : null;
+    var notices = [];
+    if (table) {
+      table.seats.slice().forEach(function (seat) {
+        var ai = ctAiById(ct, seat.id);
+        if (!ai) { table.seats = table.seats.filter(function (s) { return s.id !== seat.id; }); return; }
+        seat.hands++;
+        ai.hands++;
+        var broke = ai.stack < table.stake * 2;
+        var sessionDone = seat.hands >= 6 + (ai.skill % 7);
+        var cashedBig = ai.stack > table.stake * 90 && rng.next() < 0.35;
+        if (broke || sessionDone || cashedBig || rng.next() < 0.08) {
+          ctLeaveAi(ct, ai);
+          ai.awayUntil = state.day + (broke ? 2 : 0);
+          notices.push(ai.avatar + ' ' + ai.name + (broke ? ' ran out of chips & left' : (cashedBig ? ' cashed out profits & left' : ' left the table')));
+        }
+      });
+      /* arrivals: fill toward a lively table, not always full */
+      var guard = 0;
+      while (ctFreeSeats(ct, table) > 1 && guard++ < 24) {
+        if (rng.next() < 0.35) break;
+        var idle = ct.roster.filter(function (ai) {
+          return !ai.seatTable && ai.awayUntil <= state.day && ctStakeFits(ai, table.stake) &&
+            (ai.fav === game || rng.next() < 0.4);
+        });
+        if (!idle.length) break;
+        var pick = idle[Math.floor(rng.next() * idle.length)];
+        if (ctSitAi(state, ct, pick, table, rng)) {
+          notices.push(pick.avatar + ' ' + pick.name + ' (' + fmtCompact(pick.stack) + ') joined your table');
+        } else break;
+      }
+      /* poker must never be left opponent-less while the player sits */
+      if (game === 'POKER' && table.seats.length === 0) {
+        var anyIdle = ct.roster.filter(function (ai) {
+          return !ai.seatTable && ai.awayUntil <= state.day && ai.bank >= table.stake * 8;
+        }).sort(function (a, b) { return b.bank - a.bank; });
+        for (var i = 0; i < Math.min(3, anyIdle.length); i++) ctSitAi(state, ct, anyIdle[i], table, rng);
+      }
+    }
+    ctSeatPatrons(state, game);
+    if (notices.length) {
+      var holder = ctPatronList(ctCasinoState(), game);
+      if (holder) holder.seatNotice = '🪑 ' + notices[0];
+    }
+    ctUi.sig = '';
+    return true;
+  }
+  function ctEnsureHook(state) {
+    var ct = casinoTablesView(state);
+    if (!ct) {
+      /* Lobby preview floor exists: no random patrons beside the roster. */
+      if (ctHasFloor(state)) {
+        var cs0 = ctCasinoState();
+        if (cs0 && CT_GAMES[cs0.activeGame]) ctSetPatrons(cs0, cs0.activeGame, []);
+        return true;
+      }
+      return false;
+    }
+    var cs = ctCasinoState();
+    if (cs && CT_GAMES[cs.activeGame]) ctSeatPatrons(state, cs.activeGame);
+    return true;
+  }
+  /* Bet gate: called from pristine getValidatedCasinoBet for every game.
+     Returns the bet to use, or null to block the start. */
+  function ctBetGate(state, game, bet) {
+    if (!CT_GAMES[game]) return bet; /* slots/scratch: no limit, never blocked */
+    var ct = ensureCasinoTables(state);
+    if (!ct) return bet;
+    ctSyncChips(state);
+    var table = (ct.playerSeat && ct.playerSeat.game === game)
+      ? ctTableById(ct, game, ct.playerSeat.tableId) : null;
+    if (!table) {
+      var res = ctAutoSeat(state, game, bet, browserRng);
+      if (!res.ok) {
+        toast('🪑 No Seat Available', res.error, false);
+        ctUi.sig = '';
+        if (typeof window.renderCasinoTab === 'function') window.renderCasinoTab();
+        return null;
+      }
+      table = res.table;
+      toast('🪑 Seated', 'You joined a ' + fmtMoney(table.stake, 0) + ' minimum ' + CT_GAMES[game].label +
+        ' table (' + ctOccupied(ct, table) + '/' + CT_GAMES[game].cap + ' players).', true);
+    }
+    if (bet < table.stake) {
+      toast('🪑 Table Minimum', 'Your table minimum is ' + fmtMoney(table.stake, 0) +
+        ' (max ' + fmtMoney(ctTableMax(table.stake), 0) + '). Raise your bet or join a lower table below.', false);
+      return null;
+    }
+    if (bet > ctTableMax(table.stake)) {
+      toast('🪑 Table Maximum', 'Your table maximum is ' + fmtMoney(ctTableMax(table.stake), 0) +
+        ' (' + fmtMoney(table.stake, 0) + ' minimum table). Lower your bet or join a higher table below.', false);
+      return null;
+    }
+    if (game === 'POKER' && table.seats.length === 0) {
+      ctRotate(state, game);
+      if (table.seats.length === 0) {
+        toast('🤠 Waiting for Players', 'No opponents are seated at your poker table right now. Try another table below.', false);
+        return null;
+      }
+    }
+    ctSeatPatrons(state, game);
+    ctUi.sig = '';
+    return bet;
+  }
+  function ctLobbyStep(state, ctOverride) {
+    /* Seats open/close while the player watches: small churn every
+       15 game-minutes, driven from the lobby render. */
+    var ct = ctOverride || casinoTablesView(state);
+    if (!ct || !state) return;
+    var abs = state.day * 1440 + num(state.minuteOfDay);
+    if (abs - ct.lastLobbyAbs < 15) return;
+    ct.lastLobbyAbs = abs;
+    if (!ctOverride) ctSyncChips(state);
+    ctChurn(state, ct, browserRng, 0.35);
+    var cs = ctCasinoState();
+    if (!ctOverride && cs && CT_GAMES[cs.activeGame] && !ctActiveBetGame()) ctSeatPatrons(state, cs.activeGame);
+  }
+  function ensureCasinoTablesStyle() {
+    if (typeof document === 'undefined' || document.getElementById('ct-style')) return;
+    var st = document.createElement('style');
+    st.id = 'ct-style';
+    st.textContent =
+      '#casinoTablesMount{box-sizing:border-box;min-width:0;max-width:100%}' +
+      '#casinoTablesMount *{box-sizing:border-box;min-width:0}' +
+      '#casinoTablesMount .ct-card{width:100%;max-width:100%;overflow-wrap:break-word}' +
+      '#casinoTablesMount button{max-width:100%}';
+    document.head.appendChild(st);
+  }
+  function ctSeatChipsHtml(ct, table) {
+    if (!table.seats.length) return '<span class="text-[#8A919E]">Empty — be the first to sit</span>';
+    return table.seats.map(function (seat) {
+      var ai = ctAiById(ct, seat.id);
+      if (!ai) return '';
+      return '<span class="px-1.5 py-0.5 rounded bg-[#141922] border border-[#242A34] whitespace-nowrap">' +
+        ai.avatar + ' ' + esc(ai.name) + ' <span class="text-[#00C805] font-mono">' + fmtCompact(ai.stack) + '</span></span>';
+    }).join(' ');
+  }
+  function ctTableRowHtml(state, ct, table) {
+    var def = CT_GAMES[table.game];
+    var free = ctFreeSeats(ct, table);
+    var mine = ctPlayerAt(ct, table);
+    var cash = state.human ? num(state.human.cash) : 0;
+    var afford = cash >= table.stake;
+    var btn;
+    if (mine) {
+      btn = '<button type="button" onclick="__ctAction.leave()" class="px-3 rounded-lg bg-[#FF5000] text-white font-extrabold text-xs" style="min-height:44px;flex:0 0 auto">Leave</button>';
+    } else if (free <= 0) {
+      btn = '<button type="button" disabled class="px-3 rounded-lg bg-[#1C2024] text-[#8A919E] font-extrabold text-xs" style="min-height:44px;flex:0 0 auto">FULL</button>';
+    } else if (!afford) {
+      btn = '<button type="button" disabled class="px-3 rounded-lg bg-[#1C2024] text-[#8A919E] font-extrabold text-xs" style="min-height:44px;flex:0 0 auto">Need ' + fmtCompact(table.stake) + '</button>';
+    } else {
+      btn = '<button type="button" onclick="__ctAction.join(\'' + table.game + '\',\'' + table.id + '\')" class="px-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px;flex:0 0 auto">Join</button>';
+    }
+    return '<div class="flex items-center gap-2 p-2 rounded-xl bg-[#0C0E10] border ' +
+      (mine ? 'border-[#00C805]' : 'border-[#22262A]') + '">' +
+      '<div style="flex:1 1 auto;min-width:0">' +
+      '<div class="text-xs font-extrabold text-white">' + fmtMoney(table.stake, 0) + ' min · ' +
+      fmtMoney(ctTableMax(table.stake), 0) + ' max ' +
+      '<span class="font-mono ' + (free > 0 ? 'text-[#00C805]' : 'text-[#FF5000]') + '">' +
+      ctOccupied(ct, table) + '/' + def.cap + ' seated</span>' +
+      (mine ? ' <span class="text-[#00C805]">• YOUR TABLE</span>' : '') + '</div>' +
+      '<div class="flex flex-wrap gap-1 mt-1 text-[10px] text-[#C9D1D9]">' + ctSeatChipsHtml(ct, table) + '</div>' +
+      '</div>' + btn + '</div>';
+  }
+  function ctLobbyHtml(state, ct, game) {
+    var def = CT_GAMES[game];
+    var myTable = (ct.playerSeat && ct.playerSeat.game === game)
+      ? ctTableById(ct, game, ct.playerSeat.tableId) : null;
+    var tables = ct.tables[game] || [];
+    var anyFree = tables.some(function (t) { return ctFreeSeats(ct, t) > 0; });
+    var html = '<div class="ct-card rh-card p-3 flex flex-col gap-2 bg-[#090C0F] border border-amber-500/30">' +
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+      '<span class="text-sm font-extrabold text-white">🪑 ' + def.icon + ' ' + def.label + ' Tables</span>' +
+      '<span class="text-[10px] font-mono text-[#8A919E]">max ' + def.cap + ' players/table · InveSim AI regulars</span></div>';
+    if (myTable) {
+      html += '<div class="text-[11px] text-[#00C805] font-bold">You are seated at a ' + fmtMoney(myTable.stake, 0) +
+        ' minimum table (' + fmtMoney(ctTableMax(myTable.stake), 0) + ' max bet). Leave anytime between hands.</div>';
+    } else if (!anyFree) {
+      html += '<div class="text-[11px] text-[#FF5000] font-bold">All ' + def.label +
+        ' tables are full right now — you cannot play this game until a seat opens. Try another game; seats free up as players come and go.</div>';
+    } else {
+      html += '<div class="text-[11px] text-[#8A919E]">Join a table to play, or just place a bet and we will seat you at an open table that fits it.</div>';
+    }
+    ['low', 'rich', 'wealthy'].forEach(function (tier) {
+      var tierTables = tables.filter(function (t) { return ctStakeTier(t.stake) === tier; });
+      if (!tierTables.length) return;
+      html += '<div class="text-[10px] font-extrabold text-amber-300 pt-1">' + ctTierLabel(tier).toUpperCase() + '</div>' +
+        '<div class="flex flex-col gap-1.5">' +
+        tierTables.map(function (t) { return ctTableRowHtml(state, ct, t); }).join('') + '</div>';
+    });
+    html += '</div>';
+    return html;
+  }
+  function ctUnlimitedHtml(state, ct, game) {
+    var label = game === 'SLOTS' ? '🎰 4-Row Slots' : '🎫 Scratch-Offs';
+    var playing = ct.roster.filter(function (ai) { return !ai.seatTable && ai.awayUntil <= state.day; })
+      .slice(0, 6);
+    return '<div class="ct-card rh-card p-3 flex flex-col gap-2 bg-[#090C0F] border border-amber-500/30">' +
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+      '<span class="text-sm font-extrabold text-white">🪑 ' + label + '</span>' +
+      '<span class="text-[10px] font-mono text-[#00C805]">NO PLAYER LIMIT</span></div>' +
+      '<div class="text-[11px] text-[#8A919E]">No tables, no waiting — play anytime. InveSim regulars around the floor: ' +
+      playing.map(function (ai) { return ai.avatar + ' ' + esc(ai.name) + ' (' + fmtCompact(ai.bank) + ')'; }).join(' · ') +
+      '</div></div>';
+  }
+  function renderCasinoTables() {
+    if (typeof document === 'undefined') return;
+    var mount = document.getElementById('casinoTablesMount');
+    var state = G();
+    if (!mount || !state) return;
+    ensureCasinoTablesStyle();
+    if (ctUi.stateRef !== state) { ctUi.stateRef = state; ctUi.sig = ''; }
+    var real = casinoTablesView(state);
+    var ct = ctPreviewTables(state);
+    ctLobbyStep(state, real ? null : ct);
+    if (real) ctSyncChips(state);
+    var cs = ctCasinoState();
+    var game = cs ? cs.activeGame : 'BLACKJACK';
+    var sigParts = [game, ct.playerSeat ? ct.playerSeat.game + ':' + ct.playerSeat.tableId : '-'];
+    if (CT_GAMES[game]) {
+      (ct.tables[game] || []).forEach(function (t) {
+        sigParts.push(t.id + '=' + t.seats.map(function (s) { return s.id; }).join(','));
+      });
+      if (ct.playerSeat && ct.playerSeat.game === game) {
+        var my = ctTableById(ct, game, ct.playerSeat.tableId);
+        if (my) sigParts.push('stacks:' + my.seats.map(function (s) {
+          var ai = ctAiById(ct, s.id); return ai ? Math.round(ai.stack) : 0;
+        }).join(','));
+      }
+    }
+    var sig = sigParts.join('|');
+    if (sig === ctUi.sig && mount.innerHTML) return;
+    ctUi.sig = sig;
+    mount.innerHTML = CT_GAMES[game] ? ctLobbyHtml(state, ct, game) : ctUnlimitedHtml(state, ct, game);
+  }
+  var ctAction = {
+    join: function (game, tableId) {
+      var state = G();
+      if (!state) return;
+      if (typeof window.checkNotWorkingAtCasinoForGambling === 'function' &&
+          !window.checkNotWorkingAtCasinoForGambling()) return;
+      var active = ctActiveBetGame();
+      if (active) {
+        toast('⚠️ Active Casino Bet in Progress!', 'Finish or resign your current hand before changing tables.', false);
+        return;
+      }
+      var res = ctJoin(state, game, tableId, browserRng);
+      if (!res.ok) { toast('🪑 Cannot Join Table', res.error, false); return; }
+      var cs = ctCasinoState();
+      if (cs) {
+        if (cs.activeGame !== game && typeof window.selectCasinoGame === 'function') window.selectCasinoGame(game);
+        var bet = num(cs.betAmount) || res.table.stake;
+        if (bet < res.table.stake || bet > ctTableMax(res.table.stake)) {
+          cs.betAmount = res.table.stake;
+          var inp = document.getElementById('casinoBetInput');
+          if (inp) inp.value = String(res.table.stake);
+        }
+      }
+      ctSeatPatrons(state, game);
+      ctUi.sig = '';
+      toast('🪑 Seated', 'You joined a ' + fmtMoney(res.table.stake, 0) + ' minimum ' +
+        CT_GAMES[game].label + ' table. Good luck!', true);
+      if (typeof window.renderCasinoTab === 'function') window.renderCasinoTab();
+    },
+    leave: function () {
+      var state = G();
+      if (!state) return;
+      var active = ctActiveBetGame();
+      if (active) {
+        toast('⚠️ Active Casino Bet in Progress!', 'Finish or resign your current hand before leaving the table.', false);
+        return;
+      }
+      ctLeave(state);
+      ctUi.sig = '';
+      toast('🪑 Left Table', 'You left your table. Join another anytime.', true);
+      if (typeof window.renderCasinoTab === 'function') window.renderCasinoTab();
+    }
+  };
+
+
+  /* =========================================================================
      UI — tab-company mount. Structural rebuild only when the view signature
      changes; per-tick updates write live text spans, so inputs the player
      is typing in are never destroyed (select-kill lesson, Nov 17).
@@ -50923,7 +51699,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     devCompletionValue: devCompletionValue, devSynergy: devSynergy,
     respondRecall: respondRecall, recallCostEst: recallCostEst,
     viralRevFactor: viralRevFactor, recallRevFactor: recallRevFactor,
-    managerManage: managerManage, empireFlavorTick: empireFlavorTick
+    managerManage: managerManage, empireFlavorTick: empireFlavorTick,
+    /* Casino AI Tables (Dec 29, 2026) */
+    CT_GAMES: CT_GAMES, CT_STAKES: CT_STAKES, ctTableMax: ctTableMax,
+    ensureCasinoTables: ensureCasinoTables, casinoTablesView: casinoTablesView,
+    casinoTablesDaily: casinoTablesDaily, ctJoin: ctJoin, ctLeave: ctLeave,
+    ctAutoSeat: ctAutoSeat, ctOccupancy: ctOccupancy, ctChurn: ctChurn,
+    ctFreeSeats: ctFreeSeats, ctOccupied: ctOccupied, ctTableById: ctTableById,
+    ctAiById: ctAiById, ctBackgroundRounds: ctBackgroundRounds
   };
   if (typeof window !== 'undefined') {
     window.__company = api;
@@ -50945,6 +51728,31 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     window.__eduWageFactor = function () { var s = G(); return s ? eduWageFactor(s) : 1; }; /* Batch F */
     window.__daysToEarnings = function (ticker) { var s = G(); return s ? daysToEarningsForTicker(s, ticker) : null; }; /* Batch G */
     window.renderCompanyTab = renderCompanyTab;
+    /* Casino AI Tables pristine hooks (Dec 29, 2026) */
+    window.renderCasinoTables = renderCasinoTables;
+    window.__ctAction = ctAction;
+    window.__casinoTablesActive = function () { var s = G(); return ctHasFloor(s); };
+    window.__casinoTableGate = function (game, bet) { var s = G(); return s ? ctBetGate(s, game, bet) : bet; };
+    window.__casinoTablesRotate = function (game) { var s = G(); return s ? ctRotate(s, game) : false; };
+    window.__casinoTablesEnsure = function () { var s = G(); return s ? ctEnsureHook(s) : false; };
+    window.__casinoTablesRefresh = function () { var s = G(); return ctHasFloor(s); };
+    window.__casinoTablesReroll = function (game) {
+      var s = G(); if (!s || !CT_GAMES[game]) return false; ensureCasinoTables(s);
+      ctLeave(s); ctUi.sig = '';
+      var cs = ctCasinoState();
+      var bet = cs ? (num(cs.betAmount) || 100) : 100;
+      var res = ctAutoSeat(s, game, bet, browserRng);
+      if (res.ok) { ctSeatPatrons(s, game); toast('🪑 New Table', 'You moved to a ' + fmtMoney(res.table.stake, 0) + ' minimum table.', true); }
+      else toast('🪑 No Seat Available', res.error, false);
+      if (typeof window.renderCasinoTab === 'function') window.renderCasinoTab();
+      return true;
+    };
+    window.__casinoTableStake = function (game) {
+      var s = G(); if (!s || !s.casinoTables || !s.casinoTables.playerSeat) return null;
+      if (s.casinoTables.playerSeat.game !== game) return null;
+      var t = ctTableById(s.casinoTables, game, s.casinoTables.playerSeat.tableId);
+      return t ? t.stake : null;
+    };
   }
   if (typeof window !== 'undefined' && window.G) {
     try {
