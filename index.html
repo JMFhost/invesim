@@ -10669,6 +10669,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (typeof G === 'undefined' || !G || !G.human) return '';
         const human = G.human;
         ensureFullTimeInvestorState(human);
+        /* Owner-operator workplace (Jan 1 2027): auto clock follows the
+           chosen workplace; $500K retirement ends the casino job only. */
+        const ownWorkplace = typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn();
+        if (ownWorkplace) {
+          if (!human.autoClockCasino) return 'Off — clock in manually at your company between 7:00 PM and 3:00 AM.';
+          if (human.inJail) return 'Paused in jail — auto clock resumes after release.';
+          if (typeof window.__workingAtOwn === 'function' && window.__workingAtOwn()) return 'On shift at your company — auto clock-out at 3:00 AM, back on tomorrow at 7:00 PM.';
+          return 'Next auto clock-in at your company: tonight at 7:00 PM. Auto clock-out at 3:00 AM.';
+        }
         if (human.fullTimeInvestor) return 'Retired at $500,000+ net worth — auto clock is off for good.';
         if (!human.autoClockCasino) return 'Off — clock in manually between 7:00 PM and 3:00 AM.';
         if (human.inJail) return 'Paused in jail — auto clock resumes after release.';
@@ -10686,8 +10695,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (typeof G === 'undefined' || !G || !G.human) return '';
         const human = G.human;
         ensureFullTimeInvestorState(human);
-        const on = Boolean(human.autoClockCasino) && !human.fullTimeInvestor;
-        const retired = Boolean(human.fullTimeInvestor);
+        const ownWp = typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn();
+        const on = Boolean(human.autoClockCasino) && (!human.fullTimeInvestor || ownWp);
+        const retired = Boolean(human.fullTimeInvestor) && !ownWp;
         return `
             <div class="w-full min-w-0 flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#141820] border ${on ? 'border-emerald-500/50' : 'border-[#242A34]'}">
               <button type="button" id="autoClockToggle${suffix || ''}" aria-pressed="${on ? 'true' : 'false'}" ${retired ? 'disabled' : ''} onclick="toggleAutoClockCasino()" class="min-h-[44px] px-3.5 py-2 rounded-xl font-extrabold text-xs transition ${retired ? 'bg-[#1C2024] text-[#8A919E] opacity-60' : on ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-[#1C2024] hover:bg-[#262B31] text-amber-300 border border-amber-500/40'}">
@@ -10704,6 +10714,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (typeof G === 'undefined' || !G || !G.human) return false;
         const human = G.human;
         ensureFullTimeInvestorState(human);
+        if (typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn()) {
+          return typeof window.__ownClockInAuto === 'function' ? window.__ownClockInAuto() : false;
+        }
         if (!human.autoClockCasino || human.isWorkingAtCasino || human.inJail) return false;
         checkFullTimeInvestorRetirement(G);
         if (human.fullTimeInvestor || !human.autoClockCasino) return false;
@@ -10726,9 +10739,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const human = G.human;
         ensureFullTimeInvestorState(human);
         checkFullTimeInvestorRetirement(G);
-        if (human.fullTimeInvestor) {
+        if (human.fullTimeInvestor && !(typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn())) {
           human.autoClockCasino = false;
-          showToast('🌴 Retired — Full-Time Investor', `Your net worth crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} — the Casino job and auto clock are closed for good. Investing is your career now!`, false);
+          showToast('🌴 Retired — Full-Time Investor', `Your net worth crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} — the Casino job and auto clock are closed for good. Investing is your career now! (Working at your own company stays open.)`, false);
           renderAll();
           return false;
         }
@@ -10799,7 +10812,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         human.fullTimeInvestorThreshold = FULL_TIME_INVESTOR_THRESHOLD;
         human.isWorkingAtCasino = false;
         human.casinoHoursWorkedToday = 0;
-        human.autoClockCasino = false;
+        if (!(typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn())) human.autoClockCasino = false;
         human.autoClockSkipShiftStartAbs = null;
         showToast('🌴 Full-Time Investor!', `Your net worth crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} (now ${fmtMoney(nw)}) — you've retired from the Casino job for good${wasWorking ? ' and your shift ended now (wages already paid hourly, experience kept)' : ''}${wasAuto ? '; auto clock is off permanently' : ''}. Investing is your full-time career now!`, true);
         if (Array.isArray(st.newsFeed)) st.newsFeed.unshift({ day: st.day, cat: 'MILESTONE', tag: '🌴 FULL-TIME INVESTOR', text: `You crossed ${fmtMoney(FULL_TIME_INVESTOR_THRESHOLD)} net worth and retired from the Casino job forever! Investing is now your full-time career.` });
@@ -15559,6 +15572,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         //     Experience is preserved across shifts; quitting mid-shift or
         //     jail resets it. +1 Day mid-shift pays the rest of the night.
         // ===================================================================
+        if (typeof window.__ownCompanyDayStep === 'function') window.__ownCompanyDayStep(fromClockWrap, minuteBeforeDayStep);
         if (G.human.inJail) {
           G.human.isWorkingAtCasino = false;
           G.human.workExpDays = 0;
@@ -15607,7 +15621,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           if (!fromClockWrap && G.human.autoClockCasino && !G.human.fullTimeInvestor) {
             checkFullTimeInvestorRetirement(G);
           }
-          if (!fromClockWrap && minuteBeforeDayStep >= CASINO_SHIFT_END_MIN && minuteBeforeDayStep < CASINO_SHIFT_START_MIN && G.human.autoClockCasino && !G.human.fullTimeInvestor && !G.human.inJail) {
+          if (!fromClockWrap && minuteBeforeDayStep >= CASINO_SHIFT_END_MIN && minuteBeforeDayStep < CASINO_SHIFT_START_MIN && G.human.autoClockCasino && !G.human.fullTimeInvestor && !G.human.inJail && !(typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn())) {
             const hrWage = getCasinoHourlyWage(G.human.workExpDays || 0);
             const wageToday = Number((CASINO_HOURS_PER_DAY * hrWage).toFixed(2));
             G.human.workExpDays = (G.human.workExpDays || 0) + 1;
@@ -16558,6 +16572,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           payCasinoHourlyWage();
         }
 
+        if (typeof window.__ownShiftMinuteCheck === 'function') window.__ownShiftMinuteCheck();
         // Auto clock-in (Dec 27, 2026): checked AFTER the hourly wage hook
         // so a 7:00 PM auto clock-in never collects an unearned hour; the
         // first wage lands at 8:00 PM, the eighth at 3:00 AM auto clock-out.
@@ -17514,6 +17529,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           );
           return false;
         }
+        if (G && G.human && typeof window.__workingAtOwn === 'function' && window.__workingAtOwn()) {
+          showToast(
+            '💼 Working at Your Company (Investing Locked)',
+            'While working the night shift at your own company, you cannot make investments! Managing that company is open — your shift ends at 3:00 AM, or clock out early in the Job app.',
+            false
+          );
+          return false;
+        }
         if (G && G.human && G.human.isWorkingAtCasino) {
           const hrNow = getCasinoHourlyWage(G.human.workExpDays || 0);
           const wageNow = getCasinoDailyWage(G.human.workExpDays || 0);
@@ -17533,13 +17556,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       // clock-in is refused in jail), and the explicit !inJail keeps jail
       // behavior exactly as-is even for a pathological restored save.
       function isCasinoGamblingLockedForShift() {
-        return Boolean(G && G.human && G.human.isWorkingAtCasino && !G.human.inJail);
+        return Boolean(G && G.human && !G.human.inJail && (G.human.isWorkingAtCasino ||
+          (typeof window.__workingAtOwn === 'function' && window.__workingAtOwn())));
       }
       function checkNotWorkingAtCasinoForGambling() {
         if (!isCasinoGamblingLockedForShift()) return true;
         showToast(
           '💼 Working at Casino (Casino Games Locked)',
-          'While working the Casino night shift, you cannot gamble! Your shift ends automatically at 3:00 AM — or quit the job to play.',
+          'While working the night shift, you cannot gamble! Your shift ends automatically at 3:00 AM — or clock out to play.',
           false
         );
         return false;
@@ -17553,6 +17577,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         const oldExp = G.human.workExpDays || 0;
         if (nextState) {
           if (G.human.isWorkingAtCasino) { renderAll(); return; }
+          if (typeof window.__workingAtOwn === 'function' && window.__workingAtOwn()) {
+            showToast('💼 Working at Your Company Tonight', 'You are on shift at your own company — no casino shift tonight. Clock out there first if you want to switch (takes effect next shift).', false);
+            return;
+          }
+          if (typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn()) {
+            showToast('🏢 Your Workplace Is Your Company', 'Tonight you work at your own company, not the casino. Switch workplace in the Job app to take casino shifts again.', false);
+            return;
+          }
           // Retired Full-Time Investors can never work again (permanent).
           ensureFullTimeInvestorState(G.human);
           checkFullTimeInvestorRetirement(G);
@@ -19165,6 +19197,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
               ${retired ? '🌴 Retired — Full-Time Investor' : isWorking ? '🛑 Quit Job (Resets Exp to 0d)' : `💼 Clock In: Night Shift ($${curHr}/hr Net)`}
             </button>
             ${renderAutoClockToggle('_job')}
+            ${typeof window.__workplaceHtml === 'function' ? window.__workplaceHtml() : ''}
           `;
         }
 
@@ -30667,6 +30700,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
               </button>
             </div>
             ${renderAutoClockToggle('_casino')}
+            ${typeof window.__workplaceHtml === 'function' ? window.__workplaceHtml() : ''}
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
               <div class="p-2 rounded-lg bg-[#141820] border border-[#242A34]">
                 <div class="text-[9px] text-[#8A919E]">Current Role &amp; Net Pay (Cap $1,000/d)</div>
@@ -37906,6 +37940,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (a >= 1e3) return s + '$' + (a / 1e3).toFixed(1) + 'K';
     return s + '$' + a.toFixed(0);
   }
+  /* Treasury rounding fix (Jesse Jan 1 2027): cash $6,531.63 displayed
+     as $6,532 and entering 6532 was refused. Displays of money you HAVE
+     truncate (never round up); entering the rounded-up displayed amount
+     moves the exact balance (clamp within $1). Money math stays exact. */
+  function fmtCash(v) { return fmtMoney(Math.trunc(num(v)), 0); }
+  function clampDisplayed(amount, available) {
+    return (amount > available && amount - available < 1) ? r2(available) : amount;
+  }
+  function fmtExact(v) { return fmtMoney(v, num(v) % 1 ? 2 : 0); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -38318,6 +38361,21 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function ensureMgmt(co, state) {
     if (!co) return co;
     ensureBugfixFields(co);
+    /* Mandatory basic liability + property insurance (Jesse Jan 1 2027):
+       every business carries at least Basic on both lines. Existing
+       companies auto-enroll on load (notice once, no retroactive
+       charges); higher tiers unchanged. */
+    if (!co.insurance) co.insurance = { liability: 1, property: 1, workers: 0, interrupt: 0 };
+    if ((co.insurance.liability || 0) < 1 || (co.insurance.property || 0) < 1) {
+      co.insurance.liability = Math.max(1, co.insurance.liability || 0);
+      co.insurance.property = Math.max(1, co.insurance.property || 0);
+      if (state && state.human && !state.human.insMandateNotice && !co.bankrupt) {
+        state.human.insMandateNotice = true;
+        logHuman(state, '🛡️ Basic liability + property insurance is now required for every business — your companies were auto-enrolled at Basic (premiums in the P&L, no retroactive charges).');
+        toast('🛡️ Insurance Required', 'Every business must carry basic liability + property insurance. Your companies were auto-enrolled at Basic — premiums show in each P&L. Higher tiers stay optional.', true);
+      }
+    }
+    if (co.insLapseDays === undefined) co.insLapseDays = 0;
     if (co._mgmt) { ensureCorpFin(co, state); return co; }
     var day = state ? state.day : (co.foundedDay || 1);
     if (!co.entity) co.entity = 'llc';
@@ -38342,7 +38400,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (co.compliance === undefined) co.compliance = 1;
     if (co.safety === undefined) co.safety = 80;
     if (!co.supplier) co.supplier = { discount: 0, untilDay: 0, offer: 0, offerDay: 0 };
-    if (!co.insurance) co.insurance = { liability: 0, property: 0, workers: 0, interrupt: 0 };
+    if (!co.insurance) co.insurance = { liability: 1, property: 1, workers: 0, interrupt: 0 };
     if (co.claimsHist === undefined) co.claimsHist = 0;
     if (co.accountant === undefined) co.accountant = 0;
     if (co.legal === undefined) co.legal = 0;
@@ -38443,19 +38501,213 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function retainerDaily(co, tiers, tierIdx) {
     return tiers[tierIdx].daily * sizeScale(co);
   }
+  function insRisk(co) { return DISASTER_RISK[co.catId] || 1; }
+  /* Mandatory basic premiums (daily accrual): real policy minimums scaled
+     by category risk — a small salon pays ~$2/day combined, construction/
+     medical/casino pay multiples. Liability scales with revenue, property
+     with asset value. */
+  function basicLiabilityDaily(co, coreRev) {
+    return Math.max(1.5 * insRisk(co), (coreRev || 0) * 0.003 * insRisk(co));
+  }
+  function basicPropertyDaily(co) {
+    return Math.max(1.0 * insRisk(co), assetValue(co) * 0.004 / 365 * insRisk(co));
+  }
+  function insuranceBasicDaily(state, co, eco) {
+    return basicLiabilityDaily(co, eco ? (eco.coreRev || eco.rev) : 0) + basicPropertyDaily(co);
+  }
   function insurancePremiumDaily(state, co, eco) {
     ensureMgmt(co, state);
     var mult = 1 + Math.min(1, (co.claimsHist || 0) * 0.1);
     var assets = assetValue(co);
+    var coreRev = eco.coreRev || eco.rev;
     var p = 0;
-    p += assets * [0, 0.004, 0.007, 0.011][co.insurance.property] / 365;
-    p += (eco.coreRev || eco.rev) * [0, 0.003, 0.005, 0.008][co.insurance.liability];
+    p += Math.max(basicPropertyDaily(co), assets * [0, 0.004, 0.007, 0.011][co.insurance.property] / 365 * insRisk(co));
+    p += Math.max(basicLiabilityDaily(co, coreRev), coreRev * [0, 0.003, 0.005, 0.008][co.insurance.liability] * insRisk(co));
     p += eco.payroll * [0, 0.02, 0.035, 0.05][co.insurance.workers];
-    p += (eco.coreRev || eco.rev) * [0, 0.002, 0.0035, 0.005][co.insurance.interrupt];
-    return p * mult;
+    p += coreRev * [0, 0.002, 0.0035, 0.005][co.insurance.interrupt];
+    p *= mult;
+    /* Lapse escalation: treasury underwater 7+ days = late fines at 2x the
+       basic premium; 14+ days = coverage lapsed (claims unpaid) until the
+       treasury is back above water. Bankruptcy clock (30d) still runs. */
+    if ((co.insLapseDays || 0) >= 7) p += insuranceBasicDaily(state, co, eco) * 2;
+    return p;
   }
   function creditGrade(score) {
     return score >= 780 ? 'AAA' : score >= 720 ? 'AA' : score >= 670 ? 'A' : score >= 620 ? 'BBB' : score >= 570 ? 'BB' : score >= 520 ? 'B' : 'CCC';
+  }
+
+  /* =========================================================================
+     OWNER-OPERATOR WORKPLACE (Jesse Jan 1 2027): instead of the casino
+     night shift, the player can work at one of their own companies —
+     mutually exclusive per night. The owner counts as an expert worker
+     (1.35 prod, expert skill-mix credit) with NO payroll and NO wage:
+     the company's profit is the pay, so payroll-ETF stays casino-only.
+     A brand-new company can run with ZERO employees while the owner
+     works there; if the owner stops, nobody runs it (staffFactor floor).
+     Auto clock applies to the chosen workplace; switching while on shift
+     takes effect next shift (no double-dip). $500K retirement ends the
+     casino job only — working your own company stays available.
+     ========================================================================= */
+  var OWNER_PROD = 1.35;
+  function ensureWorkplace(state) {
+    if (!state || !state.human) return null;
+    var h = state.human;
+    if (h.workplace === undefined) h.workplace = 'casino';
+    if (h.workplacePending === undefined) h.workplacePending = null;
+    if (h.workingAtOwn === undefined) h.workingAtOwn = null;
+    if (h.ownSkipShiftStartAbs === undefined) h.ownSkipShiftStartAbs = null;
+    return h;
+  }
+  function workplaceCompany(state) {
+    var h = ensureWorkplace(state);
+    if (!h || h.workplace === 'casino') return null;
+    var co = findCompany(state, h.workplace);
+    if (!co || co.bankrupt || (co.listed && !co.control)) {
+      /* sold / bankrupt / board took over: graceful fallback + notice */
+      if (co || h.workplace) {
+        logHuman(state, '💼 Your workplace company is gone or no longer yours — workplace reset to the Casino night shift.');
+        toast('💼 Workplace Reset', 'That company is sold, bankrupt, or board-run — your workplace is back to the Casino night shift.', false);
+      }
+      h.workplace = 'casino';
+      if (h.workingAtOwn && h.workingAtOwn !== 'casino') h.workingAtOwn = null;
+      return null;
+    }
+    return co;
+  }
+  function workplaceIsOwn(state) { return !!workplaceCompany(state); }
+  function ownerOnSite(state, co) {
+    if (!state || !state.human || !co) return false;
+    return state.human.workingAtOwn === co.id || co.ownerBoostDay === state.day;
+  }
+  function ownerProdFor(state, co) { return ownerOnSite(state, co) ? OWNER_PROD : 0; }
+  function applyPendingWorkplace(state) {
+    var h = ensureWorkplace(state);
+    if (h && h.workplacePending && !h.isWorkingAtCasino && !h.workingAtOwn) {
+      h.workplace = h.workplacePending;
+      h.workplacePending = null;
+      workplaceCompany(state); /* validate / fallback */
+    }
+  }
+  function setWorkplace(state, target) {
+    var h = ensureWorkplace(state);
+    if (!h) return { ok: false, error: 'No player state.' };
+    if (target !== 'casino') {
+      var co = findCompany(state, target);
+      if (!co) return { ok: false, error: 'Company not found.' };
+      if (co.bankrupt) return { ok: false, error: co.name + ' is bankrupt — you cannot work there.' };
+      if (co.listed && !co.control) return { ok: false, error: 'The board runs ' + co.name + ' now — you cannot work there.' };
+    }
+    if (h.isWorkingAtCasino || h.workingAtOwn) {
+      h.workplacePending = target;
+      return { ok: true, pending: true, message: 'Workplace switch takes effect next shift — tonight you finish where you clocked in.' };
+    }
+    h.workplace = target;
+    h.workplacePending = null;
+    return { ok: true, pending: false };
+  }
+  function ownShiftStartAbs(state) {
+    return (typeof window !== 'undefined' && typeof window.casinoShiftStartAbs === 'function')
+      ? window.casinoShiftStartAbs(state.day, state.minuteOfDay) : null;
+  }
+  function clockInOwn(state, auto) {
+    var h = ensureWorkplace(state);
+    if (!h || h.workingAtOwn || h.isWorkingAtCasino || h.inJail) return { ok: false, error: 'Cannot clock in now.' };
+    applyPendingWorkplace(state);
+    var co = workplaceCompany(state);
+    if (!co) return { ok: false, error: 'Your workplace is the Casino — pick a company first.' };
+    if (typeof window !== 'undefined' && typeof window.isCasinoShiftWindow === 'function' && !window.isCasinoShiftWindow(state.minuteOfDay)) {
+      return { ok: false, error: 'Night shift only (7:00 PM – 3:00 AM) — clock in at ' + co.name + ' during shift hours.' };
+    }
+    if (typeof window !== 'undefined' && typeof window.getActiveCasinoBetGameInfo === 'function' && window.getActiveCasinoBetGameInfo()) {
+      return { ok: false, error: 'Finish your active casino bet first — gambling locks on shift.' };
+    }
+    h.workingAtOwn = co.id;
+    h.ownSkipShiftStartAbs = null;
+    co.ownerBoostDay = state.day + 1; /* tonight's work lands in tomorrow's tick */
+    co.ownerNights = (co.ownerNights || 0) + 1;
+    logHuman(state, '💼 Clocked in at your own company ' + co.name + ' for the night shift (owner-operator, no payroll, no casino wages tonight).');
+    toast(auto ? '🔁 Auto Clock-In: ' + co.name : '💼 Clocked In: ' + co.name,
+      'You are working the night shift at your own company — you count as an expert worker with no payroll. No casino wages tonight; investing and gambling are locked, managing ' + co.name + ' is open. Shift ends 3:00 AM.', true);
+    return { ok: true, company: co };
+  }
+  function clockOutOwn(state, manual) {
+    var h = ensureWorkplace(state);
+    if (!h || !h.workingAtOwn) return { ok: false };
+    var co = findCompany(state, h.workingAtOwn);
+    h.workingAtOwn = null;
+    if (manual) {
+      h.ownSkipShiftStartAbs = ownShiftStartAbs(state);
+      /* quit before the daily tick applied the boost: no free full-day
+         boost for a token clock-in */
+      if (co && co.ownerBoostDay > state.day) co.ownerBoostDay = 0;
+      logHuman(state, '🛑 Clocked out early from ' + (co ? co.name : 'your company') + ' — investing unlocked, auto clock stays out tonight.');
+      toast('🛑 Clocked Out', 'You left ' + (co ? co.name : 'your company') + ' early. Investing is unlocked; auto clock will not fight you tonight.', true);
+    }
+    applyPendingWorkplace(state);
+    return { ok: true };
+  }
+  function ownClockInAuto() {
+    var state = G();
+    var h = ensureWorkplace(state);
+    if (!h || !h.autoClockCasino || h.workingAtOwn || h.isWorkingAtCasino || h.inJail) return false;
+    applyPendingWorkplace(state);
+    if (!workplaceIsOwn(state)) return false;
+    var startAbs = ownShiftStartAbs(state);
+    if (startAbs === null || h.ownSkipShiftStartAbs === startAbs) return false;
+    return clockInOwn(state, true).ok;
+  }
+  /* Pristine minute hook: 3 AM auto clock-out for own-company shift. */
+  function ownShiftMinuteCheck() {
+    var state = G();
+    var h = ensureWorkplace(state);
+    if (!h || !h.workingAtOwn) return false;
+    if (typeof window !== 'undefined' && typeof window.isCasinoShiftWindow === 'function' && !window.isCasinoShiftWindow(state.minuteOfDay)) {
+      var co = findCompany(state, h.workingAtOwn);
+      clockOutOwn(state, false);
+      toast('🌙 Night Shift Ended (3:00 AM)', 'Your shift at ' + (co ? co.name : 'your company') + ' ended. Investing is unlocked!' + (h.autoClockCasino ? ' Auto clock will clock you in again tonight at 7:00 PM.' : ''), true);
+      logHuman(state, '🌙 Owner-operator shift at ' + (co ? co.name : 'your company') + ' ended at 3:00 AM.');
+      return true;
+    }
+    return false;
+  }
+  /* Pristine day-step hook: jail clears, +1 Day mid-shift credits the
+     night in full, auto clock credits a skipped own-company night. */
+  function ownCompanyDayStep(fromClockWrap, minuteBeforeDayStep) {
+    var state = G();
+    var h = ensureWorkplace(state);
+    if (!h) return;
+    if (h.inJail) { h.workingAtOwn = null; return; }
+    if (h.workingAtOwn) {
+      if (!fromClockWrap) {
+        var co = findCompany(state, h.workingAtOwn);
+        if (co) co.ownerBoostDay = state.day; /* tick settling now includes tonight */
+        clockOutOwn(state, false);
+        toast('🌙 Night Shift Ended', 'The day advanced past your shift at ' + (co ? co.name : 'your company') + ' — the owner-operator boost is in today\'s numbers. Investing is unlocked!', true);
+        logHuman(state, '🌙 Owner-operator shift ended when the day advanced (boost credited).');
+      }
+      return;
+    }
+    if (!fromClockWrap && minuteBeforeDayStep >= 180 && minuteBeforeDayStep < 1140 && h.autoClockCasino) {
+      applyPendingWorkplace(state);
+      var co2 = workplaceCompany(state);
+      if (co2) {
+        co2.ownerBoostDay = state.day;
+        co2.ownerNights = (co2.ownerNights || 0) + 1;
+        h.ownSkipShiftStartAbs = null;
+        toast('🔁 Auto Shift Worked', 'Auto clock worked the skipped night shift at ' + co2.name + ' — owner-operator boost is in today\'s numbers, no casino wages. Next auto clock-in tonight at 7:00 PM.', true);
+        logHuman(state, '🔁 Auto clock worked the skipped night shift at ' + co2.name + ' (owner-operator).');
+      }
+    }
+  }
+  function ownerBoostEstimate(state, co) {
+    /* honest estimate: tomorrow's profit with owner on site vs without */
+    var saved = co.ownerBoostDay;
+    co.ownerBoostDay = 0;
+    var without = dailyEconomics(state, co);
+    co.ownerBoostDay = state.day;
+    var withOwner = dailyEconomics(state, co);
+    co.ownerBoostDay = saved;
+    return { withOwner: withOwner, without: without, delta: withOwner.profit - without.profit };
   }
 
   /* =========================================================================
@@ -38592,8 +38844,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var priceIdx = clamp(co.pricing || 1, 0.7, 1.4);
     var volume = Math.pow(priceIdx, -elast);
     var demandEff = Math.max(1, demand * clamp(volume, 0.6, 1.6));
-    /* staffing */
-    var workerProd = staffProd(co, 'workers');
+    /* staffing — owner-operator (Jesse Jan 1 2027): when the player works
+       the night shift at their own company, they count as an expert-
+       equivalent worker (1.35) with no payroll. Capacity is fixed: as
+       demand grows one owner is not enough and hiring becomes correct. */
+    var ownerProd = ownerProdFor(state, co);
+    var workerProd = staffProd(co, 'workers') + ownerProd;
     var ratio = workerProd / demandEff;
     /* Batch H: steeper staffing curve — with real wages, running skeleton
        crew must lose more revenue than it saves in payroll. */
@@ -38603,8 +38859,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     /* Batch H skill mix: bigger companies require more skilled staff.
        Expert-share shortfall (and junior-heavy crews at scale) drag
        revenue/quality/compliance; phased in on migration. */
-    var totalProdAll = staffProd(co, 'workers') + staffProd(co, 'sales') + staffProd(co, 'support');
-    var expertProdAll = 0, juniorCountAll = 0;
+    var totalProdAll = staffProd(co, 'workers') + staffProd(co, 'sales') + staffProd(co, 'support') + ownerProd;
+    var expertProdAll = ownerProd, juniorCountAll = 0;
     ['workers', 'sales', 'support'].forEach(function (r) {
       expertProdAll += ((co.staff[r] && co.staff[r].expert) || 0) * SKILLS.expert.prodMult;
       juniorCountAll += (co.staff[r] && co.staff[r].junior) || 0;
@@ -38729,7 +38985,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       salesTax: salesTax, propertyTax: propertyTax, qualityCost: qualityCost,
       complianceCost: complianceCost, entityCost: entityCost,
       accountantCost: accountantCost, legalCost: legalCost,
-      insuranceCost: insuranceCost, incomeTaxAccr: incomeTaxAccr,
+      insuranceCost: insuranceCost, insuranceBasic: insuranceBasicDaily(state, co, eco0), incomeTaxAccr: incomeTaxAccr,
+      ownerProd: ownerProd, ownerOnSite: ownerProd > 0,
       staffFactor: staffFactor, ratio: ratio, salesBoost: salesBoost,
       supportRatio: supportRatio, volume: volume,
       satFactor: satFactor, marketFactor: mktFactor, synergyRev: syn.rev,
@@ -38825,7 +39082,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
 
   var nextCompanySeq = 1;
-  function foundCompany(state, catId, name, entityType) {
+  function foundCompany(state, catId, name, entityType, opts) {
     var cat = CAT_MAP[catId];
     if (!cat) return { ok: false, error: 'Unknown category.' };
     var eraBlock = scenarioCatUnavailable(state, catId);
@@ -38852,10 +39109,22 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       entity: ent, entitySince: state.day
     };
     ensureMgmt(co, state);
+    co.insurance = { liability: 1, property: 1, workers: 0, interrupt: 0 }; /* mandatory basic */
+    if (opts && opts.ownerWork) {
+      /* Jesse Jan 1 2027: start as owner-operator with NO employees —
+         the player is the worker (night shift), zero payroll. */
+      co.staff = emptyStaff();
+      co.ownerOperated = true;
+      var h0 = ensureWorkplace(state);
+      if (h0 && !h0.isWorkingAtCasino && !h0.workingAtOwn) { h0.workplace = co.id; h0.workplacePending = null; }
+      else if (h0) h0.workplacePending = co.id;
+    }
     co.salaryV = 2; /* Batch H: founded under realistic salaries, no migration */
     co.injectedBasis = total; co.retainedEarnings = 0; co.clawHist = [];
     co.peakValuation = valuation(state, co);
-    co.staff.workers.standard = Math.max(0, demandEmployees(co) - Math.round((co.staff.workers.expert || 0) * SKILLS.expert.prodMult)); /* Batch H keep expert mix */
+    if (!(opts && opts.ownerWork)) {
+      co.staff.workers.standard = Math.max(0, demandEmployees(co) - Math.round((co.staff.workers.expert || 0) * SKILLS.expert.prodMult)); /* Batch H keep expert mix */
+    }
     ensureCompanies(state).push(co);
     achFlag(state, 'founder');
     pushEvent(state, co, 'You founded ' + clean + ' (' + cat.name + ', ' + ENTITIES[ent].name + ') with a ' + cat.tiers[0] + '.', true, true);
@@ -38882,7 +39151,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
     refreshControl(state, co);
     if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
-    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash (you have ' + fmtMoney(state.human.cash, 0) + ').' };
+    amount = clampDisplayed(amount, num(state.human.cash));
+    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash (you have ' + fmtCash(state.human.cash) + ').' };
     state.human.cash = r2(state.human.cash - amount);
     co.treasury = r2(co.treasury + amount);
     co.totalInvested += amount;
@@ -38890,8 +39160,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.injectedBasis = r2(co.injectedBasis + amount);
     offsetClaw(co, amount);
     if (co.treasury - (co.taxDebt || 0) >= 0) co.negDays = 0;
-    logHuman(state, '🏢 Injected ' + fmtMoney(amount, 0) + ' into ' + co.name + '.');
-    return { ok: true };
+    logHuman(state, '🏢 Injected ' + fmtExact(amount) + ' into ' + co.name + '.');
+    return { ok: true, amount: amount };
   }
   function ownerDraw(state, co, amount) {
     ensureMgmt(co, state);
@@ -38901,8 +39171,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var hRef = holdcoOf(state);
     if (hRef && hRef.listed && inHoldco(state, co)) return { ok: false, error: 'Subsidiaries of a public holding company pay dividends up, not owner draws.' };
     /* equity only: borrowed/tax/interco money is not the owner's to take */
-    var maxDraw = Math.max(0, Math.floor(co.treasury - (co.debt || 0) - (co.taxDebt || 0) - (co.intercoDebt || 0)));
-    if (amount > maxDraw) return { ok: false, error: 'You can draw at most ' + fmtMoney(maxDraw, 0) + ' of equity (treasury minus debt, tax debt and intercompany loans). Repay debt first to draw more.' };
+    var equity = co.treasury - (co.debt || 0) - (co.taxDebt || 0) - (co.intercoDebt || 0);
+    amount = clampDisplayed(amount, equity);
+    var maxDraw = Math.max(0, Math.floor(equity));
+    if (amount > equity) return { ok: false, error: 'You can draw at most ' + fmtMoney(maxDraw, 0) + ' of equity (treasury minus debt, tax debt and intercompany loans). Repay debt first to draw more.' };
     co.treasury = r2(co.treasury - amount);
     state.human.cash = r2(state.human.cash + amount);
     co.totalDrawn += amount;
@@ -38921,7 +39193,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       /* retained-earnings portion is a real dividend: taxed */
       if (fromRetained > 0) state.human.taxLedger.ordinaryIncome = num(state.human.taxLedger.ordinaryIncome) + fromRetained;
     }
-    logHuman(state, '🏢 Drew ' + fmtMoney(amount, 0) + ' from ' + co.name + (entityOf(co).passThrough ? ' (profit already taxed quarterly).' : ' (dividend above basis taxed as income).'));
+    logHuman(state, '🏢 Drew ' + fmtExact(amount) + ' from ' + co.name + (entityOf(co).passThrough ? ' (profit already taxed quarterly).' : ' (dividend above basis taxed as income).'));
     return { ok: true };
   }
   function takeLoan(state, co, amount) {
@@ -38930,19 +39202,22 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     refreshControl(state, co);
     if (co.listed && !co.control) return { ok: false, error: 'You no longer control this company.' };
     var limit = loanLimit(state, co);
-    if (co.debt + amount > limit) return { ok: false, error: 'Loan limit is ' + fmtMoney(limit, 0) + ' (current debt ' + fmtMoney(co.debt, 0) + ').' };
+    amount = clampDisplayed(amount, limit - num(co.debt));
+    if (co.debt + amount > limit) return { ok: false, error: 'Loan limit is ' + fmtMoney(limit, 0) + ' (current debt ' + fmtExact(co.debt) + ').' };
     co.debt = r2(co.debt + amount);
     co.treasury = r2(co.treasury + amount);
     if (co.treasury - (co.taxDebt || 0) >= 0) co.negDays = 0;
-    logHuman(state, '🏢 ' + co.name + ' borrowed ' + fmtMoney(amount, 0) + ' at ' + loanApr(state, co).toFixed(1) + '% APR.');
+    logHuman(state, '🏢 ' + co.name + ' borrowed ' + fmtExact(amount) + ' at ' + loanApr(state, co).toFixed(1) + '% APR.');
     return { ok: true };
   }
   function repayLoan(state, co, amount) {
-    amount = Math.min(Math.floor(num(amount)), Math.floor(co.debt), Math.floor(Math.max(0, co.treasury)));
+    var cap = Math.min(num(co.debt), Math.max(0, num(co.treasury)));
+    amount = clampDisplayed(Math.floor(num(amount)), cap);
+    if (amount > cap) amount = Math.floor(cap);
     if (amount <= 0) return { ok: false, error: 'Nothing to repay from treasury.' };
     co.debt = r2(co.debt - amount);
     co.treasury = r2(co.treasury - amount);
-    logHuman(state, '🏢 ' + co.name + ' repaid ' + fmtMoney(amount, 0) + ' of debt.');
+    logHuman(state, '🏢 ' + co.name + ' repaid ' + fmtExact(amount) + ' of debt.');
     return { ok: true, amount: amount };
   }
   function hireManager(state, co, tierId, delta) {
@@ -39195,7 +39470,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var st = findStock(state, co.ticker);
     if (!st) return { ok: false, error: 'Listing not found.' };
     if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
-    if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtMoney(co.treasury, 0) + '.' };
+    amount = clampDisplayed(amount, num(co.treasury));
+    if (co.treasury < amount) return { ok: false, error: 'Treasury only has ' + fmtCash(co.treasury) + '.' };
     var floatShares = co.sharesOut - playerShares(state, co);
     var shares = Math.min(floatShares, Math.floor(amount / st.price));
     if (shares <= 0) return { ok: false, error: 'No public float available to buy back.' };
@@ -39462,8 +39738,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureMgmt(co, state);
     var blk = controlBlock(co, state); if (blk) return { ok: false, error: blk };
     if (!INSURANCE_LINES[line]) return { ok: false, error: 'Unknown insurance line.' };
+    if ((line === 'liability' || line === 'property') && Math.round(num(level)) < 1) {
+      return { ok: false, error: 'Basic ' + line + ' insurance is required for every business — you cannot cancel below Basic.' };
+    }
     var from = effInsurance(state, co, line);
-    co.insurance[line] = clamp(Math.round(num(level)), 0, 3);
+    co.insurance[line] = clamp(Math.round(num(level)), (line === 'liability' || line === 'property') ? 1 : 0, 3);
     var effDay = setPending(state, co, 'ins:' + line, from, co.insurance[line]);
     return { ok: true, line: line, level: co.insurance[line], effectiveDay: effDay };
   }
@@ -39562,6 +39841,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function insurancePayout(state, co, line, loss) {
     if (!line) return 0;
+    if ((line === 'liability' || line === 'property') && (co.insLapseDays || 0) >= 14) return 0; /* lapsed */
     var lvl = effInsurance(state, co, line);
     if (!lvl) return 0;
     var frac = INS_COVER_FRAC[lvl];
@@ -40210,6 +40490,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       }
     }
     ensureBugfixFields(co);
+    /* mandatory-insurance lapse escalation (treasury underwater) */
+    if (co.treasury < 0) {
+      co.insLapseDays = (co.insLapseDays || 0) + 1;
+      if (co.insLapseDays === 7) pushEvent(state, co, '🛡️ Insurance premiums are past due at ' + co.name + ' — late fines (2x basic premium) now apply. Fund the treasury!', false, true);
+      if (co.insLapseDays === 14) pushEvent(state, co, '🛡️ ' + co.name + ' insurance LAPSED — liability/property claims are now UNPAID until the treasury is back above water!', false, true);
+    } else if (co.insLapseDays > 0) {
+      if (co.insLapseDays >= 7) pushEvent(state, co, '🛡️ ' + co.name + ' insurance reinstated — premiums current again.', true, false);
+      co.insLapseDays = 0;
+    }
     co.retainedEarnings = r2(co.retainedEarnings + net);
     co.profitHist.push(net);
     if (co.profitHist.length > 120) co.profitHist.shift();
@@ -40531,6 +40820,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var base = Math.max(cat.entry, assetValue(co));
     var assets = Math.round(base * scaleMult * rng.range(0.8, 1.25));
     return {
+      ownerOperated: assets < Math.max(150000, cat.entry * 20),
       id: 'rv' + state.day + '_' + Math.floor(rng.next() * 1e9),
       name: rivalName(rng, cat, taken || {}),
       assets: assets,
@@ -40844,7 +41134,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.rivals.forEach(function (r) { taken[r.name] = 1; });
     co.rivals = co.rivals.filter(function (r) {
       var inWar = co.priceWar && co.priceWar.rivalId === r.id;
-      var g = (r.health - 50) / 100 * 0.0006 + (r.posture === 'brand' ? 0.0002 : 0) - (inWar ? 0.0015 : 0);
+      /* AI parity (Jesse Jan 1 2027): small rivals are owner-operated —
+         owner is the worker, zero payroll, leaner growth; past the size
+         cap they must hire like the player. All rivals pay mandatory
+         basic liability + property premiums (in rivalDailyProfit). */
+      r.ownerOperated = !r.listed && r.assets < Math.max(150000, cat.entry * 20);
+      var g = (r.health - 50) / 100 * 0.0006 + (r.posture === 'brand' ? 0.0002 : 0) - (inWar ? 0.0015 : 0)
+        + (r.ownerOperated ? 0.00035 : 0);
       r.assets = Math.max(Math.round(cat.entry * 0.2), Math.round(r.assets * (1 + g + rng.normal(0, 0.002))));
       r.health = clamp(r.health + (55 - r.health) * 0.005 + rng.normal(0, 0.15) - (inWar ? 0.08 : 0), 0, 100);
       r.brand = clamp(r.brand * 0.999 + (r.posture === 'brand' ? 0.02 : 0), 0, 100);
@@ -41533,7 +41829,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var debtAmt = Math.round(Math.min(total * clamp(num(debtFrac, 60), 0, 90) / 100, maxNewDebt));
     var cashAmt = total - debtAmt;
     if (num(state.human.cash) < cashAmt) {
-      return { ok: false, error: 'Buyout needs ' + fmtMoney(total, 0) + ' total; lenders cover ' + fmtMoney(debtAmt, 0) + ', so you need ' + fmtMoney(cashAmt, 0) + ' cash (you have ' + fmtMoney(state.human.cash, 0) + '). Raise the premium is not the answer — raise cash or wait for profits to support more debt.' };
+      return { ok: false, error: 'Buyout needs ' + fmtMoney(total, 0) + ' total; lenders cover ' + fmtMoney(debtAmt, 0) + ', so you need ' + fmtMoney(cashAmt, 0) + ' cash (you have ' + fmtCash(state.human.cash) + '). Raise the premium is not the answer — raise cash or wait for profits to support more debt.' };
     }
     var acceptProb = clamp(0.3 + premium / 100 * 0.9, 0.3, 0.97);
     if (rng.next() >= acceptProb) {
@@ -42470,6 +42766,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!f) return { ok: false, error: 'No fund running.' };
     amount = Math.floor(num(amount));
     if (amount <= 0) return { ok: false, error: 'Enter an amount above $0.' };
+    amount = clampDisplayed(amount, num(state.human.cash));
     if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
     state.human.cash = r2(state.human.cash - amount);
     f.playerUnits += amount / f.unitPrice;
@@ -42520,6 +42817,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!offer) return { ok: false, error: 'Unknown fund.' };
     amount = Math.floor(num(amount));
     if (amount < offer.min) return { ok: false, error: offer.name + ' minimum is ' + fmtMoney(offer.min, 0) + '.' };
+    amount = clampDisplayed(amount, num(state.human.cash));
     if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
     state.human.cash = r2(state.human.cash - amount);
     var pos = null;
@@ -42707,6 +43005,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var st = stockByTicker(state, c.ticker);
     var minSpend = Math.max(25000, (st ? st.mktCap : 0) * 0.0004);
     if (spend < minSpend) return { ok: false, error: 'A credible proxy solicitation here costs at least ' + fmtCompact(minSpend) + '.' };
+    spend = clampDisplayed(spend, num(state.human.cash));
     if (num(state.human.cash) < spend) return { ok: false, error: 'Not enough cash for the campaign.' };
     state.human.cash = r2(state.human.cash - spend);
     c.spent = r2(c.spent + spend);
@@ -42997,6 +43296,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var m = ensureMoney(state);
     amount = Math.floor(num(amount));
     if (amount < 10000) return { ok: false, error: 'Meaningful donations start at $10,000.' };
+    amount = clampDisplayed(amount, num(state.human.cash));
     if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
     state.human.cash = r2(state.human.cash - amount);
     var gain = clamp(Math.log10(amount / 10000 + 1) * 14 * (1 + eduLobbyBoost(state)), 2, 30); /* Batch F law degree */
@@ -44248,7 +44548,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (nw < def.unlockNW) return { ok: false, error: def.name + ' unlocks at ' + fmtCompact(def.unlockNW) + ' net worth (you are at ' + fmtCompact(nw) + '). Rich first, toys second.' };
     var price = def.price;
     if (rng) price = Math.round(def.price * rng.range(0.93, 1.07)); /* negotiation variance */
-    if (num(state.human.cash) < price) return { ok: false, error: 'You need ' + fmtMoney(price, 0) + ' cash for the ' + def.name + ' (you have ' + fmtMoney(state.human.cash, 0) + '). Net worth is not cash — sell something or draw a dividend.' };
+    if (num(state.human.cash) < price) return { ok: false, error: 'You need ' + fmtMoney(price, 0) + ' cash for the ' + def.name + ' (you have ' + fmtCash(state.human.cash) + '). Net worth is not cash — sell something or draw a dividend.' };
     var eg = ensureEndgame(state);
     if (eg.lifestyle.assets.length >= 40) return { ok: false, error: 'Your staff can only manage 40 trophy assets. Sell something first.' };
     var owned = eg.lifestyle.assets.filter(function (a) { return a.kind === kind; }).length;
@@ -44321,7 +44621,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!f) return { ok: false, error: 'Found your foundation first.' };
     amount = Math.floor(num(amount));
     if (amount < 1000) return { ok: false, error: 'Donations start at $1,000.' };
-    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash (you have ' + fmtMoney(state.human.cash, 0) + ').' };
+    amount = clampDisplayed(amount, num(state.human.cash));
+    if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash (you have ' + fmtCash(state.human.cash) + ').' };
     var eg = ensureEndgame(state);
     state.human.cash = r2(state.human.cash - amount);
     eg.foundation.endowment = r2(eg.foundation.endowment + amount);
@@ -44403,7 +44704,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var eg = ensureEndgame(state);
     var due = Math.max(0, ESTATE_PLANS[lvl].cost - num(eg.legacy.estatePaid));
     if (due > 0 && num(state.human.cash) < due)
-      return { ok: false, error: ESTATE_PLANS[lvl].name + ' costs ' + fmtMoney(due, 0) + ' more in legal fees (you have ' + fmtMoney(state.human.cash, 0) + ').' };
+      return { ok: false, error: ESTATE_PLANS[lvl].name + ' costs ' + fmtMoney(due, 0) + ' more in legal fees (you have ' + fmtCash(state.human.cash) + ').' };
     if (due > 0) { state.human.cash = r2(state.human.cash - due); eg.legacy.estatePaid = r2(num(eg.legacy.estatePaid) + due); }
     eg.legacy.estatePlan = lvl;
     endgameEvent(state, '📜 Estate plan: ' + ESTATE_PLANS[lvl].name + (due ? ' (-' + fmtCompact(due) + ' legal)' : '') +
@@ -45481,11 +45782,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 
   /* ---------- listed rival companies ---------- */
   var RIVAL_CEO_NAMES = ['Marcus Vale', 'Priya Nair', 'Tom Beckett', 'Lena Ortiz', 'Victor Chen', 'Sara Lindqvist', 'Omar Haddad', 'Grace Liu', 'Hank Mercer', 'Ivy Zhao'];
+  function rivalInsuranceDaily(co, r) {
+    var risk = DISASTER_RISK[co.catId] || 1;
+    return Math.max(1.5 * risk, r.assets * 0.00004 * risk) + Math.max(1.0 * risk, r.assets * 0.004 / 365 * risk);
+  }
   function rivalDailyProfit(state, co, r) {
     var cat = CAT_MAP[co.catId];
     if (!cat) return 0;
     var postureF = r.posture === 'quality' ? 1.08 : r.posture === 'price' ? 0.92 : r.posture === 'brand' ? 1.03 : 1;
-    return r.assets * catRoi(cat) / 365 * clamp(r.health / 60, 0.35, 1.45) * postureF * eraCatFactor(state, cat);
+    return r.assets * catRoi(cat) / 365 * clamp(r.health / 60, 0.35, 1.45) * postureF * eraCatFactor(state, cat)
+      - rivalInsuranceDaily(co, r); /* mandatory basic liability + property */
   }
   function rivalFundamental(state, co, r) {
     return rivalValuation(r) + Math.max(0, num(r.treasury));
@@ -46193,6 +46499,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!kid) return { ok: false, error: 'No such child.' };
     amount = Math.floor(num(amount));
     if (amount < 1000) return { ok: false, error: 'Minimum $1,000.' };
+    amount = clampDisplayed(amount, num(state.human.cash));
     if (num(state.human.cash) < amount) return { ok: false, error: 'Not enough cash.' };
     state.human.cash = r2(state.human.cash - amount);
     kid.eduFund = r2(kid.eduFund + amount);
@@ -48823,10 +49130,60 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (typeof window !== 'undefined' && typeof window.showToast === 'function') window.showToast(title, msg, good !== false);
   }
   function shiftGate() {
+    var state = G();
+    var h = state && ensureWorkplace(state);
+    if (h && h.workingAtOwn) {
+      /* On your own company's shift: managing THAT company is the job;
+         everything else waits until 3:00 AM. */
+      if (ui.mode === 'dash' && ui.coId === h.workingAtOwn) return true;
+      var co = findCompany(state, h.workingAtOwn);
+      toast('💼 Working at ' + (co ? co.name : 'Your Company'), 'You are on shift at your own company — managing it is open, other money moves wait until 3:00 AM (or clock out early in the Job app).', false);
+      return false;
+    }
     if (typeof window !== 'undefined' && typeof window.checkNotWorkingAtCasinoForInvesting === 'function') {
       return window.checkNotWorkingAtCasinoForInvesting();
     }
     return true;
+  }
+  /* Workplace picker for the Job app + Casino desk (pristine injection). */
+  function workplaceHtml() {
+    var state = G();
+    if (!state || !state.human) return '';
+    var h = ensureWorkplace(state);
+    applyPendingWorkplace(state);
+    var co = workplaceCompany(state);
+    var casinoWage = (typeof window !== 'undefined' && typeof window.getCasinoDailyWage === 'function')
+      ? window.getCasinoDailyWage(h.workExpDays || 0) : 80;
+    var companies = ensureCompanies(state).filter(function (c) { return !c.bankrupt && !(c.listed && !c.control); });
+    var btn = function (target, label, active) {
+      return '<button type="button" onclick="__coAction.setWorkplace(\'' + target + '\')" class="px-3 py-2 rounded-lg font-bold text-[11px] ' +
+        (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white border border-[#24282D]') + '" style="min-height:44px">' + label + '</button>';
+    };
+    var htm = '<div class="w-full min-w-0 flex flex-col gap-2 p-2.5 rounded-xl bg-[#141820] border border-[#242A34]">' +
+      '<div class="text-[11px] leading-snug text-[#8A919E]"><strong class="text-white">🏢 Where do you work tonight?</strong> ' +
+      (co
+        ? 'Work at <strong class="text-white">' + esc(co.name) + '</strong> instead of the casino — no casino wages, you count as an expert worker with no payroll (a new company needs no employees while you work there).'
+        : 'Casino night shift pays <strong class="text-white">' + fmtMoney(casinoWage, 0) + '/day</strong>. Or work at your own company: no casino wages, but you are an expert worker with no payroll.') +
+      (h.workplacePending ? ' <span class="text-amber-300">Switch takes effect next shift.</span>' : '') + '</div>' +
+      '<div class="flex flex-wrap gap-1.5">' + btn('casino', '🎰 Casino (' + fmtMoney(casinoWage, 0) + '/day)', !co && h.workplacePending !== 'casino' ? true : h.workplace === 'casino' && !h.workplacePending) +
+      companies.map(function (c) {
+        var est = ownerBoostEstimate(state, c);
+        var active = (h.workplacePending || h.workplace) === c.id;
+        return btn(c.id, '🏢 ' + esc(c.name) + ' (' + (est.delta >= 0 ? '+' : '') + fmtMoney(est.delta, 0) + '/day est.)', active);
+      }).join('') + '</div>';
+    if (co) {
+      var est2 = ownerBoostEstimate(state, co);
+      htm += '<div class="text-[11px] text-[#8A919E]">Owner-operator estimate at ' + esc(co.name) + ': <strong class="text-[#00C805]">' +
+        (est2.delta >= 0 ? '+' : '') + fmtMoney(est2.delta, 0) + '/day</strong> vs not working there (casino pays ' + fmtMoney(casinoWage, 0) +
+        '/day). One owner covers a small company; as demand grows you will need employees.</div>' +
+        '<button type="button" onclick="__coAction.clockOwn()" class="px-3.5 py-2 rounded-xl font-extrabold text-xs ' +
+        (h.workingAtOwn ? 'bg-[#FF5000] text-white' : 'bg-[#00C805] text-black') + '" style="min-height:44px">' +
+        (h.workingAtOwn ? '🛑 Clock Out of ' + esc(co.name) : '💼 Clock In at ' + esc(co.name) + ' (7 PM – 3 AM)') + '</button>';
+    }
+    if (!companies.length) {
+      htm += '<div class="text-[11px] text-[#8A919E]">Found a company (Company app) and you can work there yourself — no employees needed yet.</div>';
+    }
+    return htm + '</div>';
   }
   function afterAction() {
     var state = G();
@@ -48975,7 +49332,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '<div class="flex flex-col gap-1"><span class="text-[11px] text-[#8A919E] font-bold">COMPANY TYPE</span>' +
       '<div class="flex gap-1 flex-wrap">' + entityButtons + '</div>' +
       '<p class="text-[11px] text-[#8A919E]">' + ENTITIES[ent].blurb + '</p></div>' +
-      '<div class="text-xs text-[#8A919E]">You start with a <b class="text-white">' + esc(cat.tiers[0]) + '</b> and a full crew. Founding cost <b class="text-white">' + fmtMoney(total, 0) + '</b> (' + fmtMoney(cat.entry, 0) + ' setup + working capital' + (ENTITIES[ent].formCost !== ENTITIES.llc.formCost ? ' + formation adjustment' : '') + '). ' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk · your cash: <span data-co-live="cash">' + fmtMoney(state.human.cash, 0) + '</span></div>' +
+      '<label class="flex items-start gap-2 text-[11px] text-[#8A919E] font-bold"><input id="coFoundOwnerWork" type="checkbox" class="mt-0.5" style="width:20px;height:20px" />' +
+      '<span><b class="text-white">Work here yourself — no employees needed yet.</b> You are the worker on the night shift (instead of the casino): zero payroll, zero employees. Hire staff as demand grows; if you stop working there with no staff, nobody runs it.</span></label>' +
+      '<div class="text-[11px] text-[#8A919E]">🛡️ Basic liability + property insurance is <b class="text-white">required</b> for every business — auto-enrolled, about <b class="text-white">' +
+      fmtMoney(basicLiabilityDaily({ catId: cat.id }, 0) + basicPropertyDaily({ catId: cat.id, tiers: [1, 0, 0, 0, 0, 0, 0] }), 0) +
+      '/day</b> to start (scales with revenue, assets and risk; in the P&amp;L).</div>' +
+      '<div class="text-xs text-[#8A919E]">You start with a <b class="text-white">' + esc(cat.tiers[0]) + '</b> and a full crew (or just you, above). Founding cost <b class="text-white">' + fmtMoney(total, 0) + '</b> (' + fmtMoney(cat.entry, 0) + ' setup + working capital' + (ENTITIES[ent].formCost !== ENTITIES.llc.formCost ? ' + formation adjustment' : '') + '). ' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk · your cash: <span data-co-live="cash">' + fmtCash(state.human.cash) + '</span></div>' +
       '<div class="flex flex-col gap-1"><div class="text-[11px] text-[#8A919E] font-bold">GROWTH LADDER</div>' + ladder + '</div>' +
       '<button type="button" onclick="__coAction.found()" class="px-4 py-3 rounded-lg bg-[#00C805] hover:bg-[#00E006] text-black font-extrabold text-sm" style="min-height:44px">Found Company — ' + fmtMoney(total, 0) + '</button></div>';
   }
@@ -49048,7 +49410,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     h += '</div>';
     /* treasury actions */
     h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-white">Treasury & Loans</div>' +
-      '<div class="text-[11px] text-[#8A919E]">Your cash: <span data-co-live="cash">' + fmtMoney(state.human.cash, 0) + '</span> · loan limit ' + fmtCompact(loanLimit(state, co)) + ' at ' + loanApr(state, co).toFixed(1) + '% APR</div>' +
+      '<div class="text-[11px] text-[#8A919E]">Your cash: <span data-co-live="cash">' + fmtCash(state.human.cash) + '</span> · treasury ' + fmtCash(co.treasury) + ' · debt ' + fmtCash(co.debt) + '</div>' +
+      '<div class="text-[11px] text-[#8A919E]">loan limit ' + fmtMoney(loanLimit(state, co), 0) + ' at ' + loanApr(state, co).toFixed(1) + '% APR</div>' +
       '<div class="flex gap-2 co-amt-row"><input id="coAmount" type="number" min="0" step="100" value="10000" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" aria-label="Amount" />' +
       [1000, 10000, 100000].map(function (a) { return '<button type="button" onclick="__coAction.setAmt(' + a + ')" class="px-2 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-[11px] co-chip" style="min-height:44px">' + fmtCompact(a) + '</button>'; }).join('') + '</div>' +
       '<div class="grid grid-cols-2 gap-2">' +
@@ -49163,7 +49526,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       statBox('MORALE', Math.round(co.morale) + ' / 100', 'morale', co.morale >= 60 ? 'text-[#00C805]' : co.morale >= 40 ? 'text-[#fbbf24]' : 'text-[#ff6b6b]') +
       statBox('PAYROLL / DAY', fmtCompact(eco.payroll + eco.mgrSalaries), 'payroll') +
       '</div>' +
-      (workers < demand * 0.9 ? '<p class="text-[11px] text-[#fbbf24]">⚠️ Understaffed: ' + workers + ' workers for ' + demand + ' needed — revenue is suffering. Hire below.</p>' : '') +
+      (state.human.workingAtOwn === co.id || state.human.workplace === co.id
+        ? '<div class="flex items-center justify-between gap-2 bg-[#0d3a1a] rounded-lg px-3 py-2"><span class="text-xs font-extrabold text-white">👤 Owner (you)</span>' +
+          '<span class="text-[11px] text-[#9fd8a8]">' + (state.human.workingAtOwn === co.id ? 'On shift now — expert worker, no payroll' : 'Works here tonight — expert worker, no payroll') + '</span></div>' : '') +
+      (workers === 0 && state.human.workplace !== co.id && state.human.workingAtOwn !== co.id
+        ? '<p class="text-[11px] text-[#ff6b6b]">⚠️ Nobody is running this company — no employees and you do not work here. Revenue stalls until you hire staff or work here yourself (Job app).</p>'
+        : (workers + (eco.ownerOnSite || state.human.workplace === co.id ? OWNER_PROD : 0) < demand * 0.9
+          ? '<p class="text-[11px] text-[#fbbf24]">⚠️ Understaffed: ' + workers + ' workers' + (state.human.workplace === co.id ? ' + you' : '') + ' for ' + demand + ' needed — revenue is suffering. Hire below.</p>' : '')) +
+      (workers === 0 && state.human.workplace === co.id && demand > 4
+        ? '<p class="text-[11px] text-[#fbbf24]">⚠️ You cannot run this alone anymore — demand is ' + demand + ' workers and one owner covers about 1 expert. Hire employees.</p>' : '') +
       (eco.skillShortfall > 0.01 ? '<p class="text-[11px] text-[#fbbf24]">⚠️ Under-skilled for this size: experts are ' + Math.round(eco.expertShare * 100) + '% of crew strength, this company needs ~' + Math.round(eco.reqExpertShare * 100) + '%. Bigger companies require more skilled staff — revenue, quality and satisfaction drag until you hire/train experts.</p>' : '') +
       (co.salaryPhaseUntil && state.day < co.salaryPhaseUntil ? '<p class="text-[11px] text-[#8A919E]">💼 Realistic salaries are phasing in (full market rates by day ' + co.salaryPhaseUntil + ').</p>' : '') +
       stepperRow('Pay level', Math.round(co.wageAdj * 100) + '% of market wage (' + fmtMoney(eco.marketWage, 0) + '/day avg)' + (co.union && co.union.contract ? ' · union floor ' + Math.round(co.union.wageFloor * 100) + '%' : ''),
@@ -49287,10 +49658,23 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '<button type="button" onclick="__coAction.stance(\'aggressive\')" class="px-3 py-2 rounded-lg font-bold text-[11px] ' + (co.taxStance === 'aggressive' ? 'bg-[#fbbf24] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">Aggressive (-15% tax, audit risk!)</button></div></div>';
     /* insurance */
     h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🛡️ Insurance</div>' +
-      '<p class="text-[11px] text-[#8A919E]">Premiums now ' + fmtMoney(eco.insuranceCost, 0) + '/day. Coverage pays 50/75/90% of a covered loss (5% deductible). Claims raise premiums.</p>';
+      '<p class="text-[11px] text-[#8A919E]">Premiums now ' + fmtMoney(eco.insuranceCost, 0) + '/day (mandatory basic liability + property: ' + fmtMoney(eco.insuranceBasic, 0) +
+      '/day). Basic pays 50% of a covered loss, Standard 75%, Premium 90% (5% deductible, min $250). Claims raise premiums. ' +
+      'Basic liability covers customer injury/third-party claims; basic property covers fire/theft/damage to premises and equipment — at basic limits only.</p>' +
+      ((co.insLapseDays || 0) >= 14
+        ? '<p class="text-[11px] text-[#ff6b6b] font-bold">🛡️ COVERAGE LAPSED — premiums past due ' + co.insLapseDays + ' days. Liability/property claims are UNPAID until the treasury is back above water.</p>'
+        : (co.insLapseDays || 0) >= 7
+          ? '<p class="text-[11px] text-[#fbbf24] font-bold">🛡️ Premiums past due ' + co.insLapseDays + ' days — late fines apply; coverage lapses at 14 days. Fund the treasury.</p>' : '');
     Object.keys(INSURANCE_LINES).forEach(function (line) {
-      h += '<div class="text-[11px] text-[#8A919E] font-bold">' + INSURANCE_LINES[line].name.toUpperCase() + ' — ' + INSURANCE_LINES[line].blurb + '</div>' +
-        levelButtons(co.insurance[line], INS_LEVELS, 'insurance', line);
+      var required = (line === 'liability' || line === 'property');
+      h += '<div class="text-[11px] text-[#8A919E] font-bold">' + INSURANCE_LINES[line].name.toUpperCase() + (required ? ' — REQUIRED (basic minimum)' : '') + ' — ' + INSURANCE_LINES[line].blurb + '</div>' +
+        (required
+          ? '<div class="flex gap-1 flex-wrap">' + [1, 2, 3].map(function (i) {
+              var active = co.insurance[line] === i;
+              return '<button type="button" onclick="__coAction.insurance(\'' + line + '\',' + i + ')" class="px-2 py-2 rounded-lg font-bold text-[11px] ' +
+                (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px">' + INS_LEVELS[i] + '</button>';
+            }).join('') + '</div>'
+          : levelButtons(co.insurance[line], INS_LEVELS, 'insurance', line));
     });
     h += '</div>';
     h += lboHtml(state, co);
@@ -49386,7 +49770,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white">' + esc(r.name) +
         (r.listed ? ' <span class="px-2 py-0.5 rounded-full bg-[#0d2a3a] text-[#38bdf8] text-[10px] font-bold">PUBLIC ' + esc(r.ticker) + '</span>' : '') + '</span>' +
         '<span class="co-price text-sm font-extrabold text-white">' + Math.round(share * 100) + '%</span></div>' +
-        '<div class="text-[11px] text-[#8A919E]">' + esc(r.posture) + ' strategy · price ' + Math.round(r.price * 100) + '% · quality ' + r.quality.toFixed(1) + '/3 · ' +
+        '<div class="text-[11px] text-[#8A919E]">' + (r.ownerOperated && !r.listed ? '👤 Owner-operated · ' : '') + esc(r.posture) + ' strategy · price ' + Math.round(r.price * 100) + '% · quality ' + r.quality.toFixed(1) + '/3 · ' +
         '★ ' + (1 + r.sat / 25).toFixed(1) + ' · health ' + Math.round(r.health) + ' · HQ ' + esc(PLACE_MAP[r.city] ? PLACE_MAP[r.city].name : r.city) +
         ' · value ~' + fmtCompact(val) +
         (rst ? '<br>📈 ' + esc(r.ticker) + ' ' + fmtMoney(rst.price) + ' · cap ' + fmtCompact(rst.mktCap) + ' · CEO ' + esc(r.ceoName || '') + ' · div ' + (r.divPayoutPct || 0) + '% payout' +
@@ -49864,7 +50248,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">LEVERAGE (1–3×)<input id="mgFundLev" type="number" min="1" max="3" step="0.25" value="1.5" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
         '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">MGMT FEE % (0–3)<input id="mgFundMgmt" type="number" min="0" max="3" step="0.25" value="2" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
         '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">PERF FEE % (0–30)<input id="mgFundPerf" type="number" min="0" max="30" step="1" value="20" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label></div>' +
-        '<p class="text-[11px] text-[#8A919E]">Your cash: ' + fmtMoney(state.human.cash, 0) + ' · seed locked 90 days · greedy fees scare LPs away.</p>' +
+        '<p class="text-[11px] text-[#8A919E]">Your cash: ' + fmtCash(state.human.cash) + ' · seed locked 90 days · greedy fees scare LPs away.</p>' +
         '<button type="button" onclick="__coAction.launchFund()" class="px-4 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-sm" style="min-height:44px">📈 Launch Fund</button></div>';
     } else {
       var aum = fundAum(f);
@@ -49947,7 +50331,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     var targets = activistTargets(state);
     h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">🎯 Vulnerable Targets</div>' +
-      '<p class="text-[11px] text-[#8A919E]">Weak returns, heavy debt, cheap vs intrinsic value. Pick a demand, then buy a stake. Past 5% you must disclose (13D) — the stock usually pops. Your cash: ' + fmtMoney(state.human.cash, 0) + '</p>' +
+      '<p class="text-[11px] text-[#8A919E]">Weak returns, heavy debt, cheap vs intrinsic value. Pick a demand, then buy a stake. Past 5% you must disclose (13D) — the stock usually pops. Your cash: ' + fmtCash(state.human.cash) + '</p>' +
       '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">DEMAND<select id="mgDemand" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px">' +
       Object.keys(ACTIVIST_DEMANDS).map(function (k) { return '<option value="' + k + '">' + ACTIVIST_DEMANDS[k].name + ' — ' + ACTIVIST_DEMANDS[k].blurb + '</option>'; }).join('') + '</select></label>' +
       '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">STAKE TO BUILD (%)<input id="mgStakePct" type="number" min="0.5" max="20" step="0.5" value="6" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>';
@@ -50325,7 +50709,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         : '<p class="text-[11px] text-[#8A919E]">Toys count in net worth at current value; upkeep is deducted from cash daily. Real estate and art tend to appreciate; yachts, jets and cars depreciate. Status perks: LP raise ease +' +
           Math.round(fx.lpRaiseBoost * 100) + ' pts, lobbying gain +' + Math.round(fx.lobbyGainBoost * 100) +
           '%, rival buyout bids +' + Math.round(fx.rivalBidPremium * 100) + '%.</p>') +
-      '<p class="text-[11px] text-[#8A919E]">Your cash: ' + fmtMoney(state.human.cash, 0) + '</p></div>';
+      '<p class="text-[11px] text-[#8A919E]">Your cash: ' + fmtCash(state.human.cash) + '</p></div>';
     if (eg.lifestyle.assets.length) {
       h += '<div class="rh-card p-4 flex flex-col gap-2"><div class="text-sm font-extrabold text-[#111111]">Your Toys</div>';
       eg.lifestyle.assets.forEach(function (a) {
@@ -50430,7 +50814,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '<p class="text-[11px] text-[#8A919E]">Endow it once, and it invests and grants forever: 5% of the endowment pays out yearly, ' +
         'grants build impact, milestones put your name on buildings, and goodwill shields your companies from protests. ' +
         'Donations are deducted against this year\'s income (worth up to 30% at tax time) — but the money leaves your net worth for good. ' +
-        'Requires $1.00M net worth; your cash: ' + fmtMoney(state.human.cash, 0) + '.</p>' +
+        'Requires $1.00M net worth; your cash: ' + fmtCash(state.human.cash) + '.</p>' +
         '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">FOUNDATION NAME<input id="egFoundName" type="text" maxlength="48" value="The Pham Foundation" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px" /></label>' +
         '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">MISSION<select id="egMission" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px">' +
         Object.keys(FOUNDATION_MISSIONS).map(function (k) {
@@ -50458,7 +50842,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '<p class="text-[11px] text-[#8A919E]">Endowment invests at ~6.5%/yr (board quality helps); the payout rule spends ' +
         (clamp(num(f.payoutPct, 0.05), 0.03, 0.10) * 100).toFixed(1) + '%/yr. Goodwill also lifts satisfaction +' +
         gw.satisfactionHalo.toFixed(1) + ' and morale +' + gw.moraleHalo.toFixed(1) + ' across your companies.' +
-        (num(f.scandals) ? ' Scandals survived: ' + f.scandals + '.' : '') + ' Your cash: ' + fmtMoney(state.human.cash, 0) + '</p>' +
+        (num(f.scandals) ? ' Scandals survived: ' + f.scandals + '.' : '') + ' Your cash: ' + fmtCash(state.human.cash) + '</p>' +
         '<div class="flex gap-2 co-amt-row"><input id="egDonateAmt" type="number" min="1000" step="10000" value="100000" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" aria-label="Donation amount" />' +
         '<button type="button" onclick="__coAction.donateCash()" class="px-3 py-3 rounded-lg bg-[#00C805] text-black font-extrabold text-xs" style="min-height:44px;flex:0 0 auto">Donate Cash</button></div>';
       var holdings = Object.keys(state.human.stocks || {}).filter(function (t) {
@@ -50828,7 +51212,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var live = mount.querySelectorAll('[data-co-live]');
     if (live.length) {
       var co2 = ui.mode === 'dash' ? findCompany(state, ui.coId) : null;
-      var vals = { cash: fmtMoney(state.human.cash, 0), totalEq: fmtMoney(totalCompanyEquity(state), 0) };
+      var vals = { cash: fmtCash(state.human.cash), totalEq: fmtMoney(totalCompanyEquity(state), 0) };
       if (co2 && !co2.bankrupt) {
         ensureMgmt(co2, state);
         var eco = dailyEconomics(state, co2);
@@ -51121,8 +51505,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var nameEl = document.getElementById('coFoundName');
       var name = nameEl ? nameEl.value : '';
       var catId = ui.catId;
+      var ownerWork = !!(document.getElementById('coFoundOwnerWork') || {}).checked;
       act(function (state) {
-        var res = foundCompany(state, catId, name, ui.entity);
+        var res = foundCompany(state, catId, name, ui.entity, { ownerWork: ownerWork });
         if (res.ok) { ui.mode = 'dash'; ui.coId = res.company.id; }
         return res;
       }, 'Company founded! Grow it, then take it public.');
@@ -51157,6 +51542,25 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     },
     recallRespond: function (choice) {
       act(function (state) { var co = findCompany(state, ui.coId); return co ? respondRecall(state, co, choice) : { ok: false, error: 'Company not found.' }; });
+    },
+    setWorkplace: function (target) {
+      var state = G();
+      if (!state) return;
+      var res = setWorkplace(state, target);
+      if (!res.ok) { toast('💼 Workplace', res.error, false); return; }
+      var co = workplaceCompany(state);
+      toast('💼 Workplace', res.pending ? res.message
+        : co ? 'Tonight you work at ' + co.name + ' — no casino wages, you are the expert worker (auto clock follows your workplace).'
+        : 'Tonight you work the Casino night shift.', true);
+      afterAction();
+    },
+    clockOwn: function () {
+      var state = G();
+      if (!state) return;
+      var h = ensureWorkplace(state);
+      var res = h.workingAtOwn ? clockOutOwn(state, true) : clockInOwn(state, false);
+      if (!res.ok && res.error) toast('💼 Clock In', res.error, false);
+      afterAction();
     },
     setAmt: function (a) {
       var el = document.getElementById('coAmount');
@@ -51772,6 +52176,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     setCompliance: setCompliance, negotiateSupplier: negotiateSupplier,
     acceptSupplier: acceptSupplier, breakSupplier: breakSupplier,
     setInsurance: setInsurance, setAccountant: setAccountant, setLegal: setLegal,
+    ensureWorkplace: ensureWorkplace, setWorkplace: setWorkplace, workplaceCompany: workplaceCompany,
+    workplaceIsOwn: workplaceIsOwn, clockInOwn: clockInOwn, clockOutOwn: clockOutOwn,
+    ownerOnSite: ownerOnSite, ownerProdFor: ownerProdFor, ownerBoostEstimate: ownerBoostEstimate,
+    OWNER_PROD: OWNER_PROD, basicLiabilityDaily: basicLiabilityDaily, basicPropertyDaily: basicPropertyDaily,
+    insuranceBasicDaily: insuranceBasicDaily, insurancePremiumDaily: insurancePremiumDaily,
+    rivalInsuranceDaily: rivalInsuranceDaily, insurancePayout: insurancePayout,
     setTaxStance: setTaxStance, convertEntity: convertEntity,
     spawnLawsuit: spawnLawsuit, settleLawsuit: settleLawsuit, fightLawsuit: fightLawsuit,
     unionRespond: unionRespond, settleStrike: settleStrike, protestRespond: protestRespond,
@@ -51960,6 +52370,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       return scenarioPack(window.createSaveSnapshot(state));
     };
     window.__coAction = coAction;
+    /* Owner-operator workplace pristine hooks (Jan 1 2027) */
+    window.__workplaceHtml = workplaceHtml;
+    window.__workplaceIsOwn = function () { var s = G(); return s ? workplaceIsOwn(s) : false; };
+    window.__workingAtOwn = function () { var s = G(); var h = s && ensureWorkplace(s); return h ? h.workingAtOwn : null; };
+    window.__ownClockInAuto = ownClockInAuto;
+    window.__ownShiftMinuteCheck = ownShiftMinuteCheck;
+    window.__ownCompanyDayStep = ownCompanyDayStep;
+    window.__applyPendingWorkplace = function () { var s = G(); if (s) applyPendingWorkplace(s); };
     window.__companyDaily = function () { var s = G(); if (s) processCompaniesDaily(s, browserRng); };
     window.__companyEquityNW = function (state) { return companyEquityForNetWorth(state); };
     /* Batch E pristine hooks */
