@@ -17532,7 +17532,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         if (G && G.human && typeof window.__workingAtOwn === 'function' && window.__workingAtOwn()) {
           showToast(
             '💼 Working at Your Company (Investing Locked)',
-            'While working the night shift at your own company, you cannot make investments! Managing that company is open — your shift ends at 3:00 AM, or clock out early in the Job app.',
+            'While working the night shift at your own company, you cannot make investments! Managing that company is open — your shift ends at 3:00 AM, or clock out early in the Company tab.',
             false
           );
           return false;
@@ -17582,7 +17582,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
             return;
           }
           if (typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn()) {
-            showToast('🏢 Your Workplace Is Your Company', 'Tonight you work at your own company, not the casino. Switch workplace in the Job app to take casino shifts again.', false);
+            showToast('🏢 Your Workplace Is Your Company', 'Tonight you work at your own company, not the casino. Switch workplace in the Company tab to take casino shifts again.', false);
             return;
           }
           // Retired Full-Time Investors can never work again (permanent).
@@ -19178,6 +19178,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           const roleTitle = getCasinoJobTitle(expDays);
           const aiWorkingCount = (G.aiPlayers || []).filter(a => a.isWorkingAtCasino).length;
           const retired = Boolean(G.human.fullTimeInvestor);
+          const ownWp = typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn();
           homeJobCard.innerHTML = `
             <div class="flex flex-wrap items-center gap-2.5">
               <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${retired ? 'bg-emerald-400 text-black' : isWorking ? 'bg-amber-400 text-black' : 'bg-[#1C2024] text-amber-300 border border-amber-500/30'}">
@@ -19193,8 +19194,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
                 }
               </div>
             </div>
-            <button type="button" onclick="toggleWorkAtCasino()" class="px-3.5 py-1.5 rounded-xl font-extrabold text-xs transition ${retired ? 'bg-emerald-500 text-black' : isWorking ? 'bg-[#FF5000] hover:bg-[#ff6622] text-white' : 'bg-[#00C805] hover:bg-[#00E006] text-black'}">
-              ${retired ? '🌴 Retired — Full-Time Investor' : isWorking ? '🛑 Quit Job (Resets Exp to 0d)' : `💼 Clock In: Night Shift ($${curHr}/hr Net)`}
+            <button type="button" ${ownWp && !isWorking ? 'disabled' : 'onclick="toggleWorkAtCasino()"'} class="px-3.5 py-1.5 rounded-xl font-extrabold text-xs transition ${ownWp && !isWorking ? 'bg-[#1C2024] text-[#8A919E]' : retired ? 'bg-emerald-500 text-black' : isWorking ? 'bg-[#FF5000] hover:bg-[#ff6622] text-white' : 'bg-[#00C805] hover:bg-[#00E006] text-black'}">
+              ${ownWp && !isWorking ? '🏢 Working at Your Company — Company Tab' : retired ? '🌴 Retired — Full-Time Investor' : isWorking ? '🛑 Quit Job (Resets Exp to 0d)' : `💼 Clock In: Night Shift ($${curHr}/hr Net)`}
             </button>
             ${renderAutoClockToggle('_job')}
             ${typeof window.__workplaceHtml === 'function' ? window.__workplaceHtml() : ''}
@@ -30673,6 +30674,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
           const roleTitle = getCasinoJobTitle(expDays);
           const aiWorkingCount = (G.aiPlayers || []).filter(a => a.isWorkingAtCasino).length;
           const retired = Boolean(G.human.fullTimeInvestor);
+          const ownWp = typeof window.__workplaceIsOwn === 'function' && window.__workplaceIsOwn();
 
           if (stableFormBusy(jobDeskEl)) {
             // A payroll select is open/focused: never rebuild the desk card
@@ -30695,8 +30697,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
                   🌙 <strong class="text-white">Night shift: 7:00 PM – 3:00 AM game time.</strong> Work at the Casino for <strong class="text-[#00C805]">$${curHr}/hour net ($${curWage.toFixed(2)}/day)</strong> after living expenses (subject to 30% annual tax) — clock in only during shift hours; shifts end automatically at 3:00 AM and your days stay free to invest. Every <strong class="text-white">1 Year (252 trading days)</strong> gives a <strong class="text-amber-300">+$1/hour raise</strong> (<strong class="text-white">capped at $1,000/day</strong>). While working, <strong class="text-[#FF5000]">all new investments are locked</strong>. Experience is <strong class="text-white">kept across shifts</strong> — <strong class="text-rose-400">quitting mid-shift resets it to 0d!</strong> Cross <strong class="text-emerald-300">$500,000 net worth</strong> and you retire as a Full-Time Investor for good.
                 </div>
               </div>
-              <button type="button" id="btnToggleCasinoJob" onclick="toggleWorkAtCasino()" class="px-4 py-2 rounded-xl font-extrabold text-xs transition shadow-md ${retired ? 'bg-emerald-500 text-black' : isWorking ? 'bg-[#FF5000] hover:bg-[#ff6622] text-white' : 'bg-amber-400 hover:bg-amber-300 text-black'}">
-                ${retired ? '🌴 Retired — Full-Time Investor' : isWorking ? '🛑 Quit Casino Job (Loses All Exp → Resume Investing)' : `💼 Clock In: Night Shift ($${curHr}/hr Net)`}
+              <button type="button" id="btnToggleCasinoJob" ${ownWp && !isWorking ? 'disabled' : 'onclick="toggleWorkAtCasino()"'} class="px-4 py-2 rounded-xl font-extrabold text-xs transition shadow-md ${ownWp && !isWorking ? 'bg-[#1C2024] text-[#8A919E]' : retired ? 'bg-emerald-500 text-black' : isWorking ? 'bg-[#FF5000] hover:bg-[#ff6622] text-white' : 'bg-amber-400 hover:bg-amber-300 text-black'}">
+                ${ownWp && !isWorking ? '🏢 Working at Your Company — Company Tab' : retired ? '🌴 Retired — Full-Time Investor' : isWorking ? '🛑 Quit Casino Job (Loses All Exp → Resume Investing)' : `💼 Clock In: Night Shift ($${curHr}/hr Net)`}
               </button>
             </div>
             ${renderAutoClockToggle('_casino')}
@@ -37908,7 +37910,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
 <script>
 /* =========================================================================
    BUILD YOUR COMPANY -> IPO (Dec 12, 2026)
-   Jesse's feature: found a company in one of 50 categories, grow it from
+   Jesse's feature: found a company in one of 53 categories, grow it from
    one car / one store / one salon into a chain, then take it public.
    Engine + UI live here (injected by build.py after ph-shell.js); pristine
    carries only small guarded hooks (daily tick, net worth, stock-loop and
@@ -37978,8 +37980,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   var browserRng = makeRng((Date.now() % 2147483647) ^ 0x9E3779B9);
 
   /* =========================================================================
-     THE 50 CATEGORIES (Jesse's 47, Dec 12, 2026 + 3 courier industries, Dec 13)
-     entry  = founding cost ($) — buys tier 0 + 15% working-capital treasury
+     THE 53 CATEGORIES (Jesse's 47 + 3 courier industries + 3 micro stands Jan 1 2027)
+     entry  = realistic tier-0 setup capital ($) — founding adds 15%
+              working-capital treasury (Jesse Jan 1 2027 realism audit:
+              courier $50K vehicles/insurance/licenses, salon $80K,
+              restaurant $300K, clinics $650K; micro stands sub-$10K)
      margin = base net margin at tier 0 (scale economy adds +1.2%/tier)
      vol    = daily revenue volatility (sigma)
      mult   = valuation multiple on normalized annualized profit (full size)
@@ -37992,166 +37997,231 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
      ========================================================================= */
   var GROUPS = ['Everyday Businesses', 'Food & Drink', 'Services & Property', 'Professional & Money', 'Tech & Media', 'Big Industry', 'Dream Tier'];
   var CATS = [
+    /* ---- Micro stands (Jesse Jan 1 2027: true day-one businesses) ---- */
+    { id: 'lemonade', name: 'Lemonade Stand', icon: '🍋', group: 0, entry: 500, margin: 0.55, vol: 0.25, mult: 5, roi: 0.08, emp: 1.0, staff0: 1, sector: 'Consumer Services', season: { amp: 0.65, peakDay: 200 },
+      tiers: ['Lemonade Stand', 'Bigger Stand', 'Market Stall', 'Juice Cart Fleet', 'Juice Bars', 'Bottled Lemonade Brand', 'Beverage Empire'],
+      good: 'A heat wave sent a line around the block for your lemonade!', bad: 'Rainy weekends washed out your best corner.' },
+    { id: 'hotdog', name: 'Hot Dog Stand', icon: '🌭', group: 0, entry: 3000, margin: 0.42, vol: 0.18, mult: 5, roi: 0.12, emp: 1.0, staff0: 1, sector: 'Restaurants', season: { amp: 0.30, peakDay: 200 },
+      tiers: ['Hot Dog Cart', 'Bigger Cart', 'Two Carts', 'Food Truck', 'Stadium Stands', 'Hot Dog Chain', 'Street Food Empire'],
+      good: 'A ballgame crowd cleaned out your cart by the seventh inning!', bad: 'Your best corner was closed for construction.' },
+    { id: 'burgerstand', name: 'Burger Stand', icon: '🍔', group: 0, entry: 7000, margin: 0.38, vol: 0.16, mult: 6, roi: 0.12, emp: 1.0, staff0: 2, sector: 'Restaurants', season: { amp: 0.20, peakDay: 200 },
+      tiers: ['Burger Grill Stand', 'Bigger Burger Stand', 'Two Stands', 'Burger Food Truck', 'Burger Joint', 'Burger Chain', 'Burger Empire'],
+      good: 'Your smash burger went viral — the line never stopped!', bad: 'Beef prices spiked and squeezed every burger.' },
     /* ---- Everyday Businesses ---- */
-    { id: 'salon', name: 'Salon & Beauty', icon: '💇', group: 0, entry: 6000, margin: 0.28, vol: 0.08, mult: 6, roi: 0.225, emp: 3.2, sector: 'Consumer Services',
+    { id: 'salon', name: 'Salon & Beauty', icon: '💇', group: 0, entry: 80000, margin: 0.28, vol: 0.08, mult: 6, roi: 0.225, emp: 3.2, staff0: 4, sector: 'Consumer Services',
       tiers: ['Nail & Hair Salon', 'Second Salon', 'City Salon Chain', 'Regional Chain', 'Beauty Spas', 'Salon Franchise HQ', 'Beauty Empire + Product Line'],
       good: 'A local influencer raved about your salon — bookings are packed for weeks!', bad: 'Two stylists quit and took their clients with them.' },
-    { id: 'courier', name: 'Courier & Logistics', icon: '🚚', group: 0, entry: 7000, margin: 0.16, vol: 0.10, mult: 6, roi: 0.209, emp: 1.4, sector: 'Transportation',
+    { id: 'courier', name: 'Courier & Logistics', icon: '🚚', group: 0, entry: 50000, margin: 0.16, vol: 0.10, mult: 6, roi: 0.209, emp: 1.4, staff0: 3, sector: 'Transportation',
       tiers: ['1 Delivery Car', 'Small Van Fleet', 'Box Trucks', 'City Depot', 'Regional Warehouses', 'National Network', 'Global Logistics Giant'],
       good: 'You landed a big e-commerce delivery contract!', bad: 'Fuel prices spiked and a van broke down on route.' },
-    { id: 'medcourier', name: 'Medical Courier', icon: '🏥', group: 0, entry: 14000, margin: 0.24, vol: 0.12, mult: 7, roi: 0.217, emp: 1.1, sector: 'Healthcare',
+    { id: 'medcourier', name: 'Medical Courier', icon: '🏥', group: 0, entry: 75000, margin: 0.24, vol: 0.12, mult: 7, roi: 0.217, emp: 1.1, staff0: 3, sector: 'Healthcare',
       tiers: ['1 Medical Courier Car', 'Certified Courier Team', 'Hospital Contracts', 'Regional Medical Routes', 'Cold-Chain Fleet', 'National Medical Network', 'Medical Logistics Empire'],
       good: 'A hospital network signed you for all lab-sample runs!', bad: 'A time-critical sample arrived late — the contract is at risk.' },
-    { id: 'gigcourier', name: 'Gig Economy Courier', icon: '🛵', group: 0, entry: 5000, margin: 0.11, vol: 0.16, mult: 6, roi: 0.201, emp: 2.4, sector: 'Transportation', season: { amp: 0.20, peakDay: 350 },
+    { id: 'gigcourier', name: 'Gig Economy Courier', icon: '🛵', group: 0, entry: 8000, margin: 0.11, vol: 0.16, mult: 6, roi: 0.12, emp: 2.4, staff0: 1, sector: 'Transportation', season: { amp: 0.20, peakDay: 350 },
       tiers: ['1 Gig Driver', 'Gig Driver Pool', 'City Gig Fleet', 'Restaurant Partner Network', 'Regional Gig Network', 'Gig Platform', 'Gig Delivery Empire'],
       good: 'Surge pricing weekend — your drivers could not keep up with orders!', bad: 'Half your gig drivers quit for a rival app.' },
-    { id: 'lastmile', name: 'Last-Mile Delivery', icon: '📦', group: 0, entry: 22000, margin: 0.14, vol: 0.11, mult: 7, roi: 0.209, emp: 1.5, sector: 'Transportation',
+    { id: 'lastmile', name: 'Last-Mile Delivery', icon: '📦', group: 0, entry: 120000, margin: 0.14, vol: 0.11, mult: 7, roi: 0.209, emp: 1.5, staff0: 5, sector: 'Transportation',
       tiers: ['1 Delivery Van', 'Van Fleet', 'City Delivery Station', 'Route-Dense Network', 'Regional Stations', 'National Last-Mile Network', 'Last-Mile Empire'],
       good: 'A giant retailer handed you their city delivery routes!', bad: 'A warehouse backlog left vans idle and drivers paid.' },
-    { id: 'cleaning', name: 'Cleaning Services', icon: '🧹', group: 0, entry: 5000, margin: 0.24, vol: 0.07, mult: 5, roi: 0.217, emp: 4.5, sector: 'Consumer Services',
+    { id: 'cleaning', name: 'Cleaning Services', icon: '🧹', group: 0, entry: 15000, margin: 0.24, vol: 0.07, mult: 5, roi: 0.14, emp: 4.5, staff0: 3, sector: 'Consumer Services',
       tiers: ['1 Cleaning Crew', 'Residential Routes', 'Commercial Contracts', 'City Crews', 'Regional Offices', 'Cleaning Franchise', 'National Cleaning Empire'],
       good: 'A property manager signed you for 40 buildings!', bad: 'A client blamed your crew for damage and withheld payment.' },
-    { id: 'landscaping', name: 'Landscaping', icon: '🌳', group: 0, entry: 8000, margin: 0.20, vol: 0.12, mult: 5, roi: 0.201, emp: 2.6, sector: 'Consumer Services', season: { amp: 0.35, peakDay: 150 },
+    { id: 'landscaping', name: 'Landscaping', icon: '🌳', group: 0, entry: 25000, margin: 0.20, vol: 0.12, mult: 5, roi: 0.201, emp: 2.6, staff0: 3, sector: 'Consumer Services', season: { amp: 0.35, peakDay: 150 },
       tiers: ['1 Truck & Mower', 'Lawn Crews', 'Landscape Design Team', 'Commercial Grounds', 'Regional Crews', 'Grounds Franchise', 'National Grounds Empire'],
       good: 'A golf course hired you for full grounds care!', bad: 'A drought killed new plantings — free replacements hurt.' },
-    { id: 'autorepair', name: 'Auto Repair', icon: '🔧', group: 0, entry: 18000, margin: 0.22, vol: 0.09, mult: 6, roi: 0.201, emp: 1.8, sector: 'Consumer Services',
+    { id: 'autorepair', name: 'Auto Repair', icon: '🔧', group: 0, entry: 250000, margin: 0.22, vol: 0.09, mult: 6, roi: 0.201, emp: 1.8, staff0: 6, sector: 'Consumer Services',
       tiers: ['1 Repair Shop', 'Second Shop', 'City Service Chain', 'Regional Centers', 'Fleet Contracts', 'Service Franchise', 'National Auto Care Empire'],
       good: 'A delivery fleet signed an exclusive service deal!', bad: 'A botched repair turned into an expensive lawsuit.' },
-    { id: 'retail', name: 'Retail Store', icon: '🛍️', group: 0, entry: 25000, margin: 0.12, vol: 0.10, mult: 7, roi: 0.193, emp: 1.6, sector: 'Retail', season: { amp: 0.30, peakDay: 350 },
+    { id: 'retail', name: 'Retail Store', icon: '🛍️', group: 0, entry: 150000, margin: 0.12, vol: 0.10, mult: 7, roi: 0.193, emp: 1.6, staff0: 5, sector: 'Retail', season: { amp: 0.30, peakDay: 350 },
       tiers: ['1 Store', 'Second Store', 'City Chain', 'Regional Chain', 'National Chain', 'Mega-Stores', 'Retail Empire'],
       good: 'Your store went viral — lines out the door!', bad: 'A shoplifting ring hit three locations.' },
-    { id: 'grocery', name: 'Grocery', icon: '🛒', group: 0, entry: 40000, margin: 0.06, vol: 0.04, mult: 5, roi: 0.161, emp: 2.2, sector: 'Consumer Staples', season: { amp: 0.12, peakDay: 350 },
+    { id: 'grocery', name: 'Grocery', icon: '🛒', group: 0, entry: 600000, margin: 0.06, vol: 0.04, mult: 5, roi: 0.161, emp: 2.2, staff0: 15, sector: 'Consumer Staples', season: { amp: 0.12, peakDay: 350 },
       tiers: ['Corner Store', 'Neighborhood Market', 'Supermarket', 'City Chain', 'Regional Chain', 'Supercenters', 'Grocery Empire'],
       good: 'A competitor closed — their shoppers are yours now.', bad: 'A refrigeration failure spoiled a week of inventory.' },
-    { id: 'pharmacy', name: 'Pharmacy', icon: '💊', group: 0, entry: 60000, margin: 0.10, vol: 0.05, mult: 7, roi: 0.177, emp: 1.2, sector: 'Healthcare',
+    { id: 'pharmacy', name: 'Pharmacy', icon: '💊', group: 0, entry: 500000, margin: 0.10, vol: 0.05, mult: 7, roi: 0.24, emp: 1.2, staff0: 6, sector: 'Healthcare',
       tiers: ['1 Drugstore', 'Second Drugstore', 'City Pharmacies', 'Regional Chain', 'Mail-Order Pharmacy', 'National Chain', 'Pharmacy Empire'],
       good: 'You won the county prescription contract!', bad: 'A billing audit clawed back a chunk of revenue.' },
-    { id: 'fitness', name: 'Fitness / Gym', icon: '🏋️', group: 0, entry: 20000, margin: 0.24, vol: 0.09, mult: 7, roi: 0.209, emp: 1.5, sector: 'Consumer Services', season: { amp: 0.25, peakDay: 20 },
+    { id: 'fitness', name: 'Fitness / Gym', icon: '🏋️', group: 0, entry: 200000, margin: 0.24, vol: 0.09, mult: 7, roi: 0.209, emp: 1.5, staff0: 6, sector: 'Consumer Services', season: { amp: 0.25, peakDay: 20 },
       tiers: ['1 Gym', 'Second Gym', 'City Gym Chain', 'Regional Chain', 'Luxury Clubs', 'Fitness Franchise', 'Wellness Empire'],
       good: 'New Year resolutions flooded your gyms with members!', bad: 'Equipment recalls forced a costly refit.' },
-    { id: 'daycare', name: 'Daycare & Education', icon: '🧸', group: 0, entry: 30000, margin: 0.18, vol: 0.06, mult: 6, roi: 0.185, emp: 3.0, sector: 'Education',
+    { id: 'daycare', name: 'Daycare & Education', icon: '🧸', group: 0, entry: 350000, margin: 0.18, vol: 0.06, mult: 6, roi: 0.185, emp: 3.0, staff0: 10, sector: 'Education',
       tiers: ['1 Daycare', 'Second Daycare', 'Preschool Chain', 'Private Schools', 'Regional Campuses', 'Education Franchise', 'Education Group'],
       good: 'Your waitlist doubled after a glowing parent review!', bad: 'A licensing inspection forced expensive upgrades.' },
-    { id: 'tutoring', name: 'Tutoring', icon: '📚', group: 0, entry: 4000, margin: 0.32, vol: 0.10, mult: 7, roi: 0.233, emp: 2.8, sector: 'Education', season: { amp: 0.20, peakDay: 260 },
+    { id: 'tutoring', name: 'Tutoring', icon: '📚', group: 0, entry: 6000, margin: 0.32, vol: 0.10, mult: 7, roi: 0.15, emp: 2.8, staff0: 1, sector: 'Education', season: { amp: 0.20, peakDay: 260 },
       tiers: ['Online Lessons', 'Tutor Team', 'Tutoring Center', 'City Centers', 'Test-Prep Chain', 'Online Platform', 'Education Empire'],
       good: 'Your students aced the state exams — parents noticed!', bad: 'A free app started undercutting your prices.' },
-    { id: 'petcare', name: 'Pet Care & Vet', icon: '🐾', group: 0, entry: 35000, margin: 0.22, vol: 0.07, mult: 8, roi: 0.201, emp: 1.7, sector: 'Healthcare',
+    { id: 'petcare', name: 'Pet Care & Vet', icon: '🐾', group: 0, entry: 400000, margin: 0.22, vol: 0.07, mult: 8, roi: 0.201, emp: 1.7, staff0: 8, sector: 'Healthcare',
       tiers: ['1 Vet Clinic', 'Grooming & Boarding', 'City Clinics', 'Pet Hospitals', 'Regional Chain', 'Pet Franchise', 'Pet Care Empire'],
       good: 'A viral rescue story brought in waves of new pets!', bad: 'A malpractice claim cost you dearly.' },
     /* ---- Food & Drink ---- */
-    { id: 'restaurant', name: 'Restaurant', icon: '🍽️', group: 1, entry: 18000, margin: 0.14, vol: 0.13, mult: 6, roi: 0.201, emp: 3.4, sector: 'Restaurants',
+    { id: 'restaurant', name: 'Restaurant', icon: '🍽️', group: 1, entry: 300000, margin: 0.14, vol: 0.13, mult: 6, roi: 0.201, emp: 3.4, staff0: 12, sector: 'Restaurants',
       tiers: ['Food Truck', '1 Restaurant', 'Second Location', 'City Chain', 'Regional Chain', 'Franchise HQ', 'Restaurant Empire'],
       good: 'A food critic gave you a rave review!', bad: 'A bad health inspection made the local news.' },
-    { id: 'coffee', name: 'Coffee Shop', icon: '☕', group: 1, entry: 12000, margin: 0.20, vol: 0.09, mult: 7, roi: 0.209, emp: 2.4, sector: 'Restaurants',
+    { id: 'coffee', name: 'Coffee Shop', icon: '☕', group: 1, entry: 150000, margin: 0.20, vol: 0.09, mult: 7, roi: 0.209, emp: 2.4, staff0: 6, sector: 'Restaurants',
       tiers: ['1 Café', 'Second Café', 'City Coffee Chain', 'Roastery', 'Regional Chain', 'Coffee Franchise', 'Coffee Empire'],
       good: 'Your signature drink became a local obsession!', bad: 'Bean prices jumped and margins got squeezed.' },
-    { id: 'bakery', name: 'Bakery', icon: '🥐', group: 1, entry: 15000, margin: 0.18, vol: 0.09, mult: 6, roi: 0.201, emp: 2.6, sector: 'Consumer Staples',
+    { id: 'bakery', name: 'Bakery', icon: '🥐', group: 1, entry: 180000, margin: 0.18, vol: 0.09, mult: 6, roi: 0.201, emp: 2.6, staff0: 6, sector: 'Consumer Staples',
       tiers: ['1 Bakery', 'Second Bakery', 'Wholesale Kitchen', 'City Chain', 'Packaged Brand', 'Regional Plants', 'Bakery Empire'],
       good: 'A supermarket chain wants your bread on every shelf!', bad: 'An oven fire shut your kitchen for days.' },
-    { id: 'brewery', name: 'Bar & Brewery', icon: '🍺', group: 1, entry: 45000, margin: 0.20, vol: 0.12, mult: 7, roi: 0.201, emp: 1.9, sector: 'Beverages',
+    { id: 'brewery', name: 'Bar & Brewery', icon: '🍺', group: 1, entry: 600000, margin: 0.20, vol: 0.12, mult: 7, roi: 0.201, emp: 1.9, staff0: 10, sector: 'Beverages',
       tiers: ['1 Bar', 'Brewpub', 'Craft Brewery', 'Taproom Chain', 'Regional Distribution', 'National Brand', 'Beverage Empire'],
       good: 'Your IPA won a national craft beer award!', bad: 'A contaminated batch had to be dumped.' },
-    { id: 'farming', name: 'Farming', icon: '🚜', group: 1, entry: 50000, margin: 0.16, vol: 0.18, mult: 5, roi: 0.177, emp: 0.7, sector: 'Agriculture', season: { amp: 0.40, peakDay: 280 },
+    { id: 'farming', name: 'Farming', icon: '🚜', group: 1, entry: 500000, margin: 0.16, vol: 0.18, mult: 5, roi: 0.177, emp: 0.7, staff0: 5, sector: 'Agriculture', season: { amp: 0.40, peakDay: 280 },
       tiers: ['Small Farm', 'More Acres', 'Equipment Fleet', 'Irrigated Fields', 'Regional Farms', 'Food Processing', 'Agribusiness Empire'],
       good: 'A bumper harvest at peak prices!', bad: 'Drought cut your yield in half.' },
-    { id: 'fishing', name: 'Fishing & Seafood', icon: '🎣', group: 1, entry: 40000, margin: 0.18, vol: 0.20, mult: 5, roi: 0.185, emp: 1.1, sector: 'Agriculture',
+    { id: 'fishing', name: 'Fishing & Seafood', icon: '🎣', group: 1, entry: 350000, margin: 0.18, vol: 0.20, mult: 5, roi: 0.185, emp: 1.1, staff0: 6, sector: 'Agriculture',
       tiers: ['1 Fishing Boat', 'Small Fleet', 'Cold Storage', 'Processing Plant', 'Regional Fleet', 'Seafood Brand', 'Seafood Empire'],
       good: 'Your crew hauled in a record catch!', bad: 'Storms kept the fleet in port for a week.' },
     /* ---- Services & Property ---- */
-    { id: 'construction', name: 'Construction', icon: '🏗️', group: 2, entry: 30000, margin: 0.14, vol: 0.14, mult: 5, roi: 0.193, emp: 2.0, sector: 'Industrials', rate: 1,
+    { id: 'construction', name: 'Construction', icon: '🏗️', group: 2, entry: 250000, margin: 0.14, vol: 0.14, mult: 5, roi: 0.193, emp: 2.0, staff0: 8, sector: 'Industrials', rate: 1,
       tiers: ['1 Crew', 'Equipment Fleet', 'General Contractor', 'Commercial Projects', 'Regional Builder', 'Property Developer', 'Construction Empire'],
       good: 'You won the bid for a big commercial project!', bad: 'A project ran over budget and ate the profit.' },
-    { id: 'realestate', name: 'Real Estate Agency', icon: '🏡', group: 2, entry: 20000, margin: 0.26, vol: 0.16, mult: 6, roi: 0.201, emp: 1.3, sector: 'Real Estate', rate: 1,
+    { id: 'realestate', name: 'Real Estate Agency', icon: '🏡', group: 2, entry: 75000, margin: 0.26, vol: 0.16, mult: 6, roi: 0.201, emp: 1.3, staff0: 4, sector: 'Real Estate', rate: 1,
       tiers: ['1 Office', 'Agent Team', 'City Offices', 'Regional Brokerage', 'Luxury Division', 'National Brokerage', 'Real Estate Empire'],
       good: 'Your agents closed a record month of sales!', bad: 'The housing market froze — listings sat unsold.' },
-    { id: 'propmgmt', name: 'Property Management', icon: '🔑', group: 2, entry: 25000, margin: 0.24, vol: 0.07, mult: 7, roi: 0.193, emp: 1.0, sector: 'Real Estate',
+    { id: 'propmgmt', name: 'Property Management', icon: '🔑', group: 2, entry: 50000, margin: 0.24, vol: 0.07, mult: 7, roi: 0.193, emp: 1.0, staff0: 3, sector: 'Real Estate',
       tiers: ['A Few Rentals', 'Management Office', 'City Portfolio', 'Regional Portfolio', 'HOA Contracts', 'National Firm', 'Property Empire'],
       good: 'A landlord handed you 200 units to manage!', bad: 'A wave of vacancies cut your fees.' },
-    { id: 'hotel', name: 'Hotel', icon: '🏨', group: 2, entry: 250000, margin: 0.22, vol: 0.13, mult: 8, roi: 0.185, emp: 0.9, sector: 'Hospitality', season: { amp: 0.30, peakDay: 200 },
+    { id: 'hotel', name: 'Hotel', icon: '🏨', group: 2, entry: 2500000, margin: 0.22, vol: 0.13, mult: 8, roi: 0.24, emp: 0.9, staff0: 20, sector: 'Hospitality', season: { amp: 0.30, peakDay: 200 },
       tiers: ['Roadside Motel', '1 Hotel', 'Second Hotel', 'City Hotels', 'Resort', 'Hotel Chain', 'Resort Empire'],
       good: 'A convention booked out your rooms for a month!', bad: 'A plumbing disaster flooded two floors.' },
-    { id: 'dealership', name: 'Car Dealership', icon: '🚗', group: 2, entry: 150000, margin: 0.10, vol: 0.12, mult: 5, roi: 0.185, emp: 0.8, sector: 'Automotive', rate: 0.7,
+    { id: 'dealership', name: 'Car Dealership', icon: '🚗', group: 2, entry: 1500000, margin: 0.10, vol: 0.12, mult: 5, roi: 0.16, emp: 0.8, staff0: 12, sector: 'Automotive', rate: 0.7,
       tiers: ['Used Car Lot', 'New Car Dealership', 'Second Dealership', 'City Auto Group', 'Regional Group', 'Luxury Brands', 'Auto Empire'],
       good: 'A hot new model sold out on your lot!', bad: 'Inventory piled up as buyers stayed home.' },
-    { id: 'carrental', name: 'Car Rental', icon: '🔑', group: 2, entry: 80000, margin: 0.18, vol: 0.11, mult: 6, roi: 0.193, emp: 0.6, sector: 'Transportation', season: { amp: 0.25, peakDay: 200 },
+    { id: 'carrental', name: 'Car Rental', icon: '🔑', group: 2, entry: 500000, margin: 0.18, vol: 0.11, mult: 6, roi: 0.24, emp: 0.6, staff0: 8, sector: 'Transportation', season: { amp: 0.25, peakDay: 200 },
       tiers: ['A Few Cars', 'Rental Counter', 'Airport Location', 'City Fleet', 'Regional Fleet', 'National Brand', 'Rental Empire'],
       good: 'Tourism boomed — every car is rented!', bad: 'A hailstorm damaged half your fleet.' },
-    { id: 'taxi', name: 'Taxi Fleet', icon: '🚕', group: 2, entry: 60000, margin: 0.15, vol: 0.10, mult: 5, roi: 0.193, emp: 2.2, sector: 'Transportation',
+    { id: 'taxi', name: 'Taxi Fleet', icon: '🚕', group: 2, entry: 400000, margin: 0.15, vol: 0.10, mult: 5, roi: 0.193, emp: 2.2, staff0: 12, sector: 'Transportation',
       tiers: ['A Few Taxis', 'City Fleet', 'Dispatch Center', 'Airport Contracts', 'Regional Fleet', 'Ride Network', 'Transport Empire'],
       good: 'You won the airport taxi contract!', bad: 'A rideshare price war cut your fares.' },
-    { id: 'trucking', name: 'Trucking & Freight', icon: '🚛', group: 2, entry: 90000, margin: 0.12, vol: 0.13, mult: 5, roi: 0.185, emp: 0.9, sector: 'Transportation',
+    { id: 'trucking', name: 'Trucking & Freight', icon: '🚛', group: 2, entry: 250000, margin: 0.12, vol: 0.13, mult: 5, roi: 0.185, emp: 0.9, staff0: 4, sector: 'Transportation',
       tiers: ['1 Semi Truck', 'Small Fleet', 'Freight Terminal', 'Regional Routes', 'Distribution Centers', 'National Carrier', 'Freight Empire'],
       good: 'A retailer signed a year-long freight deal!', bad: 'Diesel prices spiked on your longest routes.' },
     /* ---- Professional & Money ---- */
-    { id: 'lawfirm', name: 'Law Firm', icon: '⚖️', group: 3, entry: 25000, margin: 0.34, vol: 0.12, mult: 7, roi: 0.209, emp: 1.1, sector: 'Professional Services',
+    { id: 'lawfirm', name: 'Law Firm', icon: '⚖️', group: 3, entry: 75000, margin: 0.34, vol: 0.12, mult: 7, roi: 0.209, emp: 1.1, staff0: 3, sector: 'Professional Services',
       tiers: ['Solo Practice', 'Small Firm', 'City Offices', 'Regional Firm', 'Corporate Division', 'National Firm', 'Legal Empire'],
       good: 'Your firm won a landmark case — clients poured in!', bad: 'A big client refused to pay their bill.' },
-    { id: 'accounting', name: 'Accounting Firm', icon: '🧾', group: 3, entry: 20000, margin: 0.30, vol: 0.08, mult: 7, roi: 0.201, emp: 1.2, sector: 'Professional Services', season: { amp: 0.35, peakDay: 90 },
+    { id: 'accounting', name: 'Accounting Firm', icon: '🧾', group: 3, entry: 50000, margin: 0.30, vol: 0.08, mult: 7, roi: 0.16, emp: 1.2, staff0: 3, sector: 'Professional Services', season: { amp: 0.35, peakDay: 90 },
       tiers: ['Solo Accountant', 'Small Firm', 'Tax Season Team', 'City Offices', 'Advisory Group', 'National Firm', 'Accounting Empire'],
       good: 'Tax season broke every record!', bad: 'Software automation ate your simplest clients.' },
-    { id: 'insurance', name: 'Insurance Agency', icon: '🛡️', group: 3, entry: 30000, margin: 0.26, vol: 0.08, mult: 8, roi: 0.193, emp: 1.0, sector: 'Insurance',
+    { id: 'insurance', name: 'Insurance Agency', icon: '🛡️', group: 3, entry: 75000, margin: 0.26, vol: 0.08, mult: 8, roi: 0.193, emp: 1.0, staff0: 3, sector: 'Insurance',
       tiers: ['1 Agency Office', 'Agent Team', 'City Agencies', 'Regional Network', 'Commercial Lines', 'National Agency', 'Insurance Empire'],
       good: 'A big employer moved their benefits to you!', bad: 'A storm season meant angry clients and chargebacks.' },
-    { id: 'bank', name: 'Bank & Lending', icon: '🏦', group: 3, entry: 500000, margin: 0.30, vol: 0.10, mult: 9, roi: 0.185, emp: 0.5, sector: 'Banking', rate: 0.6,
+    { id: 'bank', name: 'Bank & Lending', icon: '🏦', group: 3, entry: 2500000, margin: 0.30, vol: 0.10, mult: 9, roi: 0.185, emp: 0.5, staff0: 12, sector: 'Banking', rate: 0.6,
       tiers: ['Lending Office', 'Community Bank', 'Branch Network', 'Regional Bank', 'Mortgage Division', 'National Bank', 'Banking Empire'],
       good: 'Deposits surged after a rival bank stumbled!', bad: 'Loan defaults spiked in a weak quarter.' },
-    { id: 'clinics', name: 'Dental & Medical Clinics', icon: '🩺', group: 3, entry: 120000, margin: 0.26, vol: 0.06, mult: 9, roi: 0.193, emp: 1.0, sector: 'Healthcare',
+    { id: 'clinics', name: 'Dental & Medical Clinics', icon: '🩺', group: 3, entry: 650000, margin: 0.26, vol: 0.06, mult: 9, roi: 0.193, emp: 1.0, staff0: 8, sector: 'Healthcare',
       tiers: ['1 Clinic', 'Second Clinic', 'City Clinics', 'Specialty Centers', 'Regional Chain', 'National Chain', 'Healthcare Empire'],
       good: 'An insurer added your clinics to its network!', bad: 'A staffing shortage forced shorter hours.' },
     /* ---- Tech & Media ---- */
-    { id: 'tech', name: 'Tech / App', icon: '📱', group: 4, entry: 10000, margin: 0.36, vol: 0.34, mult: 17, roi: 0.241, emp: 0.8, sector: 'Technology',
+    { id: 'tech', name: 'Tech / App', icon: '📱', group: 4, entry: 25000, margin: 0.36, vol: 0.34, mult: 17, roi: 0.16, emp: 0.8, staff0: 2, sector: 'Technology',
       tiers: ['Solo App', 'Small Team', 'Growing Platform', 'Pro Features', 'Enterprise Sales', 'Global Platform', 'Tech Unicorn'],
       good: 'Your app got featured on the app store front page!', bad: 'A server outage drove users to a rival app.' },
-    { id: 'gamestudio', name: 'Video Game Studio', icon: '🎮', group: 4, entry: 15000, margin: 0.30, vol: 0.38, mult: 12, roi: 0.233, emp: 1.0, sector: 'Entertainment',
+    { id: 'gamestudio', name: 'Video Game Studio', icon: '🎮', group: 4, entry: 50000, margin: 0.30, vol: 0.38, mult: 12, roi: 0.16, emp: 1.0, staff0: 4, sector: 'Entertainment',
       tiers: ['Indie Game', 'Small Studio', 'Hit Sequel', 'Multi-Game Studio', 'Live Service Game', 'Game Publisher', 'Gaming Empire'],
       good: 'Your game topped the charts this week!', bad: 'A buggy launch got review-bombed.' },
-    { id: 'media', name: 'Media & Streaming', icon: '📺', group: 4, entry: 20000, margin: 0.28, vol: 0.30, mult: 12, roi: 0.225, emp: 0.9, sector: 'Media',
+    { id: 'media', name: 'Media & Streaming', icon: '📺', group: 4, entry: 75000, margin: 0.28, vol: 0.30, mult: 12, roi: 0.225, emp: 0.9, staff0: 4, sector: 'Media',
       tiers: ['1 Channel', 'Content Team', 'Studio Shows', 'Streaming Service', 'Original Series', 'Media Network', 'Media Empire'],
       good: 'Your show became the thing everyone talks about!', bad: 'Advertisers pulled back after a controversy.' },
-    { id: 'movie', name: 'Movie Studio', icon: '🎬', group: 4, entry: 100000, margin: 0.24, vol: 0.45, mult: 10, roi: 0.217, emp: 0.7, sector: 'Entertainment',
+    { id: 'movie', name: 'Movie Studio', icon: '🎬', group: 4, entry: 1000000, margin: 0.24, vol: 0.45, mult: 10, roi: 0.217, emp: 0.7, staff0: 12, sector: 'Entertainment',
       tiers: ['Indie Film', 'Small Studio', 'Theatrical Releases', 'Franchise Films', 'Streaming Deals', 'Major Studio', 'Film Empire'],
       good: 'Your film is a surprise box-office smash!', bad: 'Your big release flopped opening weekend.' },
-    { id: 'music', name: 'Music Label', icon: '🎵', group: 4, entry: 15000, margin: 0.28, vol: 0.32, mult: 11, roi: 0.225, emp: 0.8, sector: 'Entertainment',
+    { id: 'music', name: 'Music Label', icon: '🎵', group: 4, entry: 40000, margin: 0.28, vol: 0.32, mult: 11, roi: 0.16, emp: 0.8, staff0: 3, sector: 'Entertainment',
       tiers: ['One Artist', 'Indie Label', 'Roster of Artists', 'Hit Factory', 'Publishing Catalog', 'Major Label', 'Music Empire'],
       good: 'Your artist just hit number one!', bad: 'Your star artist left for a rival label.' },
-    { id: 'fashion', name: 'Fashion Brand', icon: '👗', group: 4, entry: 20000, margin: 0.24, vol: 0.22, mult: 10, roi: 0.217, emp: 1.2, sector: 'Retail', season: { amp: 0.25, peakDay: 350 },
+    { id: 'fashion', name: 'Fashion Brand', icon: '👗', group: 4, entry: 75000, margin: 0.24, vol: 0.22, mult: 10, roi: 0.16, emp: 1.2, staff0: 4, sector: 'Retail', season: { amp: 0.25, peakDay: 350 },
       tiers: ['Online Shop', 'First Collection', 'Boutique Stores', 'City Chain', 'Global Stores', 'Luxury Line', 'Fashion Empire'],
       good: 'A celebrity wore your design — it sold out!', bad: 'This season\'s line missed the trend completely.' },
-    { id: 'jewelry', name: 'Jewelry', icon: '💎', group: 4, entry: 50000, margin: 0.26, vol: 0.14, mult: 9, roi: 0.201, emp: 0.7, sector: 'Retail', season: { amp: 0.35, peakDay: 350 },
+    { id: 'jewelry', name: 'Jewelry', icon: '💎', group: 4, entry: 250000, margin: 0.26, vol: 0.14, mult: 9, roi: 0.201, emp: 0.7, staff0: 5, sector: 'Retail', season: { amp: 0.35, peakDay: 350 },
       tiers: ['1 Jewelry Shop', 'Second Shop', 'City Boutiques', 'Regional Chain', 'Luxury Flagships', 'Global Brand', 'Jewelry Empire'],
       good: 'Engagement season broke your sales record!', bad: 'Gold prices spiked and squeezed margins.' },
     /* ---- Big Industry ---- */
-    { id: 'manufacturing', name: 'Manufacturing', icon: '🏭', group: 5, entry: 150000, margin: 0.15, vol: 0.12, mult: 7, roi: 0.185, emp: 0.8, sector: 'Industrials',
+    { id: 'manufacturing', name: 'Manufacturing', icon: '🏭', group: 5, entry: 750000, margin: 0.15, vol: 0.12, mult: 7, roi: 0.24, emp: 0.8, staff0: 15, sector: 'Industrials',
       tiers: ['Workshop', 'Small Factory', 'Production Lines', 'Big Plant', 'Regional Plants', 'Automated Mega-Plant', 'Industrial Empire'],
       good: 'A giant retailer placed a massive order!', bad: 'A machine breakdown halted the line for days.' },
-    { id: 'mining', name: 'Mining', icon: '⛏️', group: 5, entry: 300000, margin: 0.24, vol: 0.24, mult: 6, roi: 0.193, emp: 0.5, sector: 'Materials',
+    { id: 'mining', name: 'Mining', icon: '⛏️', group: 5, entry: 2000000, margin: 0.24, vol: 0.24, mult: 6, roi: 0.193, emp: 0.5, staff0: 20, sector: 'Materials',
       tiers: ['Small Claim', 'Open Pit Mine', 'Processing Plant', 'Regional Mines', 'Deep Shaft Mines', 'Global Operations', 'Mining Empire'],
       good: 'Your geologists struck a rich new vein!', bad: 'A cave-in shut the mine for repairs.' },
-    { id: 'oilgas', name: 'Oil & Gas', icon: '🛢️', group: 5, entry: 400000, margin: 0.26, vol: 0.26, mult: 6, roi: 0.193, emp: 0.4, sector: 'Energy',
+    { id: 'oilgas', name: 'Oil & Gas', icon: '🛢️', group: 5, entry: 3000000, margin: 0.26, vol: 0.26, mult: 6, roi: 0.26, emp: 0.4, staff0: 15, sector: 'Energy',
       tiers: ['1 Oil Well', 'Well Field', 'Pipelines', 'Refinery Stake', 'Regional Fields', 'Global Energy', 'Energy Empire'],
       good: 'Oil prices surged — your wells print money!', bad: 'A spill cleanup ate a quarter of profit.' },
-    { id: 'solar', name: 'Solar & Renewables', icon: '☀️', group: 5, entry: 100000, margin: 0.20, vol: 0.16, mult: 11, roi: 0.201, emp: 0.8, sector: 'Energy',
+    { id: 'solar', name: 'Solar & Renewables', icon: '☀️', group: 5, entry: 250000, margin: 0.20, vol: 0.16, mult: 11, roi: 0.201, emp: 0.8, staff0: 6, sector: 'Energy',
       tiers: ['Solar Installer', 'Install Crews', 'Solar Farm', 'Regional Farms', 'Battery Storage', 'Power Utility', 'Renewable Empire'],
       good: 'A city signed a 20-year solar contract!', bad: 'Panel prices jumped on supply shortages.' },
-    { id: 'airlines', name: 'Airlines', icon: '✈️', group: 5, entry: 3000000, margin: 0.12, vol: 0.20, mult: 7, roi: 0.177, emp: 0.3, sector: 'Transportation', season: { amp: 0.25, peakDay: 200 },
+    { id: 'airlines', name: 'Airlines', icon: '✈️', group: 5, entry: 25000000, margin: 0.12, vol: 0.20, mult: 7, roi: 0.24, emp: 0.3, staff0: 80, sector: 'Transportation', season: { amp: 0.25, peakDay: 200 },
       tiers: ['1 Plane', 'Regional Routes', 'Hub Airport', 'National Routes', 'International Routes', 'Global Alliance', 'Airline Empire'],
       good: 'Your new route sold out its first month!', bad: 'Fuel costs and delays wrecked the quarter.' },
-    { id: 'shipping', name: 'Shipping', icon: '🚢', group: 5, entry: 1000000, margin: 0.16, vol: 0.22, mult: 6, roi: 0.185, emp: 0.3, sector: 'Transportation',
+    { id: 'shipping', name: 'Shipping', icon: '🚢', group: 5, entry: 5000000, margin: 0.16, vol: 0.22, mult: 6, roi: 0.24, emp: 0.3, staff0: 18, sector: 'Transportation',
       tiers: ['1 Cargo Ship', 'Small Fleet', 'Port Terminals', 'Regional Routes', 'Container Fleet', 'Global Network', 'Shipping Empire'],
       good: 'Freight rates doubled on your routes!', bad: 'A ship sat idle waiting on port repairs.' },
     /* ---- Dream Tier ---- */
-    { id: 'sports', name: 'Sports Team', icon: '🏆', group: 6, entry: 500000, margin: 0.20, vol: 0.28, mult: 12, roi: 0.193, emp: 0.4, sector: 'Entertainment', season: { amp: 0.35, peakDay: 280 },
+    { id: 'sports', name: 'Sports Team', icon: '🏆', group: 6, entry: 5000000, margin: 0.20, vol: 0.28, mult: 12, roi: 0.26, emp: 0.4, staff0: 24, sector: 'Entertainment', season: { amp: 0.35, peakDay: 280 },
       tiers: ['Minor League Team', 'Pro Franchise', 'Star Players', 'New Arena', 'Championship Team', 'Stadium District', 'Sports Empire'],
       good: 'Your team won the championship — merch exploded!', bad: 'Your star player got injured for the season.' },
-    { id: 'casino', name: 'Casino & Entertainment', icon: '🎰', group: 6, entry: 750000, margin: 0.28, vol: 0.16, mult: 9, roi: 0.201, emp: 0.6, sector: 'Entertainment',
+    { id: 'casino', name: 'Casino & Entertainment', icon: '🎰', group: 6, entry: 2500000, margin: 0.28, vol: 0.16, mult: 9, roi: 0.26, emp: 0.6, staff0: 24, sector: 'Entertainment',
       tiers: ['Arcade Hall', 'Small Casino', 'Casino Floor', 'Casino Hotel', 'Resort Casino', 'Casino Chain', 'Gaming Empire'],
       good: 'A high-roller weekend broke records!', bad: 'A lucky whale beat the house big.' },
-    { id: 'space', name: 'Space Company', icon: '🚀', group: 6, entry: 2000000, margin: 0.22, vol: 0.42, mult: 16, roi: 0.209, emp: 0.3, sector: 'Aerospace',
+    { id: 'space', name: 'Space Company', icon: '🚀', group: 6, entry: 10000000, margin: 0.22, vol: 0.42, mult: 16, roi: 0.28, emp: 0.3, staff0: 24, sector: 'Aerospace',
       tiers: ['Small Rockets', 'Launch Pad', 'Satellite Contracts', 'Crew Capsules', 'Space Station Modules', 'Moon Missions', 'Space Empire'],
       good: 'A flawless launch — contracts are pouring in!', bad: 'A rocket exploded on the pad. Expensive fireworks.' }
   ];
   var CAT_MAP = {};
   CATS.forEach(function (c) { CAT_MAP[c.id] = c; });
+  /* Pre-Jan-2027 capital basis: existing companies keep operating on
+     their old asset/staff basis — no retroactive charge, no valuation
+     jump. New foundings/expansions pay realistic capital. */
+  var LEGACY_CAPITAL = {
+    salon: [6000, 3.2],
+    courier: [7000, 1.4],
+    medcourier: [14000, 1.1],
+    gigcourier: [5000, 2.4],
+    lastmile: [22000, 1.5],
+    cleaning: [5000, 4.5],
+    landscaping: [8000, 2.6],
+    autorepair: [18000, 1.8],
+    retail: [25000, 1.6],
+    grocery: [40000, 2.2],
+    pharmacy: [60000, 1.2],
+    fitness: [20000, 1.5],
+    daycare: [30000, 3.0],
+    tutoring: [4000, 2.8],
+    petcare: [35000, 1.7],
+    restaurant: [18000, 3.4],
+    coffee: [12000, 2.4],
+    bakery: [15000, 2.6],
+    brewery: [45000, 1.9],
+    farming: [50000, 0.7],
+    fishing: [40000, 1.1],
+    construction: [30000, 2.0],
+    realestate: [20000, 1.3],
+    propmgmt: [25000, 1.0],
+    hotel: [250000, 0.9],
+    dealership: [150000, 0.8],
+    carrental: [80000, 0.6],
+    taxi: [60000, 2.2],
+    trucking: [90000, 0.9],
+    lawfirm: [25000, 1.1],
+    accounting: [20000, 1.2],
+    insurance: [30000, 1.0],
+    bank: [500000, 0.5],
+    clinics: [120000, 1.0],
+    tech: [10000, 0.8],
+    gamestudio: [15000, 1.0],
+    media: [20000, 0.9],
+    movie: [100000, 0.7],
+    music: [15000, 0.8],
+    fashion: [20000, 1.2],
+    jewelry: [50000, 0.7],
+    manufacturing: [150000, 0.8],
+    mining: [300000, 0.5],
+    oilgas: [400000, 0.4],
+    solar: [100000, 0.8],
+    airlines: [3000000, 0.3],
+    shipping: [1000000, 0.3],
+    sports: [500000, 0.4],
+    casino: [750000, 0.6],
+    space: [2000000, 0.3]
+  };
 
   var GENERIC_GOOD = [
     'Word of mouth is working — new customers keep finding you.',
@@ -38226,6 +38296,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
      for a salon, sane only when profit covers it several times over.
      ========================================================================= */
   var CAT_WAGE_FACTOR = {
+    lemonade: 0.45, hotdog: 0.55, burgerstand: 0.60,
     salon: 0.82, courier: 0.85, medcourier: 0.95, gigcourier: 0.72, lastmile: 0.85,
     cleaning: 0.75, landscaping: 0.8, autorepair: 0.95, retail: 0.8, grocery: 0.78,
     pharmacy: 1.25, fitness: 0.85, daycare: 0.8, tutoring: 0.9, petcare: 1.05,
@@ -38322,10 +38393,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   var INS_LEVELS = ['None', 'Basic', 'Standard', 'Premium'];
   var INS_COVER_FRAC = [0, 0.5, 0.75, 0.9];
   /* consumer-facing categories remit sales tax; food/health get inspections */
-  var SALES_TAX_CATS = { salon: 1, retail: 1, grocery: 1, pharmacy: 1, fitness: 1, restaurant: 1, coffee: 1, bakery: 1, brewery: 1, hotel: 1, dealership: 1, carrental: 1, taxi: 1, fashion: 1, jewelry: 1, sports: 1, casino: 1, petcare: 1, daycare: 1, tutoring: 1, autorepair: 1, cleaning: 1, landscaping: 1, gigcourier: 1 };
-  var INSPECT_CATS = { restaurant: 1, coffee: 1, bakery: 1, grocery: 1, pharmacy: 1, clinics: 1, daycare: 1, salon: 1, fitness: 1, petcare: 1, brewery: 1, hotel: 1, casino: 1, medcourier: 1 };
-  var ELASTICITY = { salon: 1.0, courier: 1.0, cleaning: 1.1, landscaping: 1.0, autorepair: 0.9, retail: 1.3, grocery: 1.4, pharmacy: 0.6, fitness: 1.1, daycare: 0.8, tutoring: 1.0, petcare: 0.8, restaurant: 1.1, coffee: 1.1, bakery: 1.0, brewery: 1.0, farming: 0.6, fishing: 0.6, construction: 0.8, realestate: 0.9, propmgmt: 0.7, hotel: 1.1, dealership: 1.1, carrental: 1.1, taxi: 1.2, trucking: 0.8, lawfirm: 0.6, accounting: 0.7, insurance: 0.8, bank: 0.5, clinics: 0.6, tech: 1.4, gamestudio: 1.3, media: 1.1, movie: 1.0, music: 1.0, fashion: 1.2, jewelry: 0.7, manufacturing: 0.9, mining: 0.4, oilgas: 0.4, solar: 0.8, airlines: 1.2, shipping: 0.7, sports: 0.8, casino: 0.7, space: 0.5, medcourier: 0.55, gigcourier: 1.3, lastmile: 0.9 };
-  var DISASTER_RISK = { manufacturing: 1.6, mining: 1.8, oilgas: 1.8, restaurant: 1.4, construction: 1.6, trucking: 1.4, fishing: 1.5, farming: 1.4, hotel: 1.2, casino: 1.2, airlines: 1.3, shipping: 1.3, space: 1.6, tech: 0.5, lawfirm: 0.4, accounting: 0.4, tutoring: 0.5, media: 0.6, bank: 0.6, medcourier: 1.2, gigcourier: 1.1, lastmile: 1.15 };
+  var SALES_TAX_CATS = { lemonade: 1, hotdog: 1, burgerstand: 1, salon: 1, retail: 1, grocery: 1, pharmacy: 1, fitness: 1, restaurant: 1, coffee: 1, bakery: 1, brewery: 1, hotel: 1, dealership: 1, carrental: 1, taxi: 1, fashion: 1, jewelry: 1, sports: 1, casino: 1, petcare: 1, daycare: 1, tutoring: 1, autorepair: 1, cleaning: 1, landscaping: 1, gigcourier: 1 };
+  var INSPECT_CATS = { hotdog: 1, burgerstand: 1, restaurant: 1, coffee: 1, bakery: 1, grocery: 1, pharmacy: 1, clinics: 1, daycare: 1, salon: 1, fitness: 1, petcare: 1, brewery: 1, hotel: 1, casino: 1, medcourier: 1 };
+  var ELASTICITY = { lemonade: 1.2, hotdog: 1.1, burgerstand: 1.1, salon: 1.0, courier: 1.0, cleaning: 1.1, landscaping: 1.0, autorepair: 0.9, retail: 1.3, grocery: 1.4, pharmacy: 0.6, fitness: 1.1, daycare: 0.8, tutoring: 1.0, petcare: 0.8, restaurant: 1.1, coffee: 1.1, bakery: 1.0, brewery: 1.0, farming: 0.6, fishing: 0.6, construction: 0.8, realestate: 0.9, propmgmt: 0.7, hotel: 1.1, dealership: 1.1, carrental: 1.1, taxi: 1.2, trucking: 0.8, lawfirm: 0.6, accounting: 0.7, insurance: 0.8, bank: 0.5, clinics: 0.6, tech: 1.4, gamestudio: 1.3, media: 1.1, movie: 1.0, music: 1.0, fashion: 1.2, jewelry: 0.7, manufacturing: 0.9, mining: 0.4, oilgas: 0.4, solar: 0.8, airlines: 1.2, shipping: 0.7, sports: 0.8, casino: 0.7, space: 0.5, medcourier: 0.55, gigcourier: 1.3, lastmile: 0.9 };
+  var DISASTER_RISK = { lemonade: 0.7, hotdog: 0.9, burgerstand: 1.0, manufacturing: 1.6, mining: 1.8, oilgas: 1.8, restaurant: 1.4, construction: 1.6, trucking: 1.4, fishing: 1.5, farming: 1.4, hotel: 1.2, casino: 1.2, airlines: 1.3, shipping: 1.3, space: 1.6, tech: 0.5, lawfirm: 0.4, accounting: 0.4, tutoring: 0.5, media: 0.6, bank: 0.6, medcourier: 1.2, gigcourier: 1.1, lastmile: 1.15 };
   var FIRST_NAMES = ['Alex', 'Jordan', 'Taylor', 'Morgan', 'Casey', 'Riley', 'Jamie', 'Sam', 'Chris', 'Pat', 'Robin', 'Dana', 'Lee', 'Kim', 'Jo', 'Avery', 'Quinn', 'Skyler', 'Devon', 'Emerson'];
   var LAST_NAMES = ['Garcia', 'Nguyen', 'Smith', 'Johnson', 'Lee', 'Patel', 'Brown', 'Kim', 'Tran', 'Pham', 'Wilson', 'Davis', 'Lopez', 'Clark', 'Hall', 'Young', 'King', 'Wright', 'Scott', 'Green'];
 
@@ -38334,7 +38405,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   function demandEmployees(co) {
     var cat = CAT_MAP[co.catId]; if (!cat) return 0;
     var n = 0;
-    for (var k = 0; k < 7; k++) n += (co.tiers[k] || 0) * tierEmployees(cat, k);
+    for (var k = 0; k < 7; k++) n += (co.tiers[k] || 0) * tierEmployees(cat, k, co);
     return n;
   }
   function emptyStaff() {
@@ -38358,9 +38429,26 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     MANAGER_TIERS.forEach(function (m) { mgrs += co.managers[m.id] || 0; });
     return staffCount(co) + mgrs;
   }
+  function ensureCapitalBasis(co) {
+    var cat = CAT_MAP[co.catId]; if (!cat) return co;
+    if (co.capitalV === undefined) {
+      var legacy = LEGACY_CAPITAL[co.catId];
+      co.capitalV = legacy ? 1 : 2;
+      co.tierBasis = [];
+      for (var k = 0; k < 7; k++) co.tierBasis[k] = Math.round((legacy ? legacy[0] : cat.entry) * Math.pow(2, k));
+      co.staffBasis0 = legacy ? Math.max(1, Math.round((legacy[0] / 10000) * legacy[1])) : cat.staff0;
+    }
+    if (!Array.isArray(co.tierBasis)) {
+      co.tierBasis = [];
+      for (var j = 0; j < 7; j++) co.tierBasis[j] = Math.round(cat.entry * Math.pow(2, j));
+    }
+    if (co.staffBasis0 === undefined) co.staffBasis0 = cat.staff0;
+    return co;
+  }
   function ensureMgmt(co, state) {
     if (!co) return co;
     ensureBugfixFields(co);
+    ensureCapitalBasis(co);
     /* Mandatory basic liability + property insurance (Jesse Jan 1 2027):
        every business carries at least Basic on both lines. Existing
        companies auto-enroll on load (notice once, no retroactive
@@ -38507,10 +38595,15 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
      medical/casino pay multiples. Liability scales with revenue, property
      with asset value. */
   function basicLiabilityDaily(co, coreRev) {
-    return Math.max(1.5 * insRisk(co), (coreRev || 0) * 0.003 * insRisk(co));
+    var cat = CAT_MAP[co.catId];
+    var minimum = clamp((cat ? cat.entry : 10000) * 0.00002, 0.25, 1.5);
+    return Math.max(minimum * insRisk(co), (coreRev || 0) * 0.004 * insRisk(co));
   }
   function basicPropertyDaily(co) {
-    return Math.max(1.0 * insRisk(co), assetValue(co) * 0.004 / 365 * insRisk(co));
+    var cat = CAT_MAP[co.catId];
+    var minimum = clamp((cat ? cat.entry : 10000) * 0.000015, 0.15, 1.0);
+    var assets = co.tiers ? assetValue(co) : (cat ? cat.entry : 0);
+    return Math.max(minimum * insRisk(co), assets * 0.006 / 365 * insRisk(co));
   }
   function insuranceBasicDaily(state, co, eco) {
     return basicLiabilityDaily(co, eco ? (eco.coreRev || eco.rev) : 0) + basicPropertyDaily(co);
@@ -38521,8 +38614,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var assets = assetValue(co);
     var coreRev = eco.coreRev || eco.rev;
     var p = 0;
-    p += Math.max(basicPropertyDaily(co), assets * [0, 0.004, 0.007, 0.011][co.insurance.property] / 365 * insRisk(co));
-    p += Math.max(basicLiabilityDaily(co, coreRev), coreRev * [0, 0.003, 0.005, 0.008][co.insurance.liability] * insRisk(co));
+    p += Math.max(basicPropertyDaily(co), assets * [0, 0.006, 0.009, 0.014][co.insurance.property] / 365 * insRisk(co));
+    p += Math.max(basicLiabilityDaily(co, coreRev), coreRev * [0, 0.004, 0.006, 0.009][co.insurance.liability] * insRisk(co));
     p += eco.payroll * [0, 0.02, 0.035, 0.05][co.insurance.workers];
     p += coreRev * [0, 0.002, 0.0035, 0.005][co.insurance.interrupt];
     p *= mult;
@@ -38540,8 +38633,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
      OWNER-OPERATOR WORKPLACE (Jesse Jan 1 2027): instead of the casino
      night shift, the player can work at one of their own companies —
      mutually exclusive per night. The owner counts as an expert worker
-     (1.35 prod, expert skill-mix credit) with NO payroll and NO wage:
-     the company's profit is the pay, so payroll-ETF stays casino-only.
+     (1.35 prod, expert skill-mix credit) with NO payroll and NO wage
+     (Jesse Jan 1 2027 correction): the pay is the employee payroll not
+     spent; saved profit stays in treasury and can be withdrawn. Payroll
+     ETF stays casino-only because there is no owner paycheck.
      A brand-new company can run with ZERO employees while the owner
      works there; if the owner stops, nobody runs it (staffFactor floor).
      Auto clock applies to the chosen workplace; switching while on shift
@@ -38625,9 +38720,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     h.ownSkipShiftStartAbs = null;
     co.ownerBoostDay = state.day + 1; /* tonight's work lands in tomorrow's tick */
     co.ownerNights = (co.ownerNights || 0) + 1;
-    logHuman(state, '💼 Clocked in at your own company ' + co.name + ' for the night shift (owner-operator, no payroll, no casino wages tonight).');
+    logHuman(state, '💼 Clocked in at your own company ' + co.name + ' for the night shift (owner-operator, no wage — saving employee payroll, no casino wages tonight).');
     toast(auto ? '🔁 Auto Clock-In: ' + co.name : '💼 Clocked In: ' + co.name,
-      'You are working the night shift at your own company — you count as an expert worker with no payroll. No casino wages tonight; investing and gambling are locked, managing ' + co.name + ' is open. Shift ends 3:00 AM.', true);
+      'You are working the night shift at your own company — no wage, but you count as an expert worker and save employee payroll. No casino wages tonight; investing and gambling are locked, managing ' + co.name + ' (including treasury withdrawals) is open. Shift ends 3:00 AM.', true);
     return { ok: true, company: co };
   }
   function clockOutOwn(state, manual) {
@@ -38682,7 +38777,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         var co = findCompany(state, h.workingAtOwn);
         if (co) co.ownerBoostDay = state.day; /* tick settling now includes tonight */
         clockOutOwn(state, false);
-        toast('🌙 Night Shift Ended', 'The day advanced past your shift at ' + (co ? co.name : 'your company') + ' — the owner-operator boost is in today\'s numbers. Investing is unlocked!', true);
+        toast('🌙 Night Shift Ended', 'The day advanced past your shift at ' + (co ? co.name : 'your company') + ' — saved payroll stays in the treasury; withdraw it in the Company tab. Investing is unlocked!', true);
         logHuman(state, '🌙 Owner-operator shift ended when the day advanced (boost credited).');
       }
       return;
@@ -38694,20 +38789,82 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         co2.ownerBoostDay = state.day;
         co2.ownerNights = (co2.ownerNights || 0) + 1;
         h.ownSkipShiftStartAbs = null;
-        toast('🔁 Auto Shift Worked', 'Auto clock worked the skipped night shift at ' + co2.name + ' — owner-operator boost is in today\'s numbers, no casino wages. Next auto clock-in tonight at 7:00 PM.', true);
+        toast('🔁 Auto Shift Worked', 'Auto clock worked the skipped night shift at ' + co2.name + ' — no wage, saved payroll stays in the treasury, no casino wages. Next auto clock-in tonight at 7:00 PM.', true);
         logHuman(state, '🔁 Auto clock worked the skipped night shift at ' + co2.name + ' (owner-operator).');
       }
     }
   }
   function ownerBoostEstimate(state, co) {
-    /* honest estimate: tomorrow's profit with owner on site vs without */
+    /* Marginal profit with owner on site vs without. This is NOT the
+       value of the shift when a crew is already staffed; the headline
+       value is payroll saved (ownerSavedPayroll below). */
     var saved = co.ownerBoostDay;
+    var h = state && state.human;
+    var savedWorking = h ? h.workingAtOwn : null;
+    if (h) h.workingAtOwn = null;
     co.ownerBoostDay = 0;
     var without = dailyEconomics(state, co);
     co.ownerBoostDay = state.day;
     var withOwner = dailyEconomics(state, co);
     co.ownerBoostDay = saved;
+    if (h) h.workingAtOwn = savedWorking;
     return { withOwner: withOwner, without: without, delta: withOwner.profit - without.profit };
+  }
+  function ownerReplacementCost(state, co, skill) {
+    ensureMgmt(co, state);
+    var loc = locationFactor(state, co);
+    var wageDay = staffWageDay(co.catId, 'workers', skill) * num(co.wageAdj, 1) *
+      loc.wageFactor * eraWageFactor(state);
+    if (co.union && co.union.contract) wageDay *= 1.04;
+    var taxDay = wageDay * 0.0765 * entityOf(co).payrollTaxFactor;
+    return { skill: skill, wageDay: wageDay, taxDay: taxDay,
+      totalDay: wageDay + taxDay, annual: (wageDay + taxDay) * 365 };
+  }
+  function ownerSavedPayroll(state, co) {
+    /* Jesse Jan 1 2027: owner gets NO wage. Value = realistic employee
+       payroll not spent by covering a needed worker slot. If the crew
+       is already full, savedDay is 0 until a hire is fired/skipped;
+       potentialDay is that hire's full payroll + employer tax. */
+    ensureMgmt(co, state);
+    var eco = dailyEconomics(state, co);
+    var demand = Math.max(0, eco.demandEff || eco.demand || 0);
+    var workerProd = staffProd(co, 'workers');
+    var shortfall = Math.max(0, demand - workerProd);
+    var marginalDelta = ownerBoostEstimate(state, co).delta;
+    if (shortfall > 0.01) {
+      var skill = shortfall <= SKILLS.junior.prodMult ? 'junior'
+        : shortfall <= SKILLS.standard.prodMult ? 'standard' : 'expert';
+      var repl = ownerReplacementCost(state, co, skill);
+      return { mode: 'needed', savedDay: repl.totalDay, potentialDay: repl.totalDay,
+        wageDay: repl.wageDay, taxDay: repl.taxDay, annual: repl.annual,
+        skill: skill, demand: demand, workerProd: workerProd, shortfall: shortfall,
+        marginalDelta: marginalDelta };
+    }
+    var candidate = null;
+    ['expert', 'standard', 'junior'].forEach(function (sk) {
+      if (candidate || !co.staff.workers[sk]) return;
+      if (workerProd - SKILLS[sk].prodMult + OWNER_PROD >= demand - 0.001) candidate = sk;
+    });
+    var repl2 = ownerReplacementCost(state, co, candidate || 'expert');
+    return { mode: 'full', savedDay: 0, potentialDay: repl2.totalDay,
+      wageDay: repl2.wageDay, taxDay: repl2.taxDay, annual: repl2.annual,
+      skill: candidate || 'expert', demand: demand, workerProd: workerProd,
+      shortfall: 0, marginalDelta: marginalDelta };
+  }
+  function rivalOwnerSavedPayroll(state, co, r) {
+    if (!r || !r.ownerOperated || r.listed) return 0;
+    var cat = CAT_MAP[co.catId];
+    var demand = Math.max(1, Math.round(cat.staff0 * Math.sqrt(Math.max(0.05, r.assets / cat.entry))));
+    var skill = demand <= SKILLS.junior.prodMult ? 'junior'
+      : demand <= SKILLS.standard.prodMult ? 'standard' : 'expert';
+    return staffWageDay(co.catId, 'workers', skill) * 1.0765;
+  }
+  function ownerDrawMax(state, co) {
+    if (!co || co.listed) return 0;
+    var hRef = holdcoOf(state);
+    if (hRef && hRef.listed && inHoldco(state, co)) return 0;
+    return Math.max(0, Math.floor(co.treasury - (co.debt || 0) -
+      (co.taxDebt || 0) - (co.intercoDebt || 0)));
   }
 
   /* =========================================================================
@@ -38722,10 +38879,49 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
      ========================================================================= */
   var TIER_GROWTH = 2.0;
   function tierCost(cat, k) { return Math.round(cat.entry * Math.pow(TIER_GROWTH, k)); }
-  function tierMargin(cat, k) { return Math.min(0.45, cat.margin + k * 0.012); }
-  function tierEmployees(cat, k) {
-    /* employees per unit: emp per $10K at tier 0, leaner at bigger tiers */
-    return Math.max(1, Math.round((tierCost(cat, k) / 10000) * cat.emp * Math.pow(0.72, k)));
+  function tierBasisCost(co, k) {
+    ensureCapitalBasis(co);
+    return num(co.tierBasis[k], tierCost(CAT_MAP[co.catId], k));
+  }
+  function addTierBasis(co, k, cost) {
+    ensureCapitalBasis(co);
+    var count = co.tiers[k] || 0;
+    co.tierBasis[k] = count > 0 ? Math.round((co.tierBasis[k] * count + cost) / (count + 1)) : cost;
+  }
+  function tierMargin(cat, k) { return Math.min(0.60, cat.margin + k * 0.012); }
+  function tierEmployees(cat, k, co) {
+    /* Explicit realistic tier-0 headcount; bigger units need more staff
+       but leaner per dollar (cost doubles, staff x1.44). Legacy cos keep
+       their old staff basis. */
+    var base = co ? num(co.staffBasis0, cat.staff0) : cat.staff0;
+    return Math.max(1, Math.round(base * Math.pow(1.44, k)));
+  }
+  function startupBreakdown(cat, total) {
+    var labels = {
+      lemonade: ['Stand, cooler & equipment', 'Pitch / market fees', 'Permits & insurance', 'Initial lemons, sugar & cups'],
+      hotdog: ['Cart & cooking equipment', 'Pitch / commissary fees', 'Permits, licenses & insurance', 'Initial food inventory'],
+      burgerstand: ['Grill cart & equipment', 'Pitch / commissary fees', 'Permits, licenses & insurance', 'Initial food inventory'],
+      courier: ['Delivery vehicle(s)', 'Depot / dispatch setup', 'Licenses & commercial insurance', 'Fuel, tires & initial supplies'],
+      medcourier: ['Certified vehicle(s)', 'Dispatch / cold-chain setup', 'Licenses & commercial insurance', 'Fuel & medical supplies'],
+      gigcourier: ['Vehicle / bike & phone setup', 'Platform & dispatch setup', 'Licenses & insurance', 'Fuel & delivery gear'],
+      trucking: ['Semi truck & trailer', 'Yard / dispatch setup', 'Authority, licenses & insurance', 'Fuel & maintenance reserve'],
+      taxi: ['Taxi vehicle(s)', 'Dispatch setup', 'Medallion / licenses & insurance', 'Fuel & maintenance reserve'],
+      airlines: ['Aircraft lease / purchase deposit', 'Airport & route setup', 'Certification & insurance', 'Fuel & crew reserve'],
+      space: ['Rocket hardware & test equipment', 'Launch / test facility', 'Licenses & insurance', 'Propellant & materials']
+    }[cat.id] || ['Equipment & build-out', 'Lease deposit & premises', 'Licenses & insurance', 'Initial inventory'];
+    var setup = total - Math.round(cat.entry * 0.15);
+    var frac = [0.52, 0.23, 0.10, 0.15];
+    var lines = labels.map(function (label, i) {
+      return { label: label, amount: Math.round(setup * frac[i]) };
+    });
+    lines.push({ label: 'Working capital (treasury)', amount: total - lines.reduce(function (a, l) { return a + l.amount; }, 0) });
+    return lines;
+  }
+  function foundingTerms(cat, entityType, finance) {
+    var ent = ENTITIES[entityType] ? entityType : 'llc';
+    var total = Math.round(cat.entry * 1.15) + ENTITIES[ent].formCost - ENTITIES.llc.formCost;
+    var down = finance ? Math.ceil(total * 0.25) : total;
+    return { total: total, down: down, debt: total - down, treasury: Math.round(cat.entry * 0.15) };
   }
   function ensureCompanies(state) {
     if (!state) return [];
@@ -38741,8 +38937,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function assetValue(co) {
     var cat = CAT_MAP[co.catId]; if (!cat) return 0;
+    ensureCapitalBasis(co);
     var v = 0;
-    for (var k = 0; k < 7; k++) v += (co.tiers[k] || 0) * tierCost(cat, k);
+    for (var k = 0; k < 7; k++) v += (co.tiers[k] || 0) * tierBasisCost(co, k);
     return v;
   }
   function employeeCount(co) {
@@ -38780,8 +38977,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var execBonus = Math.min(0.06, (co.managers.executive || 0) * 0.02);
     return clamp(1 - 0.35 * strain + execBonus, 0.55, 1.06);
   }
-  function catRoi(cat) { return cat.roi * clamp(1.35 - Math.log10(Math.max(cat.entry, 1000) / 10000) * 0.22, 0.75, 1.35); }
-  function smallScaleBoost(assets) { return 1 + 2.2 * Math.exp(-assets / 40000); }
+  function catRoi(cat) { return cat.roi * clamp(1.30 - Math.log10(Math.max(cat.entry, 1000) / 10000) * 0.18, 0.85, 1.30); }
+  function smallScaleBoost(assets) { return 1 + 1.2 * Math.exp(-assets / 25000); } /* capital realism: modest small-shop edge */
   function economyFactor(state, cat) {
     var macro = (state && state.macro) || {};
     var fg = num(macro.fearGreed, 55);
@@ -38816,7 +39013,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     for (var k = 0; k < 7; k++) {
       var count = co.tiers[k] || 0;
       if (!count) continue;
-      var cost = tierCost(cat, k);
+      var cost = tierBasisCost(co, k);
       var margin = tierMargin(cat, k);
       var unitRev = cost * (catRoi(cat) * (1 + k * 0.06) / 365) * boost / margin;
       baseRev += count * unitRev;
@@ -39091,18 +39288,22 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var clean = String(name || '').trim().replace(/\s+/g, ' ');
     if (clean.length < 2) return { ok: false, error: 'Give your company a name (at least 2 characters).' };
     if (clean.length > 40) clean = clean.slice(0, 40);
-    /* LLC formation is included in setup; other types adjust the total */
-    var total = Math.round(cat.entry * 1.15) + ENTITIES[ent].formCost - ENTITIES.llc.formCost;
-    if (num(state.human.cash) < total) return { ok: false, error: 'You need ' + fmtMoney(total, 0) + ' cash to found a ' + cat.name + ' company as a ' + ENTITIES[ent].name + ' (' + fmtMoney(cat.entry, 0) + ' setup + working capital' + (ENTITIES[ent].formCost !== ENTITIES.llc.formCost ? ' + formation adjustment' : '') + ').' };
-    state.human.cash = r2(state.human.cash - total);
+    /* Realistic startup capital; optional 75% startup financing
+       (25% down, rest is company debt at loan APR — no free money). */
+    var terms = foundingTerms(cat, ent, !!(opts && opts.finance));
+    var total = terms.total;
+    if (num(state.human.cash) < terms.down) return { ok: false, error: 'You need ' + fmtMoney(terms.down, 0) + ' cash' + (terms.debt ? ' down (25% of ' + fmtMoney(total, 0) + ' startup capital; the rest is a company loan)' : ' to found a ' + cat.name + ' company (' + fmtMoney(cat.entry, 0) + ' setup + working capital)') + '. Save ' + fmtMoney(terms.down - num(state.human.cash), 0) + ' more.' };
+    state.human.cash = r2(state.human.cash - terms.down);
     var co = {
       id: 'co' + (nextCompanySeq++) + '_' + state.day + '_' + Math.floor(Math.random() * 1e6),
       catId: catId, name: clean, foundedDay: state.day,
       tiers: [1, 0, 0, 0, 0, 0, 0],
-      treasury: Math.round(cat.entry * 0.15), debt: 0,
+      treasury: terms.treasury, debt: terms.debt, startupDebt: terms.debt,
+      capitalV: 2, tierBasis: [0,1,2,3,4,5,6].map(function (k) { return tierCost(cat, k); }),
+      staffBasis0: cat.staff0,
       managers: { supervisor: 0, manager: 0, executive: 0 },
       profitHist: [], revHist: [], valHist: [], events: [],
-      totalInvested: total, totalDrawn: 0, peakValuation: 0, negDays: 0,
+      totalInvested: terms.down, totalDrawn: 0, peakValuation: 0, negDays: 0,
       bankrupt: false, listed: false, ticker: null, sharesOut: 0, ipoDay: 0,
       divPayoutPct: 25, lastEarningsDay: 0, qProfitAccum: 0, qDays: 0,
       control: true, priceHist: [], lastDividendDay: 0,
@@ -39120,7 +39321,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       else if (h0) h0.workplacePending = co.id;
     }
     co.salaryV = 2; /* Batch H: founded under realistic salaries, no migration */
-    co.injectedBasis = total; co.retainedEarnings = 0; co.clawHist = [];
+    co.injectedBasis = terms.down; co.retainedEarnings = 0; co.clawHist = [];
     co.peakValuation = valuation(state, co);
     if (!(opts && opts.ownerWork)) {
       co.staff.workers.standard = Math.max(0, demandEmployees(co) - Math.round((co.staff.workers.expert || 0) * SKILLS.expert.prodMult)); /* Batch H keep expert mix */
@@ -39128,7 +39329,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureCompanies(state).push(co);
     achFlag(state, 'founder');
     pushEvent(state, co, 'You founded ' + clean + ' (' + cat.name + ', ' + ENTITIES[ent].name + ') with a ' + cat.tiers[0] + '.', true, true);
-    logHuman(state, '🏢 Founded ' + clean + ' (' + cat.name + ', ' + ENTITIES[ent].name + ') for ' + fmtMoney(total, 0) + '.');
+    logHuman(state, '🏢 Founded ' + clean + ' (' + cat.name + ', ' + ENTITIES[ent].name + ') for ' + fmtMoney(total, 0) + ' startup capital' + (terms.debt ? ' (' + fmtMoney(terms.down, 0) + ' down + ' + fmtMoney(terms.debt, 0) + ' startup loan)' : '') + '.');
     return { ok: true, company: co };
   }
   function tierUnlocked(co, k) { return k === 0 || (co.tiers[k - 1] || 0) >= 1; }
@@ -39141,6 +39342,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var cost = tierCost(cat, k);
     if (co.treasury < cost) return { ok: false, error: 'Treasury needs ' + fmtMoney(cost, 0) + ' (has ' + fmtMoney(co.treasury, 0) + '). Inject cash or take a loan.' };
     co.treasury = r2(co.treasury - cost);
+    addTierBasis(co, k, cost);
     co.tiers[k] = (co.tiers[k] || 0) + 1;
     pushEvent(state, co, 'Expanded: added ' + cat.tiers[k] + ' for ' + fmtMoney(cost, 0) + '.', true, false);
     logHuman(state, '🏢 ' + co.name + ' expanded: ' + cat.tiers[k] + ' (-' + fmtMoney(cost, 0) + ' treasury).');
@@ -40310,12 +40512,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         co.antitrustStrikes = 0;
         var cat = CAT_MAP[co.catId];
         for (var k = 6; k >= 0; k--) {
-          if ((co.tiers[k] || 0) > 0 && assetValue(co) > tierCost(cat, k)) {
+          if ((co.tiers[k] || 0) > 0 && assetValue(co) > tierBasisCost(co, k)) {
             co.tiers[k] -= 1;
-            var proceeds = Math.round(tierCost(cat, k) * 0.7);
+            var proceeds = Math.round(tierBasisCost(co, k) * 0.7);
             co.treasury = r2(co.treasury + proceeds);
             /* staff tied to the divested unit leave with it */
-            var leaving = Math.min(staffCount(co, 'workers'), tierEmployees(cat, k));
+            var leaving = Math.min(staffCount(co, 'workers'), tierEmployees(cat, k, co));
             var left = leaving;
             ['standard', 'junior', 'expert'].forEach(function (sk) {
               var take = Math.min(left, co.staff.workers[sk] || 0);
@@ -40389,6 +40591,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     for (var k = 6; k >= 0; k--) {
       if (tierUnlocked(co, k) && co.treasury > tierCost(cat, k) * 1.6 && rng.next() < 0.3) {
         co.treasury = r2(co.treasury - tierCost(cat, k));
+        addTierBasis(co, k, tierCost(cat, k));
         co.tiers[k] = (co.tiers[k] || 0) + 1;
         break;
       }
@@ -40703,8 +40906,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   var PLACE_MAP = {};
   PLACES.forEach(function (p) { PLACE_MAP[p.id] = p; });
   /* synergy graph: [catA, catB, revenueBonus, cogsDiscount, label] — every
-     one of the 50 categories appears in at least one pair (test-verified) */
+     one of the 53 categories appears in at least one pair (test-verified) */
   var SYNERGIES = [
+    ['lemonade', 'hotdog', 0.012, 0.004, 'Stand combo'],
+    ['lemonade', 'grocery', 0.010, 0.006, 'Lemons at cost'],
+    ['hotdog', 'burgerstand', 0.013, 0.006, 'Street-food corner'],
+    ['hotdog', 'gigcourier', 0.010, 0.004, 'Cart delivery runs'],
+    ['burgerstand', 'restaurant', 0.012, 0.006, 'Stand to restaurant ladder'],
     ['salon', 'fitness', 0.012, 0.004, 'Beauty + wellness bundle'],
     ['salon', 'daycare', 0.010, 0.004, 'Family bundle'],
     ['salon', 'fashion', 0.012, 0.004, 'Look-good bundle'],
@@ -40820,7 +41028,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var base = Math.max(cat.entry, assetValue(co));
     var assets = Math.round(base * scaleMult * rng.range(0.8, 1.25));
     return {
-      ownerOperated: assets < Math.max(150000, cat.entry * 20),
+      ownerOperated: assets < clamp(cat.entry * 4, 25000, 750000),
       id: 'rv' + state.day + '_' + Math.floor(rng.next() * 1e9),
       name: rivalName(rng, cat, taken || {}),
       assets: assets,
@@ -41043,10 +41251,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     for (var kk = Math.min(6, topOwned + 1); kk >= 0 && remaining > 0; kk--) {
       var cost = tierCost(cat, kk);
       var n = Math.floor(remaining / cost);
-      if (n > 0) { co.tiers[kk] = (co.tiers[kk] || 0) + n; addedTiers += n; remaining -= n * cost; }
+      if (n > 0) { for (var q = 0; q < n; q++) { addTierBasis(co, kk, cost); co.tiers[kk] = (co.tiers[kk] || 0) + 1; } addedTiers += n; remaining -= n * cost; }
     }
-    if (addedTiers === 0) { co.tiers[0] = (co.tiers[0] || 0) + 1; addedTiers = 1; }
-    var rivalStaff = Math.max(1, Math.round(r.assets / 10000 * cat.emp * 0.8));
+    if (addedTiers === 0) { addTierBasis(co, 0, tierCost(cat, 0)); co.tiers[0] = (co.tiers[0] || 0) + 1; addedTiers = 1; }
+    var rivalStaff = Math.max(1, Math.round(cat.staff0 * Math.sqrt(Math.max(0.05, r.assets / cat.entry)) * 0.8));
     co.staff.workers.standard += rivalStaff;
     var hasCity = co.locations.some(function (l) { return l.id === r.city; });
     if (!hasCity && PLACE_MAP[r.city]) co.locations.push({ id: r.city, level: 1, sinceDay: state.day });
@@ -41138,7 +41346,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
          owner is the worker, zero payroll, leaner growth; past the size
          cap they must hire like the player. All rivals pay mandatory
          basic liability + property premiums (in rivalDailyProfit). */
-      r.ownerOperated = !r.listed && r.assets < Math.max(150000, cat.entry * 20);
+      r.ownerOperated = !r.listed && r.assets < clamp(cat.entry * 4, 25000, 750000);
       var g = (r.health - 50) / 100 * 0.0006 + (r.posture === 'brand' ? 0.0002 : 0) - (inWar ? 0.0015 : 0)
         + (r.ownerOperated ? 0.00035 : 0);
       r.assets = Math.max(Math.round(cat.entry * 0.2), Math.round(r.assets * (1 + g + rng.normal(0, 0.002))));
@@ -41404,6 +41612,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.treasury = r2(co.treasury - price);
     co._extraToday = (co._extraToday || 0) + price;
     co.franchise.units.splice(idx, 1);
+    addTierBasis(co, 0, tierCost(CAT_MAP[co.catId], 0));
     co.tiers[0] = (co.tiers[0] || 0) + 1;
     var hasCity = co.locations.some(function (l) { return l.id === u.placeId; });
     if (!hasCity && PLACE_MAP[u.placeId]) co.locations.push({ id: u.placeId, level: 1, sinceDay: state.day });
@@ -41446,6 +41655,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       catId: offer.catId, name: clean, foundedDay: state.day,
       tiers: [1, 0, 0, 0, 0, 0, 0],
       treasury: Math.round(cat.entry * 0.15), debt: 0,
+      capitalV: 2, tierBasis: [0,1,2,3,4,5,6].map(function (k) { return tierCost(cat, k); }),
+      staffBasis0: cat.staff0,
       managers: { supervisor: 0, manager: 0, executive: 0 },
       profitHist: [], revHist: [], valHist: [], events: [],
       totalInvested: offer.total, totalDrawn: 0, peakValuation: 0, negDays: 0,
@@ -41872,7 +42083,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     for (var k = 6; k >= 0; k--) {
       if ((co.tiers[k] || 0) > 1 || ((co.tiers[k] || 0) === 1 && k > 0)) {
         co.tiers[k] -= 1;
-        sold = { tier: cat.tiers[k], proceeds: Math.round(tierCost(cat, k) * 0.6) };
+        sold = { tier: cat.tiers[k], proceeds: Math.round(tierBasisCost(co, k) * 0.6) };
         break;
       }
     }
@@ -42200,6 +42411,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     co.treasury = r2(co.treasury - p.amount);
     co._extraToday = (co._extraToday || 0) + p.amount;
     co.brand = clamp(co.brand + 6, 0, 100);
+    addTierBasis(co, 0, Math.max(tierCost(CAT_MAP[co.catId], 0), p.amount));
     co.tiers[0] = (co.tiers[0] || 0) + 1;
     pushEvent(state, co, '👔 Approved: ' + p.text + ' for ' + fmtCompact(p.amount) + '. Brand and footprint grow.', true, true);
     return { ok: true, approved: true };
@@ -43399,6 +43611,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     { revFrac: 0.18, marginDelta: 0.04, growth: 1.25, launchMult: 1.6, breakthroughOnly: true }
   ];
   var LINE_NAMES = {
+    lemonade: ['Flavored Lemonades', 'Bottled Lemonade', 'Event Stand', 'Lemonade Brand'],
+    hotdog: ['Loaded Dogs', 'Breakfast Cart', 'Event Catering', 'Hot Dog Brand'],
+    burgerstand: ['Loaded Fries', 'Breakfast Burgers', 'Event Catering', 'Burger Brand'],
     salon: ['House Product Line', 'Mobile Salon Van', 'Stylist Training Academy', 'Smart Mirror Suite'],
     courier: ['Same-Day Express', 'Cold-Chain Delivery', 'Fleet Leasing', 'Autonomous Route Network'],
     medcourier: ['Lab Sample Express', 'Pharmacy Home Delivery', 'Clinical Trial Logistics', 'Drone Medical Network'],
@@ -45938,10 +46153,10 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     for (var kk = Math.min(6, topOwned + 1); kk >= 0 && remaining > 0; kk--) {
       var cost = tierCost(cat, kk);
       var n = Math.floor(remaining / cost);
-      if (n > 0) { co.tiers[kk] = (co.tiers[kk] || 0) + n; addedTiers += n; remaining -= n * cost; }
+      if (n > 0) { for (var q = 0; q < n; q++) { addTierBasis(co, kk, cost); co.tiers[kk] = (co.tiers[kk] || 0) + 1; } addedTiers += n; remaining -= n * cost; }
     }
-    if (addedTiers === 0) { co.tiers[0] = (co.tiers[0] || 0) + 1; addedTiers = 1; }
-    var rivalStaff = Math.max(1, Math.round(r.assets / 10000 * cat.emp * 0.8));
+    if (addedTiers === 0) { addTierBasis(co, 0, tierCost(cat, 0)); co.tiers[0] = (co.tiers[0] || 0) + 1; addedTiers = 1; }
+    var rivalStaff = Math.max(1, Math.round(cat.staff0 * Math.sqrt(Math.max(0.05, r.assets / cat.entry)) * 0.8));
     co.staff.workers.standard += rivalStaff;
     var hasCity = co.locations.some(function (l) { return l.id === r.city; });
     if (!hasCity && PLACE_MAP[r.city]) co.locations.push({ id: r.city, level: 1, sinceDay: state.day });
@@ -46908,7 +47123,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         (tab === t[0] ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white') + '" style="min-height:44px;flex:1 1 0">' + t[1] + '</button>';
     }).join('');
     var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
-      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white">🌱 Player Life</span>' +
+      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white co-company-name">🌱 Player Life</span>' +
       '<span class="text-[11px] text-[#8A919E]">Age ' + Math.floor(playerAge(state)) + ' · Generation ' + L.generation +
       (L.playerName ? ' · ' + esc(L.playerName) : '') + ' · Reputation ' + Math.round(L.rep) + '/100 · Dynasty ' + dynastyScore(state) + '</span></div></div>' +
       '<div class="flex gap-1">' + tabs + '</div>';
@@ -47733,7 +47948,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }).join('');
     var t = toolsView(state);
     var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
-      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white">🎯 Investor Tools</span>' +
+      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white co-company-name">🎯 Investor Tools</span>' +
       '<span class="text-[11px] text-[#8A919E]">' + (state.tools ?
         '🔥 Streak ' + t.streak + ' (best ' + t.bestStreak + ') · 🧊 Freezes ' + t.freezes +
         ' · ⭐ ' + t.points + ' pts · Claimed ' + t.totalClaimed + ' (' + fmtCompact(t.totalRewardCash) + ')' :
@@ -49137,7 +49352,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
          everything else waits until 3:00 AM. */
       if (ui.mode === 'dash' && ui.coId === h.workingAtOwn) return true;
       var co = findCompany(state, h.workingAtOwn);
-      toast('💼 Working at ' + (co ? co.name : 'Your Company'), 'You are on shift at your own company — managing it is open, other money moves wait until 3:00 AM (or clock out early in the Job app).', false);
+      toast('💼 Working at ' + (co ? co.name : 'Your Company'), 'You are on shift at your own company — managing it is open, other money moves wait until 3:00 AM (or clock out early in the Company tab).', false);
       return false;
     }
     if (typeof window !== 'undefined' && typeof window.checkNotWorkingAtCasinoForInvesting === 'function') {
@@ -49145,45 +49360,99 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     }
     return true;
   }
-  /* Workplace picker for the Job app + Casino desk (pristine injection). */
+  /* Job app + Casino desk status only (Jesse Jan 1 2027): the option
+     to work at your company lives in the Company tab, not the Job app. */
   function workplaceHtml() {
     var state = G();
     if (!state || !state.human) return '';
     var h = ensureWorkplace(state);
     applyPendingWorkplace(state);
     var co = workplaceCompany(state);
+    var companies = ensureCompanies(state).filter(function (c) { return !c.bankrupt && !(c.listed && !c.control); });
+    if (!co && !companies.length) return '';
+    var pendingCo = h.workplacePending && h.workplacePending !== 'casino'
+      ? findCompany(state, h.workplacePending) : null;
+    var msg;
+    if (h.workingAtOwn) {
+      var workCo = findCompany(state, h.workingAtOwn);
+      msg = 'Tonight you are working at <strong class="text-white">' + esc(workCo ? workCo.name : 'your company') +
+        '</strong> — no casino shift. Manage it, clock out, or withdraw treasury profit in the <strong class="text-white">Company tab</strong>.';
+    } else if (co) {
+      var saved = ownerSavedPayroll(state, co);
+      msg = 'Tonight you work at <strong class="text-white">' + esc(co.name) + '</strong> instead of the casino — no wage; ' +
+        (saved.mode === 'needed'
+          ? 'you save ~<strong class="text-white">' + fmtMoney(saved.savedDay, 0) + '/day</strong> in employee payroll.'
+          : 'crew is full, so cover instead of one hire to save ~<strong class="text-white">' + fmtMoney(saved.potentialDay, 0) + '/day</strong> payroll.') +
+        ' Clock in or change this in the <strong class="text-white">Company tab</strong>.';
+    } else if (pendingCo) {
+      msg = 'Workplace switch to <strong class="text-white">' + esc(pendingCo.name) +
+        '</strong> takes effect next shift. Manage it in the <strong class="text-white">Company tab</strong>.';
+    } else {
+      msg = 'Casino is your workplace tonight. To work at your own company instead — no wage, save employee payroll — open the <strong class="text-white">Company tab</strong> and choose “Work here yourself.”';
+    }
+    if (h.workplacePending === 'casino' && co) {
+      msg += ' <span class="text-amber-300">Switch back to Casino takes effect next shift.</span>';
+    }
+    return '<div class="w-full min-w-0 p-2.5 rounded-xl bg-[#141820] border border-[#242A34] text-[11px] leading-snug text-[#8A919E]">' +
+      '<strong class="text-white">🏢 Workplace:</strong> ' + msg + '</div>';
+  }
+  /* Company-tab owner-work control (per company). */
+  function ownerWorkHtml(state, co) {
+    var h = ensureWorkplace(state);
+    applyPendingWorkplace(state);
+    var saved = ownerSavedPayroll(state, co);
     var casinoWage = (typeof window !== 'undefined' && typeof window.getCasinoDailyWage === 'function')
       ? window.getCasinoDailyWage(h.workExpDays || 0) : 80;
-    var companies = ensureCompanies(state).filter(function (c) { return !c.bankrupt && !(c.listed && !c.control); });
-    var btn = function (target, label, active) {
-      return '<button type="button" onclick="__coAction.setWorkplace(\'' + target + '\')" class="px-3 py-2 rounded-lg font-bold text-[11px] ' +
-        (active ? 'bg-[#00C805] text-black' : 'bg-[#1C2024] text-white border border-[#24282D]') + '" style="min-height:44px">' + label + '</button>';
-    };
-    var htm = '<div class="w-full min-w-0 flex flex-col gap-2 p-2.5 rounded-xl bg-[#141820] border border-[#242A34]">' +
-      '<div class="text-[11px] leading-snug text-[#8A919E]"><strong class="text-white">🏢 Where do you work tonight?</strong> ' +
-      (co
-        ? 'Work at <strong class="text-white">' + esc(co.name) + '</strong> instead of the casino — no casino wages, you count as an expert worker with no payroll (a new company needs no employees while you work there).'
-        : 'Casino night shift pays <strong class="text-white">' + fmtMoney(casinoWage, 0) + '/day</strong>. Or work at your own company: no casino wages, but you are an expert worker with no payroll.') +
-      (h.workplacePending ? ' <span class="text-amber-300">Switch takes effect next shift.</span>' : '') + '</div>' +
-      '<div class="flex flex-wrap gap-1.5">' + btn('casino', '🎰 Casino (' + fmtMoney(casinoWage, 0) + '/day)', !co && h.workplacePending !== 'casino' ? true : h.workplace === 'casino' && !h.workplacePending) +
-      companies.map(function (c) {
-        var est = ownerBoostEstimate(state, c);
-        var active = (h.workplacePending || h.workplace) === c.id;
-        return btn(c.id, '🏢 ' + esc(c.name) + ' (' + (est.delta >= 0 ? '+' : '') + fmtMoney(est.delta, 0) + '/day est.)', active);
-      }).join('') + '</div>';
-    if (co) {
-      var est2 = ownerBoostEstimate(state, co);
-      htm += '<div class="text-[11px] text-[#8A919E]">Owner-operator estimate at ' + esc(co.name) + ': <strong class="text-[#00C805]">' +
-        (est2.delta >= 0 ? '+' : '') + fmtMoney(est2.delta, 0) + '/day</strong> vs not working there (casino pays ' + fmtMoney(casinoWage, 0) +
-        '/day). One owner covers a small company; as demand grows you will need employees.</div>' +
-        '<button type="button" onclick="__coAction.clockOwn()" class="px-3.5 py-2 rounded-xl font-extrabold text-xs ' +
-        (h.workingAtOwn ? 'bg-[#FF5000] text-white' : 'bg-[#00C805] text-black') + '" style="min-height:44px">' +
-        (h.workingAtOwn ? '🛑 Clock Out of ' + esc(co.name) : '💼 Clock In at ' + esc(co.name) + ' (7 PM – 3 AM)') + '</button>';
+    var isWorkplace = h.workplace === co.id;
+    var isWorking = h.workingAtOwn === co.id;
+    var pendingHere = h.workplacePending === co.id;
+    var pendingCasino = h.workplacePending === 'casino';
+    var headline = saved.mode === 'needed'
+      ? 'Work here yourself: saves ~<strong class="text-white">' + fmtMoney(saved.savedDay, 0) + '/day</strong> in payroll (' +
+        fmtCompact(saved.annual) + '/yr) vs hiring one ' + saved.skill + ' worker — wage ' + fmtMoney(saved.wageDay, 0) +
+        '/day + ' + fmtMoney(saved.taxDay, 0) + ' employer tax. <strong class="text-white">No wage for you</strong>; profit stays in the treasury. No casino shift tonight (casino pays ' +
+        fmtMoney(casinoWage, 0) + '/day).'
+      : 'Crew is fully staffed — working here adds only about <strong class="text-white">' +
+        (saved.marginalDelta >= 0 ? '+' : '') + fmtMoney(saved.marginalDelta, 0) +
+        '/day</strong> extra profit. The real saving is covering instead of keeping one ' + saved.skill +
+        ' worker: fire/skip that hire in Staff and save ~<strong class="text-white">' + fmtMoney(saved.potentialDay, 0) +
+        '/day</strong> payroll (' + fmtCompact(saved.annual) + '/yr). <strong class="text-white">No wage for you</strong>; profit stays in the treasury. No casino shift tonight (casino pays ' +
+        fmtMoney(casinoWage, 0) + '/day).';
+    var status = isWorking
+      ? '<span class="text-[#00C805] font-bold">On shift here now (until 3:00 AM).</span> Managing this company and withdrawing treasury profit are open.'
+      : pendingHere
+        ? '<span class="text-amber-300 font-bold">Switch to working here takes effect next shift.</span>'
+        : isWorkplace
+          ? '<span class="text-[#00C805] font-bold">This is your workplace tonight.</span> Clock in 7:00 PM – 3:00 AM; auto clock follows this choice.'
+          : pendingCasino
+            ? '<span class="text-amber-300 font-bold">Switch back to Casino takes effect next shift.</span>'
+            : 'Casino is your workplace tonight.';
+    var buttons = '';
+    if (isWorking) {
+      buttons += '<button type="button" onclick="__coAction.clockOwn()" class="px-3.5 py-2 rounded-xl font-extrabold text-xs bg-[#FF5000] text-white" style="min-height:44px">🛑 Clock Out of ' + esc(co.name) + '</button>';
+    } else if (isWorkplace) {
+      buttons += '<button type="button" onclick="__coAction.clockOwn()" class="px-3.5 py-2 rounded-xl font-extrabold text-xs bg-[#00C805] text-black" style="min-height:44px">💼 Clock In Here (7 PM – 3 AM)</button>' +
+        '<button type="button" onclick="__coAction.setWorkplace(\'casino\')" class="px-3.5 py-2 rounded-xl font-extrabold text-xs bg-[#1C2024] text-white border border-[#24282D]" style="min-height:44px">🎰 Work Casino Instead (' + fmtMoney(casinoWage, 0) + '/day)</button>';
+    } else {
+      buttons += '<button type="button" onclick="__coAction.setWorkplace(\'' + co.id + '\')" class="px-3.5 py-2 rounded-xl font-extrabold text-xs bg-[#00C805] text-black" style="min-height:44px">💼 Work Here ' +
+        (h.isWorkingAtCasino || h.workingAtOwn ? 'Next Shift' : 'Tonight') + ' — Save ~' +
+        fmtMoney(saved.mode === 'needed' ? saved.savedDay : saved.potentialDay, 0) + '/day Payroll</button>';
     }
-    if (!companies.length) {
-      htm += '<div class="text-[11px] text-[#8A919E]">Found a company (Company app) and you can work there yourself — no employees needed yet.</div>';
-    }
-    return htm + '</div>';
+    var maxDraw = ownerDrawMax(state, co);
+    var withdraw = co.listed
+      ? '<div class="text-[11px] text-[#8A919E]">Public company: profit reaches you as dividends, not owner withdrawals.</div>'
+      : '<div class="flex flex-wrap items-center gap-2">' +
+        '<input id="coWorkDrawAmount" type="number" min="0" step="100" value="' + Math.min(1000, maxDraw) +
+        '" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D]" style="min-height:44px;flex:1 1 110px" aria-label="Withdraw amount" />' +
+        '<button type="button" onclick="__coAction.drawWork()" class="px-3.5 py-2 rounded-xl font-extrabold text-xs ' +
+        (maxDraw > 0 ? 'bg-[#38bdf8] text-black' : 'bg-[#1C2024] text-[#5A616B]') + '" style="min-height:44px">Withdraw from Treasury</button></div>' +
+        '<div class="text-[11px] text-[#8A919E]">Withdraw from treasury anytime — it is your money. Available now: <strong class="text-white">' +
+        fmtMoney(maxDraw, 0) + '</strong> (treasury minus debt/tax debt). Saved payroll stays here until you take it out.</div>';
+    return '<div class="rh-card p-4 flex flex-col gap-2" style="border:1px solid #00C805">' +
+      '<div class="text-sm font-extrabold text-[#111111]">💼 Work Here Yourself</div>' +
+      '<div class="text-[11px] leading-snug text-[#8A919E]">' + headline + '</div>' +
+      '<div class="text-[11px] leading-snug text-[#8A919E]">' + status + '</div>' +
+      '<div class="flex flex-wrap gap-1.5">' + buttons + '</div>' + withdraw + '</div>';
   }
   function afterAction() {
     var state = G();
@@ -49255,12 +49524,12 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var dead = ensureCompanies(state).filter(function (c) { return c.bankrupt; });
     var totalEq = totalCompanyEquity(state);
     var h = '<div class="rh-card p-5 flex flex-col gap-2">' +
-      '<h2 class="text-lg font-extrabold text-white">🏢 Build Your Company</h2>' +
-      '<p class="text-xs text-[#8A919E]">Start with one car, one store, one salon — grow it into a chain, then take it public on the stock market. 50 kinds of companies. Several at once if you can handle them.</p>' +
+      '<h2 class="text-lg font-extrabold text-white co-company-name">🏢 Build Your Company</h2>' +
+      '<p class="text-xs text-[#8A919E]">Start with a lemonade stand, hot dog cart or burger stand — save up to a real company, grow it into a chain, then take it public. 53 kinds of companies. Several at once if you can handle them.</p>' +
       '<div class="flex items-center justify-between"><span class="text-[11px] text-[#8A919E] font-bold">YOUR COMPANY EQUITY</span><span class="text-base font-extrabold text-[#00C805]" data-co-live="totalEq">' + fmtMoney(totalEq, 0) + '</span></div>' +
       '<button type="button" onclick="__coAction.picker()" class="px-4 py-3 rounded-lg bg-[#00C805] hover:bg-[#00E006] text-black font-extrabold text-sm" style="min-height:44px">+ Found a Company</button></div>';
     if (!list.length) {
-      h += '<div class="rh-card p-5 text-center text-sm text-[#8A919E]">No companies yet. A salon, cleaning crew or tutoring business costs under $10,000 to start.</div>';
+      h += '<div class="rh-card p-5 text-center text-sm text-[#8A919E]">No companies yet. Day one: lemonade stand $575, hot dog stand $3,450, burger stand $8,050 to found. Real companies cost real startup capital — courier $57,500 (or $14,375 down financed).</div>';
     } else {
       h += '<div class="flex flex-col gap-2">' + list.map(function (co) { return companyCardHtml(state, co); }).join('') + '</div>';
     }
@@ -49273,13 +49542,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   }
   function pickerHtml(state) {
     var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Back</button>' +
-      '<h2 class="text-lg font-extrabold text-white">Pick a Company Type</h2></div>' +
-      '<p class="text-xs text-[#8A919E]">50 categories. Cheap ones are steady; tech, media and space are wild rides. Every one can IPO at $1M valuation.</p>';
+      '<h2 class="text-lg font-extrabold text-white co-company-name">Pick a Company Type</h2></div>' +
+      '<p class="text-xs text-[#8A919E]">53 categories with realistic startup capital. Stands are day-one businesses; real companies are savings goals (25% down with startup financing). Every one can IPO at $1M valuation.</p>';
     GROUPS.forEach(function (gname, gi) {
       h += '<div class="text-[11px] text-[#8A919E] font-bold mt-2">' + esc(gname.toUpperCase()) + '</div><div class="grid grid-cols-1 gap-2">';
       CATS.filter(function (c) { return c.group === gi; }).forEach(function (cat) {
         var total = Math.round(cat.entry * 1.15);
-        var afford = num(state.human.cash) >= total;
+        var down = Math.ceil(total * 0.25);
+        var afford = num(state.human.cash) >= down;
         var eraBlock = scenarioCatUnavailable(state, cat.id);
         var synHint = '';
         ensureCompanies(state).forEach(function (own) {
@@ -49292,10 +49562,11 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         h += '<button type="button" ' + (eraBlock ? 'disabled' : 'onclick="__coAction.foundForm(\'' + cat.id + '\')"') + ' class="rh-card p-3 flex items-center justify-between gap-2 text-left w-full" style="min-height:44px;' + ((afford && !eraBlock) ? '' : 'opacity:.55') + '">' +
           '<span class="flex flex-col" style="flex:1 1 auto;min-width:0"><span class="text-sm font-extrabold text-[#111111]">' + cat.icon + ' ' + esc(cat.name) + '</span>' +
           '<span class="text-[11px] text-[#8A919E]">' + esc(cat.tiers[0]) + ' → ' + esc(cat.tiers[6]) + '</span>' +
-          '<span class="text-[11px] text-[#8A919E]">' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk</span>' +
+          '<span class="text-[11px] text-[#8A919E]">' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk · ' + cat.staff0 + ' staff needed</span>' +
           (eraBlock ? '<span class="text-[11px] text-[#fbbf24] font-bold">🚫 Not invented yet in ' + esc(eraBlock.years) + '</span>' : '') +
           (synHint ? '<span class="text-[11px] text-[#00C805] font-bold">' + esc(synHint) + '</span>' : '') + '</span>' +
-          '<span class="text-sm font-extrabold co-price ' + ((afford && !eraBlock) ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + fmtCompact(total) + '</span></button>';
+          '<span class="flex flex-col items-end"><span class="text-sm font-extrabold co-price ' + ((afford && !eraBlock) ? 'text-[#00C805]' : 'text-[#ff6b6b]') + '">' + fmtCompact(total) + '</span>' +
+          '<span class="text-[10px] text-[#8A919E] co-price">or ' + fmtCompact(down) + ' down</span></span></button>';
       });
       h += '</div>';
     });
@@ -49312,6 +49583,16 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     if (!cat) return listHtml(state);
     var ent = ENTITIES[ui.entity] ? ui.entity : 'llc';
     var total = Math.round(cat.entry * 1.15) + ENTITIES[ent].formCost - ENTITIES.llc.formCost;
+    var termsCash = foundingTerms(cat, ent, false);
+    var termsFin = foundingTerms(cat, ent, true);
+    var breakdown = startupBreakdown(cat, total).map(function (l) {
+      return '<div class="flex justify-between text-[11px]"><span class="text-[#8A919E]">' + esc(l.label) + '</span><span class="co-price" style="color:#fff;font-weight:700">' + fmtMoney(l.amount, 0) + '</span></div>';
+    }).join('');
+    var saveNote = num(state.human.cash) >= termsCash.down
+      ? 'You can found this for cash.'
+      : num(state.human.cash) >= termsFin.down
+        ? 'You can found this financed: ' + fmtMoney(termsFin.down, 0) + ' down + ' + fmtMoney(termsFin.debt, 0) + ' startup loan. Cash founding needs ' + fmtMoney(termsCash.down - num(state.human.cash), 0) + ' more saved.'
+        : 'Save ' + fmtMoney(termsFin.down - num(state.human.cash), 0) + ' more for the financed down payment (' + fmtMoney(termsFin.down, 0) + '), or ' + fmtMoney(termsCash.down - num(state.human.cash), 0) + ' more to found for cash.';
     var ladder = cat.tiers.map(function (t, k) {
       return '<div class="flex justify-between text-[11px]"><span class="text-[#8A919E]">' + (k + 1) + '. ' + esc(t) + '</span><span class="co-price" style="color:#fff;font-weight:700">' + fmtCompact(tierCost(cat, k)) + '</span></div>';
     }).join('');
@@ -49324,7 +49605,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         (adj === 0 ? '' : (adj > 0 ? ' +' + fmtCompact(adj) : ' −' + fmtCompact(-adj))) + '</button>';
     }).join('');
     return '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.picker()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Back</button>' +
-      '<h2 class="text-lg font-extrabold text-white">' + cat.icon + ' Found a ' + esc(cat.name) + ' Company</h2></div>' +
+      '<h2 class="text-lg font-extrabold text-white co-company-name">' + cat.icon + ' Found a ' + esc(cat.name) + ' Company</h2></div>' +
       '<div class="rh-card p-5 flex flex-col gap-3">' +
       '<label class="flex flex-col gap-1 text-[11px] text-[#8A919E] font-bold">COMPANY NAME' +
       '<span class="flex gap-2"><input id="coFoundName" type="text" maxlength="40" value="' + esc(suggestName(cat).trim()) + '" class="px-3 py-3 rounded-lg bg-[#1C2024] text-white font-bold text-sm border border-[#24282D] flex-1" style="min-height:44px" />' +
@@ -49333,9 +49614,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '<div class="flex gap-1 flex-wrap">' + entityButtons + '</div>' +
       '<p class="text-[11px] text-[#8A919E]">' + ENTITIES[ent].blurb + '</p></div>' +
       '<label class="flex items-start gap-2 text-[11px] text-[#8A919E] font-bold"><input id="coFoundOwnerWork" type="checkbox" class="mt-0.5" style="width:20px;height:20px" />' +
-      '<span><b class="text-white">Work here yourself — no employees needed yet.</b> You are the worker on the night shift (instead of the casino): zero payroll, zero employees. Hire staff as demand grows; if you stop working there with no staff, nobody runs it.</span></label>' +
+      '<span><b class="text-white">Work here yourself' + (cat.staff0 <= 1 ? ' — no employees needed yet' : ' — cover one of ' + cat.staff0 + ' needed staff') + '.</b> You are a worker on the night shift (instead of the casino). No wage: you save about <b class="text-white">' + fmtMoney(staffWageDay(cat.id, 'workers', 'standard') * 1.0765, 0) + '/day</b> in payroll vs hiring one standard worker; profit stays in the treasury to withdraw.' + (cat.staff0 > 1 ? ' This business needs ' + cat.staff0 + ' staff — hire the rest or revenue stalls.' : ' Hire staff as demand grows; if you stop working there with no staff, nobody runs it.') + '</span></label>' +
+      '<label class="flex items-start gap-2 text-[11px] text-[#8A919E] font-bold"><input id="coFoundFinance" type="checkbox" class="mt-0.5" style="width:20px;height:20px" />' +
+      '<span><b class="text-white">Finance startup capital — 25% down.</b> Pay <b class="text-white">' + fmtMoney(termsFin.down, 0) + '</b> cash now; the other <b class="text-white">' + fmtMoney(termsFin.debt, 0) + '</b> is a company loan (interest in the P&amp;L, repay in Treasury &amp; Loans). Equity starts at your down payment — no free money.</span></label>' +
+      '<div class="flex flex-col gap-1"><span class="text-[11px] text-[#8A919E] font-bold">STARTUP CAPITAL BREAKDOWN — ' + fmtMoney(total, 0) + '</span>' + breakdown +
+      '<div class="text-[11px] text-[#fbbf24]">' + saveNote + '</div></div>' +
       '<div class="text-[11px] text-[#8A919E]">🛡️ Basic liability + property insurance is <b class="text-white">required</b> for every business — auto-enrolled, about <b class="text-white">' +
-      fmtMoney(basicLiabilityDaily({ catId: cat.id }, 0) + basicPropertyDaily({ catId: cat.id, tiers: [1, 0, 0, 0, 0, 0, 0] }), 0) +
+      fmtMoney(basicLiabilityDaily({ catId: cat.id, tiers: [1,0,0,0,0,0,0], capitalV: 2, tierBasis: [cat.entry], staffBasis0: cat.staff0 }, cat.entry / 365) + basicPropertyDaily({ catId: cat.id, tiers: [1, 0, 0, 0, 0, 0, 0], capitalV: 2, tierBasis: [cat.entry], staffBasis0: cat.staff0 }), 0) +
       '/day</b> to start (scales with revenue, assets and risk; in the P&amp;L).</div>' +
       '<div class="text-xs text-[#8A919E]">You start with a <b class="text-white">' + esc(cat.tiers[0]) + '</b> and a full crew (or just you, above). Founding cost <b class="text-white">' + fmtMoney(total, 0) + '</b> (' + fmtMoney(cat.entry, 0) + ' setup + working capital' + (ENTITIES[ent].formCost !== ENTITIES.llc.formCost ? ' + formation adjustment' : '') + '). ' + marginLabel(cat) + ' · ' + riskLabel(cat) + ' risk · your cash: <span data-co-live="cash">' + fmtCash(state.human.cash) + '</span></div>' +
       '<div class="flex flex-col gap-1"><div class="text-[11px] text-[#8A919E] font-bold">GROWTH LADDER</div>' + ladder + '</div>' +
@@ -49353,12 +49638,13 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     var emp = employeeCount(co);
     var eff = Math.round(efficiency(co) * 100);
     var h = '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
-      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white">' + cat.icon + ' ' + esc(co.name) + '</span>' +
+      '<div class="flex flex-col"><span class="text-lg font-extrabold text-white co-company-name">' + cat.icon + ' ' + esc(co.name) + '</span>' +
       '<span class="text-[11px] text-[#8A919E]">' + esc(cat.name) + ' · ' + esc(entityOf(co).name) + ' · founded Day ' + co.foundedDay + ' (' + (state.day - co.foundedDay) + ' days old)</span></div></div>' +
       '<div class="flex gap-1 flex-wrap">' + statusBadges(state, co) + '</div>' + tabBarHtml(co);
     if (co.bankrupt) {
       return h + '<div class="rh-card p-5 text-sm text-[#8A919E]">💀 This company went bankrupt. The assets were seized and the equity wiped out. Found a new one and run it tighter — watch the treasury and go easy on loans.</div>';
     }
+    h += ownerWorkHtml(state, co);
     if (ui.tab === 'franchise') return h + franchiseHtml(state, co);
     if (ui.tab === 'market') return h + marketHtml(state, co);
     if (ui.tab === 'places') return h + placesHtml(state, co);
@@ -49528,9 +49814,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '</div>' +
       (state.human.workingAtOwn === co.id || state.human.workplace === co.id
         ? '<div class="flex items-center justify-between gap-2 bg-[#0d3a1a] rounded-lg px-3 py-2"><span class="text-xs font-extrabold text-white">👤 Owner (you)</span>' +
-          '<span class="text-[11px] text-[#9fd8a8]">' + (state.human.workingAtOwn === co.id ? 'On shift now — expert worker, no payroll' : 'Works here tonight — expert worker, no payroll') + '</span></div>' : '') +
+          '<span class="text-[11px] text-[#9fd8a8]">' + (state.human.workingAtOwn === co.id ? 'On shift now' : 'Works here tonight') +
+          ' — expert worker, no wage, ' + (ownerSavedPayroll(state, co).mode === 'needed'
+            ? 'saves ~' + fmtMoney(ownerSavedPayroll(state, co).savedDay, 0) + '/day vs hiring'
+            : 'crew full; cover instead of one ' + ownerSavedPayroll(state, co).skill + ' hire to save ~' + fmtMoney(ownerSavedPayroll(state, co).potentialDay, 0) + '/day') + '</span></div>' : '') +
+      ((state.human.workingAtOwn === co.id || state.human.workplace === co.id) && staffProd(co, 'workers') + OWNER_PROD > demand * 1.15
+        ? '<p class="text-[11px] text-[#fbbf24]">⚠️ Overstaffed with you covering: crew strength ' + (staffProd(co, 'workers') + OWNER_PROD).toFixed(2) + ' vs ' + demand + ' needed. Fire or skip a hire in Staff to actually save ~' + fmtMoney(ownerSavedPayroll(state, co).potentialDay, 0) + '/day payroll.</p>' : '') +
       (workers === 0 && state.human.workplace !== co.id && state.human.workingAtOwn !== co.id
-        ? '<p class="text-[11px] text-[#ff6b6b]">⚠️ Nobody is running this company — no employees and you do not work here. Revenue stalls until you hire staff or work here yourself (Job app).</p>'
+        ? '<p class="text-[11px] text-[#ff6b6b]">⚠️ Nobody is running this company — no employees and you do not work here. Revenue stalls until you hire staff or work here yourself (Company tab above).</p>'
         : (workers + (eco.ownerOnSite || state.human.workplace === co.id ? OWNER_PROD : 0) < demand * 0.9
           ? '<p class="text-[11px] text-[#fbbf24]">⚠️ Understaffed: ' + workers + ' workers' + (state.human.workplace === co.id ? ' + you' : '') + ' for ' + demand + ' needed — revenue is suffering. Hire below.</p>' : '')) +
       (workers === 0 && state.human.workplace === co.id && demand > 4
@@ -49770,7 +50061,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-white">' + esc(r.name) +
         (r.listed ? ' <span class="px-2 py-0.5 rounded-full bg-[#0d2a3a] text-[#38bdf8] text-[10px] font-bold">PUBLIC ' + esc(r.ticker) + '</span>' : '') + '</span>' +
         '<span class="co-price text-sm font-extrabold text-white">' + Math.round(share * 100) + '%</span></div>' +
-        '<div class="text-[11px] text-[#8A919E]">' + (r.ownerOperated && !r.listed ? '👤 Owner-operated · ' : '') + esc(r.posture) + ' strategy · price ' + Math.round(r.price * 100) + '% · quality ' + r.quality.toFixed(1) + '/3 · ' +
+        '<div class="text-[11px] text-[#8A919E]">' + (r.ownerOperated && !r.listed ? '👤 Owner-operated (owner saves ~' + fmtMoney(rivalOwnerSavedPayroll(state, co, r), 0) + '/day payroll, no wage) · ' : '') + esc(r.posture) + ' strategy · price ' + Math.round(r.price * 100) + '% · quality ' + r.quality.toFixed(1) + '/3 · ' +
         '★ ' + (1 + r.sat / 25).toFixed(1) + ' · health ' + Math.round(r.health) + ' · HQ ' + esc(PLACE_MAP[r.city] ? PLACE_MAP[r.city].name : r.city) +
         ' · value ~' + fmtCompact(val) +
         (rst ? '<br>📈 ' + esc(r.ticker) + ' ' + fmtMoney(rst.price) + ' · cap ' + fmtCompact(rst.mktCap) + ' · CEO ' + esc(r.ceoName || '') + ' · div ' + (r.divPayoutPct || 0) + '% payout' +
@@ -50202,7 +50493,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
   /* ---------- money games UI (Batch C) ---------- */
   function moneyBackHtml(title) {
     return '<div class="flex items-center gap-2"><button type="button" onclick="__coAction.list()" class="px-3 py-2 rounded-lg bg-[#1C2024] text-white font-bold text-xs" style="min-height:44px">‹ Companies</button>' +
-      '<h2 class="text-lg font-extrabold text-white">' + title + '</h2></div>';
+      '<h2 class="text-lg font-extrabold text-white co-company-name">' + title + '</h2></div>';
   }
   function moneyListCardHtml(state) {
     var m = moneyView(state);
@@ -51123,7 +51414,8 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
         '|' + (co.activistAttack ? 'ATK' + Math.round(co.activistAttack.support / 5) : '-') +
         '|' + (holdcoOf(state) ? holdcoOf(state).subIds.join(',') + (holdcoOf(state).listed ? 'HL' : '') : '-') +
         '|' + (co.holdcoId ? 'SUB' : '-') +
-        '|' + endgameSig(state, co) + '|' + empireFlavorSig(state, co); /* Batch H */
+        '|' + endgameSig(state, co) + '|' + empireFlavorSig(state, co) +
+        '|' + state.human.workplace + '/' + (state.human.workplacePending || '-') + '/' + (state.human.workingAtOwn || '-') + '/' + (co.ownerBoostDay || 0); /* owner-work card */
     }
     return base;
   }
@@ -51155,6 +51447,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       '#companyMount span,#companyMount p,#companyMount div,#companyMount label,#companyMount button{overflow-wrap:break-word}' +
       '#companyMount .text-white{color:#fff !important}#companyMount .text-black{color:#000 !important}' +
       'body.light-theme #companyMount .text-white{color:#111111 !important}' +
+      '#companyMount .co-company-name,body.light-theme #companyMount .co-company-name{color:#ffffff !important}' +
       'body.light-theme #companyMount button.text-white,body.light-theme #companyMount input.text-white,body.light-theme #companyMount select.text-white,' +
       'body.light-theme #companyMount [class*="bg-[#14181D]"] .text-white,body.light-theme #companyMount [class*="bg-[#1C2024]"] .text-white,' +
       'body.light-theme #companyMount [class*="bg-[#0d3a1a]"] .text-white,body.light-theme #companyMount [class*="bg-[#0d2a3a]"] .text-white,' +
@@ -51506,8 +51799,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var name = nameEl ? nameEl.value : '';
       var catId = ui.catId;
       var ownerWork = !!(document.getElementById('coFoundOwnerWork') || {}).checked;
+      var finance = !!(document.getElementById('coFoundFinance') || {}).checked;
       act(function (state) {
-        var res = foundCompany(state, catId, name, ui.entity, { ownerWork: ownerWork });
+        var res = foundCompany(state, catId, name, ui.entity, { ownerWork: ownerWork, finance: finance });
         if (res.ok) { ui.mode = 'dash'; ui.coId = res.company.id; }
         return res;
       }, 'Company founded! Grow it, then take it public.');
@@ -51550,7 +51844,7 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       if (!res.ok) { toast('💼 Workplace', res.error, false); return; }
       var co = workplaceCompany(state);
       toast('💼 Workplace', res.pending ? res.message
-        : co ? 'Tonight you work at ' + co.name + ' — no casino wages, you are the expert worker (auto clock follows your workplace).'
+        : co ? 'Tonight you work at ' + co.name + ' — no wage, you save employee payroll (auto clock follows your workplace). Withdraw treasury profit in the Company tab.'
         : 'Tonight you work the Casino night shift.', true);
       afterAction();
     },
@@ -51561,6 +51855,14 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
       var res = h.workingAtOwn ? clockOutOwn(state, true) : clockInOwn(state, false);
       if (!res.ok && res.error) toast('💼 Clock In', res.error, false);
       afterAction();
+    },
+    drawWork: function () {
+      var el = document.getElementById('coWorkDrawAmount');
+      var amount = el ? num(el.value) : 0;
+      act(function (state) {
+        var co = findCompany(state, ui.coId);
+        return co ? ownerDraw(state, co, amount) : { ok: false, error: 'Company not found.' };
+      }, 'Withdrawn from treasury — it is your money.');
     },
     setAmt: function (a) {
       var el = document.getElementById('coAmount');
@@ -52179,6 +52481,9 @@ body.light-theme #tab-casino [class*="bg-[#0F172A]"] .text-pink-400:not(input, s
     ensureWorkplace: ensureWorkplace, setWorkplace: setWorkplace, workplaceCompany: workplaceCompany,
     workplaceIsOwn: workplaceIsOwn, clockInOwn: clockInOwn, clockOutOwn: clockOutOwn,
     ownerOnSite: ownerOnSite, ownerProdFor: ownerProdFor, ownerBoostEstimate: ownerBoostEstimate,
+    ownerSavedPayroll: ownerSavedPayroll, ownerReplacementCost: ownerReplacementCost,
+    startupBreakdown: startupBreakdown, foundingTerms: foundingTerms, tierBasisCost: tierBasisCost,
+    rivalOwnerSavedPayroll: rivalOwnerSavedPayroll, ownerDrawMax: ownerDrawMax,
     OWNER_PROD: OWNER_PROD, basicLiabilityDaily: basicLiabilityDaily, basicPropertyDaily: basicPropertyDaily,
     insuranceBasicDaily: insuranceBasicDaily, insurancePremiumDaily: insurancePremiumDaily,
     rivalInsuranceDaily: rivalInsuranceDaily, insurancePayout: insurancePayout,
